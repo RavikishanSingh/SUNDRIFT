@@ -1489,17 +1489,143 @@ kbd {
   }
 }
 
-/* Short landscape phones */
+/* Fluid screen-size & aspect-ratio safety rules (foldables -> ultrawide -> landscape phones) */
+@media (min-width: 1700px) {
+  .top-nav,
+  .hud,
+  .hangar-page {
+    max-width: 1760px;
+    width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .page-card {
+    width: min(880px, 90vw);
+  }
+  .hangar-dock {
+    width: 400px;
+  }
+}
+
+/* Tablet two-column cards instead of cramped 3-col or oversized 1-col */
+@media (min-width: 580px) and (max-width: 860px) {
+  .tracks-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .guide-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Ultra-narrow foldables (e.g., 280-345px cover displays) */
+@media (max-width: 345px) {
+  .nav-brand {
+    padding: 6px 10px;
+    font-size: 0.78rem;
+  }
+  .bank-pill {
+    padding: 6px 10px;
+    font-size: 0.78rem;
+  }
+  .nav-tab {
+    padding: 6px 4px;
+    font-size: 0.56rem;
+    letter-spacing: 0.02em;
+  }
+  .title {
+    font-size: 2.3rem;
+  }
+  .hero-cta-row .primary-btn,
+  .hero-cta-row .glass-cta-btn {
+    min-width: 0;
+    width: 100%;
+  }
+  .touch-btn {
+    width: 46px;
+    height: 46px;
+  }
+  .boost-track {
+    width: min(210px, 82vw);
+  }
+}
+
+/* Short landscape phones (e.g., 667x375, 844x390, 915x412) */
 @media (max-height: 520px) and (orientation: landscape) {
+  .top-nav {
+    flex-wrap: nowrap;
+    padding: 8px calc(14px + env(safe-area-inset-right, 0px)) 4px calc(14px + env(safe-area-inset-left, 0px));
+  }
+  .nav-tabs {
+    order: 0;
+    width: auto;
+    justify-content: center;
+  }
+  .nav-tab {
+    padding: 6px 10px;
+    font-size: 0.68rem;
+  }
   .menu-hero {
     margin-top: 0;
   }
   .title {
-    font-size: 2.5rem;
+    font-size: clamp(2.1rem, 8vh, 2.7rem);
   }
   .subtitle {
-    margin-top: 4px;
+    margin-top: 2px;
     margin-bottom: 10px;
+    font-size: 0.72rem;
+  }
+  .hero-cta-row .primary-btn,
+  .hero-cta-row .glass-cta-btn {
+    padding: 10px 20px;
+    font-size: 0.86rem;
+    min-width: 148px;
+  }
+  .home-bottom-meta {
+    gap: 4px;
+  }
+  .mobile-controls-hint {
+    display: none;
+  }
+  /* Switch Hangar back to crisp side-by-side split on landscape phones! */
+  .hangar-page {
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: space-between;
+  }
+  .hangar-left-label {
+    align-self: flex-end;
+    max-width: 220px;
+  }
+  .hangar-dock {
+    width: min(330px, 48vw);
+    max-height: 100%;
+    border-radius: 20px;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .hangar-dock::before {
+    display: none;
+  }
+  .page-card {
+    padding: 14px 18px;
+  }
+  .modal-card {
+    padding: 16px 20px;
+  }
+  .modal-card h2 {
+    margin-bottom: 8px;
+    font-size: 1.4rem;
+  }
+  .final-score {
+    font-size: 2.1rem;
+  }
+  .stats-grid {
+    gap: 5px;
+    margin-bottom: 10px;
+  }
+  .stat-cell {
+    padding: 5px 4px;
   }
   .touch-btn {
     width: 48px;
