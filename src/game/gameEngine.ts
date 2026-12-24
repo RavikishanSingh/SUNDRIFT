@@ -747,21 +747,21 @@ export class GameEngine {
     const modeDef = getModeDef(this.save.selectedMode);
     const craftDef = getCraftDef(this.save.selectedCraft);
 
-    // Smooth S-curve slow-to-fast speed blending driven by player performance & progression
-    const safeCap = this.tutorialActive ? 0.12 : 1.0;
+    // Gentle, gradual speed buildup so players enjoy every tier before hitting high speed
+    const safeCap = this.tutorialActive ? 0.08 : 1.0;
     if (this.combo > 1) {
-      this.perfMomentum = Math.min(safeCap, this.perfMomentum + dt * (0.0042 + (this.combo - 1) * 0.0022));
+      this.perfMomentum = Math.min(safeCap, this.perfMomentum + dt * (0.002 + (this.combo - 1) * 0.001));
     } else if (!this.tutorialActive) {
-      this.perfMomentum = Math.min(safeCap, this.perfMomentum + dt * 0.0038);
+      this.perfMomentum = Math.min(safeCap, this.perfMomentum + dt * 0.0017);
     }
 
-    // Smoothstep S-curve avoids jarring sudden speed jumps at mid or late runs
-    const distFloor = this.tutorialActive ? 0 : Math.min(0.45, (this.distance / CONFIG.SPEED_RAMP_DIST) * 0.45);
+    // Smoothstep S-curve stretched over 5,200 m for a slow, steady escalation
+    const distFloor = this.tutorialActive ? 0 : Math.min(0.3, (this.distance / CONFIG.SPEED_RAMP_DIST) * 0.3);
     const rawPace = Math.max(distFloor, this.perfMomentum);
     const smoothPace = rawPace * rawPace * (3 - 2 * rawPace);
     const baseCruise = THREE.MathUtils.lerp(
-      modeDef.baseSpeed + craftDef.speedBonus * 0.35,
-      modeDef.maxSpeed + craftDef.speedBonus * 0.75,
+      modeDef.baseSpeed + craftDef.speedBonus * 0.3,
+      modeDef.maxSpeed + craftDef.speedBonus * 0.7,
       smoothPace,
     );
 
@@ -805,8 +805,8 @@ export class GameEngine {
     const hardCap = modeDef.maxSpeed + 14;
     const targetSpeed = Math.min(hardCap, baseCruise + padBonus + odBonus);
 
-    // Velvety asymmetric blending: smooth acceleration, gentle coast-down after boosts
-    const blendRate = targetSpeed > this.currentSpeed ? 2.15 : 1.45;
+    // Velvety asymmetric blending: slow effortless acceleration, gentle coast-down after boosts
+    const blendRate = targetSpeed > this.currentSpeed ? 1.25 : 1.0;
     this.currentSpeed = THREE.MathUtils.lerp(this.currentSpeed, targetSpeed, 1 - Math.exp(-blendRate * dt));
     const moveZ = this.currentSpeed * dt;
     this.playerZ -= moveZ;
@@ -1090,7 +1090,7 @@ export class GameEngine {
           pad.triggered = true;
           this.padBoostTimer = 1.45;
           this.boostEnergy = Math.min(1, this.boostEnergy + CONFIG.BOOST_GAIN_PAD * boostMul);
-          this.perfMomentum = Math.min(1, this.perfMomentum + 0.025);
+          this.perfMomentum = Math.min(1, this.perfMomentum + 0.012);
           const pts = Math.round(100 * this.combo * modeDef.scoreMul);
           this.score += pts;
           this.camShake = Math.max(this.camShake, 0.2);
@@ -1122,7 +1122,7 @@ export class GameEngine {
           s.collected = true;
           s.mesh.visible = false;
           this.shards++;
-          this.perfMomentum = Math.min(1, this.perfMomentum + 0.008);
+          this.perfMomentum = Math.min(1, this.perfMomentum + 0.0035);
           this.score += CONFIG.SHARD_SCORE * this.combo * modeDef.scoreMul;
           this.comboTimer = Math.min(CONFIG.COMBO_DURATION, this.comboTimer + 0.58);
           this.boostEnergy = Math.min(1, this.boostEnergy + CONFIG.BOOST_GAIN_SHARD * boostMul);
@@ -1226,7 +1226,7 @@ export class GameEngine {
         if (!o.nearMissed && pz < o.worldZ - 0.8 && pz > o.worldZ - 5.2 && dxAbs < o.halfW + 3.2 && hitY) {
           o.nearMissed = true;
           this.nearMisses++;
-          this.perfMomentum = Math.min(1, this.perfMomentum + 0.042);
+          this.perfMomentum = Math.min(1, this.perfMomentum + 0.02);
           this.bumpCombo();
           const bonus = Math.round(CONFIG.NEARMISS_SCORE * this.combo * modeDef.scoreMul);
           this.score += bonus;
@@ -1246,7 +1246,7 @@ export class GameEngine {
     o.destroyed = true;
     o.mesh.visible = false;
     this.smashed++;
-    this.perfMomentum = Math.min(1, this.perfMomentum + 0.032);
+    this.perfMomentum = Math.min(1, this.perfMomentum + 0.015);
     this.bumpCombo();
     if (this.tutorialActive && o.kind === 'crate' && !this.tutorialBoostDone) {
       this.tutorialBoostDone = true;
