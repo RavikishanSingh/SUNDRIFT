@@ -152,6 +152,10 @@ npm run preview
 
 ---
 
+## Author
+
+Built by **[Ravikishan Singh](https://portfolio-ravik.netlify.app/)**
+
 ## License
 
 Released under the [MIT License](./LICENSE).

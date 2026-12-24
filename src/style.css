@@ -980,6 +980,58 @@ body,
 }
 .ghost-btn:hover { color: var(--ink); }
 
+.home-bottom-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.creator-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(22, 34, 53, 0.62);
+  backdrop-filter: blur(8px);
+  color: rgba(255, 252, 245, 0.9);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  box-shadow: 0 6px 18px rgba(18, 28, 48, 0.16);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.creator-badge strong {
+  color: var(--sun-gold);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.creator-badge:hover {
+  background: rgba(22, 34, 53, 0.84);
+  transform: translateY(-1px);
+}
+
+.panel-credit {
+  margin-top: 10px;
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+}
+
+.panel-credit a {
+  color: var(--coral-deep);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.panel-credit a:hover {
+  text-decoration: underline;
+}
+
 .controls-strip {
   display: flex;
   flex-wrap: wrap;
