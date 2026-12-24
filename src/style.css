@@ -1156,7 +1156,8 @@ kbd {
   .settings-split {
     grid-template-columns: 1fr;
   }
-  .biome-tag {
+  .biome-tag,
+  .biome-dot {
     display: none;
   }
 }

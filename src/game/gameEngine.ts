@@ -1062,15 +1062,15 @@ export class GameEngine {
 
     if (this.mode === 'menu') {
       if (this.page === 'hangar') {
-        // Close-up orbital turntable showcase framed to the left of the Hangar inspector card
-        const ang = this.elapsed * 0.48;
-        const radius = 6.9;
+        // Close-up orbital turntable showcase centered left of the Hangar inspector dock
+        const ang = this.elapsed * 0.45;
+        const radius = 8.4;
         this.tmpTargetPos.set(
-          this.playerX + Math.sin(ang) * radius + 1.8,
-          this.playerY + 2.0 + Math.sin(this.elapsed * 0.6) * 0.35,
+          this.playerX + Math.sin(ang) * radius + 2.4,
+          this.playerY + 2.8 + Math.sin(this.elapsed * 0.6) * 0.25,
           this.playerZ + Math.cos(ang) * radius,
         );
-        this.tmpLook.set(this.playerX + 1.4, this.playerY + 0.15, this.playerZ);
+        this.tmpLook.set(this.playerX + 1.9, this.playerY + 0.35, this.playerZ);
         this.camPos.lerp(this.tmpTargetPos, Math.min(1, dt * 5));
         this.camLook.lerp(this.tmpLook, Math.min(1, dt * 6));
       } else {
