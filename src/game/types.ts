@@ -1,0 +1,295 @@
+export type AppPage = 'home' | 'hangar' | 'tracks' | 'guide' | 'settings';
+
+export type GameMode = 'menu' | 'playing' | 'paused' | 'gameover';
+
+export type TrackModeId = 'classic' | 'sunset' | 'zen';
+
+export type CraftId = 'valkyrie' | 'zephyr' | 'titan';
+
+export type LiveryId = 'coral' | 'cerulean' | 'gold' | 'obsidian';
+
+export type GraphicsQuality = 'high' | 'balanced';
+
+export type PowerUpType = 'shield' | 'magnet' | 'overdrive';
+
+export type BiomeId = 'canyon' | 'coast' | 'sunset' | 'dusk';
+
+export type ObstacleKind =
+  | 'barrierLow'     // Beveled concrete jersey barrier — jump over
+  | 'barrierTall'    // Industrial blast gantry with rotating beacon — dodge lane
+  | 'archHigh'       // Steel truss solar gantry with scan curtain — duck underneath
+  | 'crate'          // Armored energy supply pod — smash during boost/overdrive
+  | 'drone'          // Twin-rotor patrol drone with scanner cone — track & evade
+  | 'laserGate';     // Dual plasma pulse beams — jump over OR duck under!
+
+export type ToastKind = 'nearmiss' | 'biome' | 'powerup' | 'smash' | 'boost';
+
+export interface ToastEvent {
+  id: number;
+  text: string;
+  sub?: string;
+  kind: ToastKind;
+}
+
+export interface CraftDef {
+  id: CraftId;
+  name: string;
+  tagline: string;
+  cost: number;
+  speedRating: number;    // 1..5 UI rating
+  handlingRating: number;
+  shieldRating: number;
+  laneSpringMul: number;
+  speedBonus: number;
+  shieldBonusSec: number;
+  boostRateMul: number;
+}
+
+export interface LiveryDef {
+  id: LiveryId;
+  name: string;
+  primary: string;
+  secondary: string;
+  accent: string;
+  canopy: string;
+  swatch: string;
+}
+
+export interface TrackModeDef {
+  id: TrackModeId;
+  name: string;
+  tagline: string;
+  badge: string;
+  scoreMul: number;
+  startBiomeProgress: number;
+  baseSpeed: number;
+  maxSpeed: number;
+  autoShield: boolean;
+  gradient: string;
+}
+
+export interface PlayerSave {
+  bestScores: Record<TrackModeId, number>;
+  shardBank: number;
+  unlockedCrafts: CraftId[];
+  selectedCraft: CraftId;
+  selectedLivery: LiveryId;
+  selectedMode: TrackModeId;
+  upgrades: {
+    shield: number; // 0..4
+    magnet: number; // 0..4
+    boost: number;  // 0..4
+  };
+  settings: {
+    muted: boolean;
+    musicEnabled: boolean;
+    sfxVolume: number; // 0..1
+    graphics: GraphicsQuality;
+    dynamicFov: boolean;
+  };
+  stats: {
+    totalRuns: number;
+    totalDistance: number;
+    totalShards: number;
+    maxCombo: number;
+    totalSmashed: number;
+    totalNearMisses: number;
+  };
+}
+
+export interface HudSnapshot {
+  mode: GameMode;
+  page: AppPage;
+  trackMode: TrackModeId;
+  score: number;
+  bestScore: number;
+  isNewBest: boolean;
+  distance: number;
+  speedKmh: number;
+  shards: number;
+  shardBank: number;
+  combo: number;
+  comboTimer01: number;
+  maxCombo: number;
+  nearMisses: number;
+  smashed: number;
+  boostEnergy01: number;
+  boostReady: boolean;
+  overdriveActive: boolean;
+  shieldActive: boolean;
+  shieldTimeLeft: number;
+  magnetTimeLeft: number;
+  overdriveTimeLeft: number;
+  biomeName: string;
+  muted: boolean;
+  flashAlpha: number;
+  flashColor: string;
+  speedIntensity: number;
+  autoShieldCooldown: number;
+}
+
+export const CRAFTS: readonly CraftDef[] = [
+  {
+    id: 'valkyrie',
+    name: 'VALKYRIE MK-I',
+    tagline: 'Balanced solar delta interceptor',
+    cost: 0,
+    speedRating: 3,
+    handlingRating: 4,
+    shieldRating: 3,
+    laneSpringMul: 1.0,
+    speedBonus: 0,
+    shieldBonusSec: 0,
+    boostRateMul: 1.0,
+  },
+  {
+    id: 'zephyr',
+    name: 'ZEPHYR DART',
+    tagline: 'Forward-swept high-agility racer',
+    cost: 150,
+    speedRating: 5,
+    handlingRating: 5,
+    shieldRating: 2,
+    laneSpringMul: 1.24,
+    speedBonus: 3.5,
+    shieldBonusSec: -1,
+    boostRateMul: 1.18,
+  },
+  {
+    id: 'titan',
+    name: 'TITAN HORIZON',
+    tagline: 'Twin-boom heavy sky cruiser',
+    cost: 320,
+    speedRating: 3,
+    handlingRating: 3,
+    shieldRating: 5,
+    laneSpringMul: 0.96,
+    speedBonus: 1.2,
+    shieldBonusSec: 5.5,
+    boostRateMul: 1.28,
+  },
+];
+
+export const LIVERIES: readonly LiveryDef[] = [
+  {
+    id: 'coral',
+    name: 'Solar Coral',
+    primary: '#f9f6ef',
+    secondary: '#12a3b3',
+    accent: '#ff5a43',
+    canopy: '#15344f',
+    swatch: 'linear-gradient(135deg, #f9f6ef 0%, #ff5a43 55%, #12a3b3 100%)',
+  },
+  {
+    id: 'cerulean',
+    name: 'Cerulean Aero',
+    primary: '#eef6ff',
+    secondary: '#ffbe3b',
+    accent: '#1d78e5',
+    canopy: '#0f2847',
+    swatch: 'linear-gradient(135deg, #eef6ff 0%, #1d78e5 55%, #ffbe3b 100%)',
+  },
+  {
+    id: 'gold',
+    name: 'Sunset Gold',
+    primary: '#fff2cc',
+    secondary: '#2f3a4f',
+    accent: '#f59e0b',
+    canopy: '#1c2b3d',
+    swatch: 'linear-gradient(135deg, #fff2cc 0%, #f59e0b 55%, #2f3a4f 100%)',
+  },
+  {
+    id: 'obsidian',
+    name: 'Obsidian Mint',
+    primary: '#2c394d',
+    secondary: '#2be6b5',
+    accent: '#ff4ca6',
+    canopy: '#0a1f2e',
+    swatch: 'linear-gradient(135deg, #2c394d 0%, #2be6b5 58%, #ff4ca6 100%)',
+  },
+];
+
+export const TRACK_MODES: readonly TrackModeDef[] = [
+  {
+    id: 'classic',
+    name: 'CLASSIC SKYWAY',
+    tagline: 'Cycle through all 4 biomes from Canyon Noon to Starlight Dusk.',
+    badge: '4 BIOMES · 1× SCORE',
+    scoreMul: 1.0,
+    startBiomeProgress: 0,
+    baseSpeed: 33,
+    maxSpeed: 68,
+    autoShield: false,
+    gradient: 'linear-gradient(135deg, #2782e3 0%, #6dbef7 50%, #ffbe76 100%)',
+  },
+  {
+    id: 'sunset',
+    name: 'SUNSET SPRINT',
+    tagline: 'High-speed golden-hour rush with elevated score rewards.',
+    badge: 'FAST · 1.35× SCORE',
+    scoreMul: 1.35,
+    startBiomeProgress: 2.05,
+    baseSpeed: 40,
+    maxSpeed: 76,
+    autoShield: false,
+    gradient: 'linear-gradient(135deg, #4b53a8 0%, #d9717c 52%, #ffc46e 100%)',
+  },
+  {
+    id: 'zen',
+    name: 'ZEN CRUISE',
+    tagline: 'Relaxed scenic tempo with an auto-recharging Aegis Shield.',
+    badge: 'RELAXED · AUTO-SHIELD',
+    scoreMul: 0.75,
+    startBiomeProgress: 1.0,
+    baseSpeed: 26,
+    maxSpeed: 44,
+    autoShield: true,
+    gradient: 'linear-gradient(135deg, #1e88d6 0%, #20d0c2 60%, #ffe8d6 100%)',
+  },
+];
+
+export const UPGRADE_COSTS = [40, 85, 150, 240] as const;
+
+export const CONFIG = {
+  LANE_WIDTH: 3.6,
+  LANE_OFFSETS: [-3.6, 0, 3.6] as const,
+  TRACK_WIDTH: 12.6,
+  CHUNK_LENGTH: 60,
+  CHUNK_COUNT: 7,
+  VISIBLE_BEHIND: 1,
+
+  BASE_SPEED: 33,
+  MAX_SPEED: 68,
+  SPEED_RAMP_DIST: 1850,
+  BOOST_PAD_BONUS: 18,
+  OVERDRIVE_BONUS: 25,
+  HOVER_HEIGHT: 0.92,
+  JUMP_VELOCITY: 19.2,
+  GRAVITY: 50,
+  FAST_DROP_VELOCITY: -29,
+  COYOTE_TIME: 0.12,
+  JUMP_BUFFER: 0.14,
+  LANE_BUFFER: 0.14,
+  DUCK_DURATION: 0.58,
+  LANE_SPRING: 18.5,
+
+  DECK_HEIGHT: 3.05,
+
+  COMBO_DURATION: 4.4,
+  MAX_COMBO: 8,
+  SHARD_SCORE: 25,
+  CRATE_SMASH_SCORE: 160,
+  OBSTACLE_SMASH_SCORE: 220,
+  NEARMISS_SCORE: 80,
+  BOOST_GAIN_SHARD: 0.048,
+  BOOST_GAIN_NEARMISS: 0.13,
+  BOOST_GAIN_PAD: 0.22,
+  BOOST_MIN_ACTIVATE: 0.5,
+  OVERDRIVE_DURATION: 5.2,
+  MAGNET_DURATION: 8.5,
+  SHIELD_DURATION: 14.0,
+  BIOME_LENGTH: 460,
+
+  SAVE_STORAGE_KEY: 'sundrift_save_v2',
+  LEGACY_BEST_KEY: 'sundrift_best_score_v1',
+} as const;

@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta
+      name="description"
+      content="SUNDRIFT is an open-source Three.js solar skyway endless hover-racer with dynamic biomes, customizable gliders, PBR materials, and Web Audio synth SFX."
+    />
+    <title>SUNDRIFT — Solar Skyway Racer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;900&family=Space+Grotesk:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="game-root">
+      <canvas id="game-canvas" aria-label="Sundrift 3D endless hover racer"></canvas>
+
+      <div id="screen-flash" aria-hidden="true"></div>
+      <div id="speed-vignette" aria-hidden="true"></div>
+      <div id="toast-layer" aria-live="polite"></div>
+
+      <!-- Active Race HUD -->
+      <header id="hud" class="hud hidden">
+        <div class="hud-left">
+          <div class="score-block">
+            <div class="score-value" id="hud-score">0</div>
+            <div class="score-meta">
+              <span id="hud-distance">0 m</span>
+              <span class="dot">·</span>
+              <span id="hud-speed">120 km/h</span>
+              <span class="dot">·</span>
+              <span id="hud-biome-chip" class="biome-tag">CANYON NOON</span>
+            </div>
+          </div>
+          <div class="combo-pill hidden" id="hud-combo">
+            <svg class="combo-ring" viewBox="0 0 36 36">
+              <circle class="combo-ring-bg" cx="18" cy="18" r="15" />
+              <circle class="combo-ring-fill" id="hud-combo-arc" cx="18" cy="18" r="15" />
+            </svg>
+            <span id="hud-combo-text">×1</span>
+          </div>
+        </div>
+
+        <div class="hud-center" id="hud-powerups"></div>
+
+        <div class="hud-right">
+          <div class="shard-pill" title="Run Sun Shards">
+            <svg class="shard-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2L19 10L12 22L5 10L12 2Z" fill="currentColor" />
+            </svg>
+            <span id="hud-shards">0</span>
+          </div>
+          <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle audio" title="Mute / Unmute (M)">
+            <svg id="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4.03v8.05A4.5 4.5 0 0 0 16.5 12zm2.5 0a7 7 0 0 0-3.5-6.06v2.26A5 5 0 0 1 17 12a5 5 0 0 1-1.5 3.8v2.26A7 7 0 0 0 19 12z" fill="currentColor" />
+            </svg>
+            <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 9v6h4l5 4V5L8 9H4zm11.6 3l3.2 3.2-1.4 1.4-3.2-3.2-3.2 3.2-1.4-1.4 3.2-3.2-3.2-3.2 1.4-1.4 3.2 3.2 3.2-3.2 1.4 1.4L15.6 12z" fill="currentColor" />
+            </svg>
+          </button>
+          <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause game" title="Pause (P / Esc)">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 5h4v14H7V5zm6 0h4v14h-4V5z" fill="currentColor" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Bottom Solar Boost Bar -->
+      <div id="boost-bar-wrap" class="boost-wrap hidden">
+        <button id="btn-boost" class="boost-track" type="button" title="Trigger Overdrive (Shift / E)">
+          <div id="boost-fill" class="boost-fill"></div>
+          <span id="boost-label" class="boost-label">SOLAR BOOST</span>
+        </button>
+      </div>
+
+      <!-- Pre-Game Multi-Page Shell -->
+      <div id="pregame-shell" class="pregame-shell">
+        <nav class="top-nav" aria-label="Game navigation">
+          <button class="nav-brand" type="button" data-page="home">
+            <span class="mini-sun" aria-hidden="true"></span>
+            <span>SUNDRIFT</span>
+          </button>
+
+          <div class="nav-tabs">
+            <button class="nav-tab active" type="button" data-page="home">HOME</button>
+            <button class="nav-tab" type="button" data-page="hangar">HANGAR</button>
+            <button class="nav-tab" type="button" data-page="tracks">TRACKS</button>
+            <button class="nav-tab" type="button" data-page="guide">GUIDE</button>
+            <button class="nav-tab" type="button" data-page="settings">SETTINGS</button>
+          </div>
+
+          <div class="nav-status">
+            <div class="bank-pill" title="Saved Sun Shards">
+              <svg class="shard-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 2L19 10L12 22L5 10L12 2Z" fill="currentColor" />
+              </svg>
+              <span id="nav-shard-bank">0</span>
+            </div>
+            <button id="btn-menu-mute" class="icon-btn" type="button" aria-label="Toggle audio" title="Mute / Unmute (M)">
+              <svg class="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4.03v8.05A4.5 4.5 0 0 0 16.5 12zm2.5 0a7 7 0 0 0-3.5-6.06v2.26A5 5 0 0 1 17 12a5 5 0 0 1-1.5 3.8v2.26A7 7 0 0 0 19 12z" fill="currentColor" />
+              </svg>
+              <svg class="icon-sound-off hidden" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 9v6h4l5 4V5L8 9H4zm11.6 3l3.2 3.2-1.4 1.4-3.2-3.2-3.2 3.2-1.4-1.4 3.2-3.2-3.2-3.2 1.4-1.4 3.2 3.2 3.2-3.2 1.4 1.4L15.6 12z" fill="currentColor" />
+              </svg>
+            </button>
+          </div>
+        </nav>
+
+        <!-- PAGE 1: HOME -->
+        <section id="page-home" class="page-view home-page">
+          <div class="menu-hero">
+            <div class="mode-pill-row">
+              <span class="active-mode-pill" id="home-mode-badge">CLASSIC SKYWAY</span>
+              <span class="best-mini-pill">BEST <strong id="menu-best">0</strong></span>
+            </div>
+            <h1 class="title">SUNDRIFT</h1>
+            <p class="subtitle">Solar Skyway Endless Racer</p>
+            <div class="hero-cta-row">
+              <button id="btn-play" class="primary-btn" type="button">
+                <span>LAUNCH RACE</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M8 5v14l11-7L8 5z" fill="currentColor" />
+                </svg>
+              </button>
+              <button class="glass-cta-btn" type="button" data-page="hangar">
+                <span>HANGAR</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="controls-strip">
+            <div class="ctrl-chip"><kbd>A</kbd><kbd>D</kbd><span>Steer</span></div>
+            <div class="ctrl-chip"><kbd>SPACE</kbd><span>Jump</span></div>
+            <div class="ctrl-chip"><kbd>S</kbd><span>Duck / Drop</span></div>
+            <div class="ctrl-chip"><kbd>SHIFT</kbd><span>Overdrive</span></div>
+          </div>
+        </section>
+
+        <!-- PAGE 2: HANGAR (Live 3D turntable showcase behind right-side dock) -->
+        <section id="page-hangar" class="page-view hangar-page hidden">
+          <div class="hangar-left-label">
+            <span class="hangar-kicker">LIVE 3D SHOWCASE</span>
+            <h2 id="hangar-craft-title">VALKYRIE MK-I</h2>
+            <p id="hangar-craft-tagline">Balanced solar delta interceptor</p>
+          </div>
+          <aside class="hangar-dock glass-panel">
+            <div class="dock-section">
+              <h3>CRAFT CLASS</h3>
+              <div id="hangar-crafts-list" class="craft-list"></div>
+            </div>
+            <div class="dock-section">
+              <h3>PAINT LIVERY</h3>
+              <div id="hangar-liveries-list" class="livery-row"></div>
+            </div>
+            <div class="dock-section">
+              <h3>TECH UPGRADES</h3>
+              <div id="hangar-upgrades-list" class="upgrade-list"></div>
+            </div>
+            <button id="btn-hangar-play" class="primary-btn full-btn" type="button">
+              <span>LAUNCH WITH CRAFT</span>
+            </button>
+          </aside>
+        </section>
+
+        <!-- PAGE 3: TRACKS & MODES -->
+        <section id="page-tracks" class="page-view center-page hidden">
+          <div class="page-card glass-panel">
+            <div class="page-header">
+              <span class="hangar-kicker">FLIGHT CORRIDORS</span>
+              <h2>SELECT TRACK MODE</h2>
+            </div>
+            <div id="tracks-grid" class="tracks-grid"></div>
+            <div class="biome-preview-strip">
+              <span class="biome-chip c1">Canyon Noon</span>
+              <span class="biome-chip c2">Coral Coast</span>
+              <span class="biome-chip c3">Amber Sunset</span>
+              <span class="biome-chip c4">Starlight Dusk</span>
+            </div>
+            <div class="page-footer-cta">
+              <button id="btn-tracks-play" class="primary-btn" type="button">LAUNCH SELECTED MODE</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 4: GUIDE -->
+        <section id="page-guide" class="page-view center-page hidden">
+          <div class="page-card glass-panel guide-card">
+            <div class="page-header">
+              <span class="hangar-kicker">PILOT FIELD MANUAL</span>
+              <h2>CONTROLS &amp; HAZARDS</h2>
+            </div>
+            <div class="guide-grid">
+              <div class="guide-box">
+                <div class="guide-tag jump">JUMP</div>
+                <h3>Jersey Barrier</h3>
+                <p>Low sloped concrete barrier with blinking amber strobes. Hop cleanly over or smash in Overdrive.</p>
+              </div>
+              <div class="guide-box">
+                <div class="guide-tag dodge">DODGE</div>
+                <h3>Blast Gantry</h3>
+                <p>Tall steel wall with rotating warning dome. Switch lanes early for Close Call combo points.</p>
+              </div>
+              <div class="guide-box">
+                <div class="guide-tag duck">DUCK</div>
+                <h3>Solar Truss Gate</h3>
+                <p>Overhead gantry with glowing cyan scan curtain. Hold <kbd>S</kbd> or swipe down to slide under.</p>
+              </div>
+              <div class="guide-box">
+                <div class="guide-tag choice">JUMP / DUCK</div>
+                <h3>Plasma Pulse Gate</h3>
+                <p>Dual mid-height pink laser beams. High-speed pilots can either vault over or duck underneath.</p>
+              </div>
+              <div class="guide-box">
+                <div class="guide-tag track">TRACK</div>
+                <h3>Patrol Drone</h3>
+                <p>Twin-rotor security craft oscillating between lanes with a red ground scanner cone.</p>
+              </div>
+              <div class="guide-box">
+                <div class="guide-tag smash">SMASH!</div>
+                <h3>Energy Supply Pod</h3>
+                <p>Amber strapped crate stack. Hit a boost pad or Overdrive and plow straight through for big bonuses.</p>
+              </div>
+            </div>
+            <div class="page-footer-cta">
+              <button class="primary-btn" type="button" id="btn-guide-play">READY TO FLY</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 5: SETTINGS & STATS -->
+        <section id="page-settings" class="page-view center-page hidden">
+          <div class="page-card glass-panel settings-card">
+            <div class="page-header">
+              <span class="hangar-kicker">PREFERENCES &amp; TELEMETRY</span>
+              <h2>SETTINGS &amp; CAREER STATS</h2>
+            </div>
+            <div class="settings-split">
+              <div class="settings-col">
+                <h3>AUDIO &amp; VISUALS</h3>
+                <label class="setting-row">
+                  <span>Master Audio</span>
+                  <input type="checkbox" id="set-audio" checked />
+                </label>
+                <label class="setting-row">
+                  <span>Ambient Synth Pulse</span>
+                  <input type="checkbox" id="set-music" checked />
+                </label>
+                <label class="setting-row">
+                  <span>SFX Volume</span>
+                  <input type="range" id="set-volume" min="0" max="100" value="85" />
+                </label>
+                <label class="setting-row">
+                  <span>Graphics Preset</span>
+                  <select id="set-graphics">
+                    <option value="high">High (Bloom + 2K Shadows)</option>
+                    <option value="balanced">Balanced (60fps Laptop)</option>
+                  </select>
+                </label>
+                <label class="setting-row">
+                  <span>Dynamic Speed FOV</span>
+                  <input type="checkbox" id="set-fov" checked />
+                </label>
+                <button id="btn-reset-save" class="danger-ghost-btn" type="button">Reset Local Save Data</button>
+              </div>
+              <div class="settings-col">
+                <h3>CAREER STATS</h3>
+                <div class="stats-grid career-grid" id="career-stats-grid"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Pause Overlay -->
+      <section id="overlay-pause" class="overlay modal-overlay hidden">
+        <div class="modal-card">
+          <h2>PAUSED</h2>
+          <div class="modal-actions">
+            <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
+            <button id="btn-pause-restart" class="secondary-btn" type="button">RESTART</button>
+            <button id="btn-pause-hangar" class="secondary-btn" type="button">HANGAR</button>
+            <button id="btn-pause-menu" class="ghost-btn" type="button">HOME</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="overlay-gameover" class="overlay modal-overlay hidden">
+        <div class="modal-card gameover-card">
+          <div id="new-best-banner" class="new-best-banner hidden">NEW BEST!</div>
+          <h2 class="gameover-title">RUN COMPLETE</h2>
+          <div class="final-score-wrap">
+            <span class="final-score-label">SCORE</span>
+            <span class="final-score" id="over-score">0</span>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-cell">
+              <span class="stat-label">BEST</span>
+              <span class="stat-val" id="over-best">0</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-label">DISTANCE</span>
+              <span class="stat-val" id="over-distance">0 m</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-label">SHARDS +BANK</span>
+              <span class="stat-val" id="over-shards">0</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-label">MAX COMBO</span>
+              <span class="stat-val" id="over-combo">×1</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-label">CLOSE CALLS</span>
+              <span class="stat-val" id="over-nearmiss">0</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-label">SMASHED</span>
+              <span class="stat-val" id="over-smashed">0</span>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button id="btn-restart" class="primary-btn" type="button"><span>RACE AGAIN</span></button>
+            <div class="dual-actions">
+              <button id="btn-over-hangar" class="secondary-btn compact" type="button">HANGAR</button>
+              <button id="btn-over-menu" class="ghost-btn" type="button">HOME</button>
+            </div>
+          </div>
+          <p class="hint-line">Press <kbd>SPACE</kbd> or <kbd>R</kbd> for instant restart</p>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

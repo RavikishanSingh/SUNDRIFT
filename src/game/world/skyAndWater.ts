@@ -1,0 +1,404 @@
+import * as THREE from 'three';
+import { BiomePalette } from '../biomes';
+
+interface BirdAgent {
+  group: THREE.Group;
+  leftWing: THREE.Mesh;
+  rightWing: THREE.Mesh;
+  baseX: number;
+  baseY: number;
+  localZ: number;
+  flapSpeed: number;
+  flapPhase: number;
+  driftSpeed: number;
+  swayAmp: number;
+}
+
+export class SkyAndWater {
+  public readonly group = new THREE.Group();
+  public readonly sunDirection = new THREE.Vector3(0.35, 0.34, -0.87).normalize();
+
+  private readonly skyUniforms: {
+    uTopColor: { value: THREE.Color };
+    uMidColor: { value: THREE.Color };
+    uHorizonColor: { value: THREE.Color };
+    uSunColor: { value: THREE.Color };
+    uSunDir: { value: THREE.Vector3 };
+    uStarAlpha: { value: number };
+  };
+
+  private readonly waterUniforms: {
+    uTime: { value: number };
+    uShallow: { value: THREE.Color };
+    uDeep: { value: THREE.Color };
+    uHighlight: { value: THREE.Color };
+    uFogColor: { value: THREE.Color };
+    uFogDensity: { value: number };
+    uSunDir: { value: THREE.Vector3 };
+    uOffsetZ: { value: number };
+  };
+
+  private readonly skyMesh: THREE.Mesh;
+  private readonly waterMesh: THREE.Mesh;
+  private readonly clouds: { mesh: THREE.Group; baseX: number; baseY: number; localZ: number; speed: number; scale: number }[] = [];
+  private readonly cloudMatTop: THREE.MeshStandardMaterial;
+  private readonly cloudMatBottom: THREE.MeshStandardMaterial;
+  private readonly stars: THREE.Points;
+  private readonly birds: BirdAgent[] = [];
+  private readonly dustPoints: THREE.Points;
+  private readonly dustPositions: Float32Array;
+
+  constructor(initialBiome: BiomePalette) {
+    // --- Custom GLSL sky dome with atmospheric scattering, solar disc & twilight stars ---
+    this.skyUniforms = {
+      uTopColor: { value: initialBiome.skyTop.clone() },
+      uMidColor: { value: initialBiome.skyMid.clone() },
+      uHorizonColor: { value: initialBiome.skyHorizon.clone() },
+      uSunColor: { value: initialBiome.sunColor.clone() },
+      uSunDir: { value: this.sunDirection.clone() },
+      uStarAlpha: { value: 0 },
+    };
+
+    const skyGeo = new THREE.SphereGeometry(620, 32, 20);
+    const skyMat = new THREE.ShaderMaterial({
+      uniforms: this.skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      vertexShader: /* glsl */ `
+        varying vec3 vWorldDir;
+        void main() {
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vWorldDir = normalize(position);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uTopColor;
+        uniform vec3 uMidColor;
+        uniform vec3 uHorizonColor;
+        uniform vec3 uSunColor;
+        uniform vec3 uSunDir;
+        varying vec3 vWorldDir;
+
+        void main() {
+          vec3 dir = normalize(vWorldDir);
+          float h = clamp(dir.y, -0.25, 1.0);
+
+          float t1 = smoothstep(-0.08, 0.24, h);
+          float t2 = smoothstep(0.18, 0.78, h);
+          vec3 col = mix(uHorizonColor, uMidColor, t1);
+          col = mix(col, uTopColor, t2);
+
+          // Warm horizon Mie band
+          float band = exp(-abs(h - 0.02) * 10.5) * 0.26;
+          col = mix(col, uHorizonColor * 1.1, band);
+
+          // Radiant sun disc & multi-lobe scattering halo
+          float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+          float haloWide = pow(sunDot, 5.0) * 0.30;
+          float haloTight = pow(sunDot, 36.0) * 0.44;
+          float disc = smoothstep(0.9942, 0.9964, sunDot);
+          float corona = smoothstep(0.985, 0.995, sunDot) * 0.22;
+
+          col += uSunColor * (haloWide + haloTight + corona);
+          col = mix(col, vec3(1.0, 0.988, 0.94), disc * 0.98);
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+
+    this.skyMesh = new THREE.Mesh(skyGeo, skyMat);
+    this.group.add(this.skyMesh);
+
+    // --- Starfield fading in during Starlight Dusk ---
+    const starCount = 420;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(Math.random() * 0.85 + 0.12);
+      const r = 520;
+      starPos[i * 3] = Math.sin(phi) * Math.cos(theta) * r;
+      starPos[i * 3 + 1] = Math.cos(phi) * r;
+      starPos[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * r;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({
+      color: '#fff8ee',
+      size: 2.2,
+      sizeAttenuation: true,
+      transparent: true,
+      opacity: 0,
+      fog: false,
+      depthWrite: false,
+    });
+    this.stars = new THREE.Points(starGeo, starMat);
+    this.group.add(this.stars);
+
+    // --- Animated low-poly stylized ocean with wave crests & crisp Fresnel ---
+    this.waterUniforms = {
+      uTime: { value: 0 },
+      uShallow: { value: initialBiome.waterShallow.clone() },
+      uDeep: { value: initialBiome.waterDeep.clone() },
+      uHighlight: { value: initialBiome.waterHighlight.clone() },
+      uFogColor: { value: initialBiome.fogColor.clone() },
+      uFogDensity: { value: initialBiome.fogDensity },
+      uSunDir: { value: this.sunDirection.clone() },
+      uOffsetZ: { value: 0 },
+    };
+
+    const waterGeo = new THREE.PlaneGeometry(1100, 960, 100, 84);
+    waterGeo.rotateX(-Math.PI / 2);
+
+    const waterMat = new THREE.ShaderMaterial({
+      uniforms: this.waterUniforms,
+      fog: false,
+      vertexShader: /* glsl */ `
+        uniform float uTime;
+        uniform float uOffsetZ;
+        varying vec3 vWorldPos;
+        varying float vWave;
+        varying float vDepth;
+
+        void main() {
+          vec3 p = position;
+          float worldZ = p.z + uOffsetZ;
+          float w1 = sin(p.x * 0.055 + uTime * 1.15) * cos(worldZ * 0.048 + uTime * 0.72);
+          float w2 = sin((p.x + worldZ) * 0.088 - uTime * 1.5) * 0.48;
+          float h = (w1 + w2) * 1.35;
+          p.y += h;
+          vWave = h;
+
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vWorldPos = wp.xyz;
+          vDepth = length(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uShallow;
+        uniform vec3 uDeep;
+        uniform vec3 uHighlight;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
+        uniform vec3 uSunDir;
+        varying vec3 vWorldPos;
+        varying float vWave;
+        varying float vDepth;
+
+        void main() {
+          vec3 dX = dFdx(vWorldPos);
+          vec3 dY = dFdy(vWorldPos);
+          vec3 n = normalize(cross(dX, dY));
+          if (n.y < 0.0) n = -n;
+
+          vec3 viewDir = normalize(cameraPosition - vWorldPos);
+          float fresnel = pow(1.0 - max(dot(viewDir, n), 0.0), 3.0);
+
+          float crest = smoothstep(-1.1, 1.55, vWave);
+          vec3 col = mix(uDeep, uShallow, crest * 0.68 + fresnel * 0.30);
+
+          // Crisp sea-foam glint on highest wave crests
+          float foam = smoothstep(1.38, 1.92, vWave) * 0.24;
+          col = mix(col, vec3(0.95, 0.99, 1.0), foam);
+
+          // Controlled specular sun path
+          vec3 halfVec = normalize(normalize(uSunDir) + viewDir);
+          float spec = pow(max(dot(n, halfVec), 0.0), 58.0);
+          col = mix(col, uHighlight, smoothstep(0.38, 0.84, spec) * 0.56);
+
+          float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vDepth * vDepth * 0.65);
+          col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+
+    this.waterMesh = new THREE.Mesh(waterGeo, waterMat);
+    this.waterMesh.position.y = -24;
+    this.group.add(this.waterMesh);
+
+    // --- Stylized low-poly cloud fleet ---
+    this.cloudMatTop = new THREE.MeshStandardMaterial({
+      color: initialBiome.cloudColor.clone(),
+      flatShading: true,
+      roughness: 0.92,
+    });
+    this.cloudMatBottom = new THREE.MeshStandardMaterial({
+      color: initialBiome.cloudShadow.clone(),
+      flatShading: true,
+      roughness: 0.95,
+    });
+
+    const puffGeo = new THREE.IcosahedronGeometry(1, 0);
+    for (let i = 0; i < 20; i++) {
+      const cloud = new THREE.Group();
+      const puffs = 3 + (i % 3);
+      for (let j = 0; j < puffs; j++) {
+        const isUnder = j === puffs - 1;
+        const m = new THREE.Mesh(puffGeo, isUnder ? this.cloudMatBottom : this.cloudMatTop);
+        const rx = (j - (puffs - 1) * 0.5) * 6.5;
+        m.position.set(rx, isUnder ? -1.4 : (j % 2) * 1.4, (Math.random() - 0.5) * 2.5);
+        const s = 4.2 + Math.random() * 3.8;
+        m.scale.set(s * 1.35, s * 0.58, s * 0.88);
+        cloud.add(m);
+      }
+
+      const side = i % 2 === 0 ? -1 : 1;
+      const baseX = side * (28 + Math.random() * 145);
+      const baseY = 30 + Math.random() * 44;
+      const localZ = -Math.random() * 380;
+      const scale = 0.85 + Math.random() * 1.15;
+      cloud.scale.setScalar(scale);
+      cloud.position.set(baseX, baseY, localZ);
+      this.group.add(cloud);
+
+      this.clouds.push({
+        mesh: cloud,
+        baseX,
+        baseY,
+        localZ,
+        speed: 1.4 + Math.random() * 2.4,
+        scale,
+      });
+    }
+
+    // --- Soaring canyon seabird flock ---
+    const birdMat = new THREE.MeshBasicMaterial({ color: '#fffbf0', side: THREE.DoubleSide });
+    const wingGeo = new THREE.PlaneGeometry(1.15, 0.36);
+    wingGeo.translate(0.55, 0, 0);
+
+    for (let i = 0; i < 9; i++) {
+      const g = new THREE.Group();
+      const leftWing = new THREE.Mesh(wingGeo, birdMat);
+      leftWing.rotation.x = -Math.PI / 2;
+      leftWing.scale.x = -1;
+      const rightWing = new THREE.Mesh(wingGeo, birdMat);
+      rightWing.rotation.x = -Math.PI / 2;
+      g.add(leftWing);
+      g.add(rightWing);
+
+      const baseX = (i % 2 === 0 ? -1 : 1) * (10 + Math.random() * 26);
+      const baseY = 12 + Math.random() * 14;
+      const localZ = -35 - Math.random() * 140;
+      g.position.set(baseX, baseY, localZ);
+      g.scale.setScalar(0.85 + Math.random() * 0.55);
+      this.group.add(g);
+
+      this.birds.push({
+        group: g,
+        leftWing,
+        rightWing,
+        baseX,
+        baseY,
+        localZ,
+        flapSpeed: 5.5 + Math.random() * 3.0,
+        flapPhase: Math.random() * Math.PI * 2,
+        driftSpeed: 4 + Math.random() * 3,
+        swayAmp: 3 + Math.random() * 5,
+      });
+    }
+
+    // --- Atmospheric sunlit dust/pollen motes drifting past the camera ---
+    const moteCount = 110;
+    this.dustPositions = new Float32Array(moteCount * 3);
+    for (let i = 0; i < moteCount; i++) {
+      this.dustPositions[i * 3] = (Math.random() - 0.5) * 38;
+      this.dustPositions[i * 3 + 1] = 0.8 + Math.random() * 14;
+      this.dustPositions[i * 3 + 2] = -Math.random() * 95;
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(this.dustPositions, 3));
+    const dustMat = new THREE.PointsMaterial({
+      color: '#fff6d6',
+      size: 0.16,
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+    });
+    this.dustPoints = new THREE.Points(dustGeo, dustMat);
+    this.group.add(this.dustPoints);
+  }
+
+  public update(dt: number, elapsed: number, playerZ: number, biome: BiomePalette): void {
+    const cosEl = Math.cos(biome.sunElevation);
+    this.sunDirection.set(
+      Math.sin(biome.sunAzimuth) * cosEl,
+      Math.sin(biome.sunElevation),
+      -Math.cos(biome.sunAzimuth) * cosEl,
+    ).normalize();
+
+    this.skyMesh.position.set(0, 0, playerZ);
+    this.stars.position.set(0, 0, playerZ);
+    this.waterMesh.position.set(0, -24, playerZ - 220);
+
+    // Fade starfield smoothly in during low-elevation twilight/dusk
+    const targetStars = biome.id === 'dusk' ? 0.92 : biome.sunElevation < 0.24 ? 0.35 : 0;
+    const starMat = this.stars.material as THREE.PointsMaterial;
+    starMat.opacity = THREE.MathUtils.lerp(starMat.opacity, targetStars, Math.min(1, dt * 1.4));
+
+    this.skyUniforms.uTopColor.value.copy(biome.skyTop);
+    this.skyUniforms.uMidColor.value.copy(biome.skyMid);
+    this.skyUniforms.uHorizonColor.value.copy(biome.skyHorizon);
+    this.skyUniforms.uSunColor.value.copy(biome.sunColor);
+    this.skyUniforms.uSunDir.value.copy(this.sunDirection);
+
+    this.waterUniforms.uTime.value = elapsed;
+    this.waterUniforms.uOffsetZ.value = playerZ - 220;
+    this.waterUniforms.uShallow.value.copy(biome.waterShallow);
+    this.waterUniforms.uDeep.value.copy(biome.waterDeep);
+    this.waterUniforms.uHighlight.value.copy(biome.waterHighlight);
+    this.waterUniforms.uFogColor.value.copy(biome.fogColor);
+    this.waterUniforms.uFogDensity.value = biome.fogDensity;
+    this.waterUniforms.uSunDir.value.copy(this.sunDirection);
+
+    this.cloudMatTop.color.copy(biome.cloudColor);
+    this.cloudMatBottom.color.copy(biome.cloudShadow);
+
+    for (const c of this.clouds) {
+      c.mesh.position.x = c.baseX + Math.sin(elapsed * 0.08 + c.localZ * 0.05) * 8;
+      c.mesh.position.y = c.baseY + Math.cos(elapsed * 0.14 + c.baseX * 0.02) * 1.4;
+      c.localZ += c.speed * dt;
+      if (c.localZ > 70) c.localZ -= 450;
+      c.mesh.position.z = playerZ + c.localZ;
+    }
+
+    for (const b of this.birds) {
+      const flap = Math.sin(elapsed * b.flapSpeed + b.flapPhase) * 0.55;
+      b.leftWing.rotation.z = -flap;
+      b.rightWing.rotation.z = flap;
+      b.group.position.x = b.baseX + Math.sin(elapsed * 0.45 + b.flapPhase) * b.swayAmp;
+      b.group.position.y = b.baseY + Math.cos(elapsed * 0.65 + b.flapPhase) * 1.1;
+      b.localZ += b.driftSpeed * dt;
+      if (b.localZ > 30) b.localZ = -185 - Math.random() * 60;
+      b.group.position.z = playerZ + b.localZ;
+    }
+
+    // Recycle floating dust motes smoothly around the glider
+    const attr = this.dustPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < this.dustPositions.length; i += 3) {
+      this.dustPositions[i + 2] += 14 * dt;
+      if (this.dustPositions[i + 2] > playerZ + 18) {
+        this.dustPositions[i] = (Math.random() - 0.5) * 38;
+        this.dustPositions[i + 1] = 0.8 + Math.random() * 14;
+        this.dustPositions[i + 2] = playerZ - 65 - Math.random() * 45;
+      } else if (this.dustPositions[i + 2] < playerZ - 115) {
+        this.dustPositions[i + 2] = playerZ - 10 - Math.random() * 80;
+      }
+    }
+    attr.needsUpdate = true;
+  }
+
+  public dispose(): void {
+    this.group.traverse((obj) => {
+      if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
+        obj.geometry.dispose();
+        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+        else obj.material.dispose();
+      }
+    });
+  }
+}

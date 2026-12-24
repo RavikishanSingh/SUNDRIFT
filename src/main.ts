@@ -1,0 +1,424 @@
+import './style.css';
+import { SoundEngine } from './game/audio';
+import { GameEngine } from './game/gameEngine';
+import { InputController } from './game/input';
+import { createDefaultSave, getCraftDef, getModeDef, loadSave } from './game/storage';
+import {
+  AppPage,
+  CRAFTS,
+  HudSnapshot,
+  LIVERIES,
+  PlayerSave,
+  ToastEvent,
+  TRACK_MODES,
+  UPGRADE_COSTS,
+} from './game/types';
+
+function byId<T extends HTMLElement>(id: string): T {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`Missing element #${id}`);
+  return el as T;
+}
+
+const rootEl = byId<HTMLDivElement>('game-root');
+const canvas = byId<HTMLCanvasElement>('game-canvas');
+
+const pregameShell = byId<HTMLDivElement>('pregame-shell');
+const navShardBank = byId<HTMLSpanElement>('nav-shard-bank');
+const homeModeBadge = byId<HTMLSpanElement>('home-mode-badge');
+const menuBestEl = byId<HTMLElement>('menu-best');
+
+const pageEls: Record<AppPage, HTMLElement> = {
+  home: byId('page-home'),
+  hangar: byId('page-hangar'),
+  tracks: byId('page-tracks'),
+  guide: byId('page-guide'),
+  settings: byId('page-settings'),
+};
+
+const hangarTitle = byId<HTMLHeadingElement>('hangar-craft-title');
+const hangarTagline = byId<HTMLParagraphElement>('hangar-craft-tagline');
+const hangarCraftsList = byId<HTMLDivElement>('hangar-crafts-list');
+const hangarLiveriesList = byId<HTMLDivElement>('hangar-liveries-list');
+const hangarUpgradesList = byId<HTMLDivElement>('hangar-upgrades-list');
+const tracksGrid = byId<HTMLDivElement>('tracks-grid');
+const careerStatsGrid = byId<HTMLDivElement>('career-stats-grid');
+
+const setAudioChk = byId<HTMLInputElement>('set-audio');
+const setMusicChk = byId<HTMLInputElement>('set-music');
+const setVolumeRange = byId<HTMLInputElement>('set-volume');
+const setGraphicsSel = byId<HTMLSelectElement>('set-graphics');
+const setFovChk = byId<HTMLInputElement>('set-fov');
+
+const hudEl = byId<HTMLElement>('hud');
+const boostWrapEl = byId<HTMLDivElement>('boost-bar-wrap');
+const boostBtn = byId<HTMLButtonElement>('btn-boost');
+const boostFillEl = byId<HTMLDivElement>('boost-fill');
+const boostLabelEl = byId<HTMLSpanElement>('boost-label');
+const scoreEl = byId<HTMLDivElement>('hud-score');
+const distEl = byId<HTMLSpanElement>('hud-distance');
+const speedEl = byId<HTMLSpanElement>('hud-speed');
+const biomeChipEl = byId<HTMLSpanElement>('hud-biome-chip');
+const shardsEl = byId<HTMLSpanElement>('hud-shards');
+const comboEl = byId<HTMLDivElement>('hud-combo');
+const comboArcEl = document.getElementById('hud-combo-arc') as unknown as SVGCircleElement;
+const comboTextEl = byId<HTMLSpanElement>('hud-combo-text');
+const powerupsEl = byId<HTMLDivElement>('hud-powerups');
+
+const toastLayer = byId<HTMLDivElement>('toast-layer');
+const flashEl = byId<HTMLDivElement>('screen-flash');
+const vignetteEl = byId<HTMLDivElement>('speed-vignette');
+
+const pauseOverlay = byId<HTMLElement>('overlay-pause');
+const gameoverOverlay = byId<HTMLElement>('overlay-gameover');
+const newBestBanner = byId<HTMLDivElement>('new-best-banner');
+const overScoreEl = byId<HTMLSpanElement>('over-score');
+const overBestEl = byId<HTMLSpanElement>('over-best');
+const overDistEl = byId<HTMLSpanElement>('over-distance');
+const overShardsEl = byId<HTMLSpanElement>('over-shards');
+const overComboEl = byId<HTMLSpanElement>('over-combo');
+const overNearMissEl = byId<HTMLSpanElement>('over-nearmiss');
+const overSmashedEl = byId<HTMLSpanElement>('over-smashed');
+
+const soundOnHud = byId<HTMLElement>('icon-sound-on');
+const soundOffHud = byId<HTMLElement>('icon-sound-off');
+const soundOnMenu = document.querySelector('#btn-menu-mute .icon-sound-on') as SVGElement;
+const soundOffMenu = document.querySelector('#btn-menu-mute .icon-sound-off') as SVGElement;
+
+const ARC_CIRCUMFERENCE = 2 * Math.PI * 15;
+let lastComboValue = 1;
+let lastPowerKey = '';
+
+const initialSave = loadSave();
+const audio = new SoundEngine(
+  initialSave.settings.muted,
+  initialSave.settings.musicEnabled,
+  initialSave.settings.sfxVolume,
+);
+
+function updateMuteIcons(muted: boolean): void {
+  soundOnHud.classList.toggle('hidden', muted);
+  soundOffHud.classList.toggle('hidden', !muted);
+  soundOnMenu.classList.toggle('hidden', muted);
+  soundOffMenu.classList.toggle('hidden', !muted);
+}
+
+function renderToast(toast: ToastEvent): void {
+  const node = document.createElement('div');
+  node.className = `toast ${toast.kind}`;
+  const main = document.createElement('span');
+  main.className = 'toast-text';
+  main.textContent = toast.text;
+  node.appendChild(main);
+
+  if (toast.sub) {
+    const sub = document.createElement('span');
+    sub.className = 'toast-sub';
+    sub.textContent = toast.sub;
+    node.appendChild(sub);
+  }
+
+  toastLayer.appendChild(node);
+  while (toastLayer.children.length > 3) {
+    toastLayer.removeChild(toastLayer.firstChild!);
+  }
+  window.setTimeout(() => node.remove(), 1260);
+}
+
+function renderSaveUI(save: PlayerSave): void {
+  navShardBank.textContent = save.shardBank.toLocaleString();
+  const modeDef = getModeDef(save.selectedMode);
+  homeModeBadge.textContent = modeDef.name;
+  menuBestEl.textContent = save.bestScores[save.selectedMode].toLocaleString();
+
+  const activeCraft = getCraftDef(save.selectedCraft);
+  hangarTitle.textContent = activeCraft.name;
+  hangarTagline.textContent = activeCraft.tagline;
+
+  // Render craft selector cards
+  hangarCraftsList.innerHTML = '';
+  for (const c of CRAFTS) {
+    const unlocked = save.unlockedCrafts.includes(c.id);
+    const selected = save.selectedCraft === c.id;
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `craft-card${selected ? ' selected' : ''}`;
+    const tag = selected
+      ? '<span class="craft-tag equipped">ACTIVE</span>'
+      : unlocked
+        ? '<span class="craft-tag">OWNED</span>'
+        : `<span class="craft-tag locked">◆ ${c.cost}</span>`;
+    card.innerHTML = `
+      <div class="craft-top"><span>${c.name}</span>${tag}</div>
+      <div class="craft-bars">
+        <div>SPD<div class="mini-bar"><span style="width:${c.speedRating * 20}%"></span></div></div>
+        <div>HND<div class="mini-bar"><span style="width:${c.handlingRating * 20}%"></span></div></div>
+        <div>SHD<div class="mini-bar"><span style="width:${c.shieldRating * 20}%"></span></div></div>
+      </div>
+    `;
+    card.addEventListener('click', () => {
+      const ok = engine.selectOrBuyCraft(c.id);
+      if (!ok) {
+        renderToast({
+          id: Date.now(),
+          text: `NEED ${c.cost} SHARDS`,
+          sub: 'RACE TO EARN MORE',
+          kind: 'smash',
+        });
+      }
+    });
+    hangarCraftsList.appendChild(card);
+  }
+
+  // Render paint livery swatches
+  hangarLiveriesList.innerHTML = '';
+  for (const l of LIVERIES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `livery-swatch${save.selectedLivery === l.id ? ' selected' : ''}`;
+    btn.title = l.name;
+    btn.style.background = l.swatch;
+    btn.addEventListener('click', () => engine.selectLivery(l.id));
+    hangarLiveriesList.appendChild(btn);
+  }
+
+  // Render shard upgrades
+  const upgradeMeta: { key: 'shield' | 'magnet' | 'boost'; label: string }[] = [
+    { key: 'shield', label: 'Aegis Shield Duration' },
+    { key: 'magnet', label: 'Flux Magnet Range' },
+    { key: 'boost', label: 'Solar Capacitor Charge' },
+  ];
+  hangarUpgradesList.innerHTML = '';
+  for (const u of upgradeMeta) {
+    const lvl = save.upgrades[u.key];
+    const maxed = lvl >= UPGRADE_COSTS.length;
+    const cost = maxed ? 0 : UPGRADE_COSTS[lvl];
+    const row = document.createElement('div');
+    row.className = 'upgrade-row';
+    const pips = Array.from({ length: UPGRADE_COSTS.length }, (_, i) => `<span class="${i < lvl ? 'on' : ''}"></span>`).join('');
+    row.innerHTML = `
+      <div class="upgrade-info">
+        <strong>${u.label}</strong>
+        <div class="upgrade-pips">${pips}</div>
+      </div>
+      <button type="button" class="buy-btn" ${maxed || save.shardBank < cost ? 'disabled' : ''}>
+        ${maxed ? 'MAX' : `◆ ${cost}`}
+      </button>
+    `;
+    row.querySelector('button')!.addEventListener('click', () => engine.buyUpgrade(u.key));
+    hangarUpgradesList.appendChild(row);
+  }
+
+  // Render track mode selector cards
+  tracksGrid.innerHTML = '';
+  for (const m of TRACK_MODES) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `track-card${save.selectedMode === m.id ? ' selected' : ''}`;
+    card.innerHTML = `
+      <div class="track-banner" style="background:${m.gradient}">${m.badge}</div>
+      <div class="track-body">
+        <h3>${m.name}</h3>
+        <p>${m.tagline}</p>
+        <div class="track-best">BEST: ${save.bestScores[m.id].toLocaleString()}</div>
+      </div>
+    `;
+    card.addEventListener('click', () => engine.selectTrackMode(m.id));
+    tracksGrid.appendChild(card);
+  }
+
+  // Settings controls sync
+  setAudioChk.checked = !save.settings.muted;
+  setMusicChk.checked = save.settings.musicEnabled;
+  setVolumeRange.value = String(Math.round(save.settings.sfxVolume * 100));
+  setGraphicsSel.value = save.settings.graphics;
+  setFovChk.checked = save.settings.dynamicFov;
+
+  // Career stats
+  careerStatsGrid.innerHTML = `
+    <div class="stat-cell"><span class="stat-label">RUNS</span><span class="stat-val">${save.stats.totalRuns}</span></div>
+    <div class="stat-cell"><span class="stat-label">DISTANCE</span><span class="stat-val">${save.stats.totalDistance.toLocaleString()} m</span></div>
+    <div class="stat-cell"><span class="stat-label">TOTAL SHARDS</span><span class="stat-val">${save.stats.totalShards.toLocaleString()}</span></div>
+    <div class="stat-cell"><span class="stat-label">MAX COMBO</span><span class="stat-val">×${save.stats.maxCombo}</span></div>
+    <div class="stat-cell"><span class="stat-label">CRATES SMASHED</span><span class="stat-val">${save.stats.totalSmashed}</span></div>
+    <div class="stat-cell"><span class="stat-label">CLOSE CALLS</span><span class="stat-val">${save.stats.totalNearMisses}</span></div>
+  `;
+}
+
+function renderActivePage(page: AppPage): void {
+  (Object.keys(pageEls) as AppPage[]).forEach((p) => {
+    pageEls[p].classList.toggle('hidden', p !== page);
+  });
+  document.querySelectorAll('.nav-tab').forEach((btn) => {
+    btn.classList.toggle('active', (btn as HTMLElement).dataset.page === page);
+  });
+}
+
+function renderHud(snap: HudSnapshot): void {
+  updateMuteIcons(snap.muted);
+
+  const inMenu = snap.mode === 'menu';
+  const inPlaying = snap.mode === 'playing';
+  const inPaused = snap.mode === 'paused';
+  const inOver = snap.mode === 'gameover';
+
+  pregameShell.classList.toggle('hidden', !inMenu);
+  pauseOverlay.classList.toggle('hidden', !inPaused);
+  gameoverOverlay.classList.toggle('hidden', !inOver);
+  hudEl.classList.toggle('hidden', !(inPlaying || inPaused));
+  boostWrapEl.classList.toggle('hidden', !inPlaying);
+
+  if (inMenu) {
+    renderActivePage(snap.page);
+  }
+
+  flashEl.style.background = snap.flashColor;
+  flashEl.style.opacity = String(snap.flashAlpha.toFixed(3));
+  vignetteEl.style.opacity = String((snap.speedIntensity * 0.92).toFixed(3));
+
+  if (inPlaying || inPaused) {
+    scoreEl.textContent = snap.score.toLocaleString();
+    distEl.textContent = `${snap.distance.toLocaleString()} m`;
+    speedEl.textContent = `${snap.speedKmh} km/h`;
+    biomeChipEl.textContent = snap.biomeName;
+    shardsEl.textContent = String(snap.shards);
+
+    if (snap.combo > 1) {
+      comboEl.classList.remove('hidden');
+      comboTextEl.textContent = `×${snap.combo}`;
+      comboArcEl.style.strokeDashoffset = String(ARC_CIRCUMFERENCE * (1 - snap.comboTimer01));
+      if (snap.combo !== lastComboValue) {
+        comboEl.style.animation = 'none';
+        void comboEl.offsetWidth;
+        comboEl.style.animation = '';
+        lastComboValue = snap.combo;
+      }
+    } else {
+      comboEl.classList.add('hidden');
+      lastComboValue = 1;
+    }
+
+    const chips: string[] = [];
+    if (snap.shieldActive) {
+      const label = snap.shieldTimeLeft >= 90 ? 'AEGIS READY' : `SHIELD ${snap.shieldTimeLeft.toFixed(0)}s`;
+      chips.push(`<div class="power-chip shield">${label}</div>`);
+    }
+    if (snap.magnetTimeLeft > 0) {
+      chips.push(`<div class="power-chip magnet">MAGNET ${snap.magnetTimeLeft.toFixed(0)}s</div>`);
+    }
+    if (snap.overdriveActive) {
+      chips.push(`<div class="power-chip overdrive">OVERDRIVE ${snap.overdriveTimeLeft.toFixed(1)}s</div>`);
+    }
+    const powerKey = chips.join('|');
+    if (powerKey !== lastPowerKey) {
+      powerupsEl.innerHTML = chips.join('');
+      lastPowerKey = powerKey;
+    }
+
+    const fillPct = snap.overdriveActive
+      ? Math.min(100, (snap.overdriveTimeLeft / 5.2) * 100)
+      : Math.round(snap.boostEnergy01 * 100);
+    boostFillEl.style.width = `${fillPct}%`;
+    boostBtn.classList.toggle('ready', snap.boostReady);
+    boostBtn.classList.toggle('active', snap.overdriveActive);
+    boostLabelEl.textContent = snap.overdriveActive
+      ? 'OVERDRIVE ACTIVE'
+      : snap.boostReady
+        ? 'SHIFT · OVERDRIVE READY'
+        : 'SOLAR BOOST';
+  }
+
+  if (inOver) {
+    newBestBanner.classList.toggle('hidden', !snap.isNewBest);
+    overScoreEl.textContent = snap.score.toLocaleString();
+    overBestEl.textContent = snap.bestScore.toLocaleString();
+    overDistEl.textContent = `${snap.distance.toLocaleString()} m`;
+    overShardsEl.textContent = `+${snap.shards}`;
+    overComboEl.textContent = `×${snap.maxCombo}`;
+    overNearMissEl.textContent = String(snap.nearMisses);
+    overSmashedEl.textContent = String(snap.smashed);
+  }
+}
+
+const engine = new GameEngine(canvas, audio, initialSave, {
+  onHudUpdate: renderHud,
+  onToast: renderToast,
+  onSaveChanged: renderSaveUI,
+});
+
+renderSaveUI(initialSave);
+
+const input = new InputController(rootEl, {
+  onLane: (dir) => engine.shiftLane(dir),
+  onJump: () => engine.jump(),
+  onDuck: () => engine.duck(),
+  onBoost: () => engine.activateBoost(),
+  onPause: () => engine.togglePause(),
+  onMute: () => {
+    audio.unlock();
+    const muted = audio.toggleMute();
+    engine.updateSettings({ muted });
+  },
+  onQuickRestart: () => engine.quickRestart(),
+});
+
+// Navigation buttons
+document.querySelectorAll('[data-page]').forEach((el) => {
+  el.addEventListener('click', () => {
+    const p = (el as HTMLElement).dataset.page as AppPage;
+    engine.setPage(p);
+  });
+});
+
+// Play / Pause / Game Over buttons
+byId('btn-play').addEventListener('click', () => engine.startRun());
+byId('btn-hangar-play').addEventListener('click', () => engine.startRun());
+byId('btn-tracks-play').addEventListener('click', () => engine.startRun());
+byId('btn-guide-play').addEventListener('click', () => engine.startRun());
+byId('btn-pause').addEventListener('click', () => engine.togglePause());
+byId('btn-resume').addEventListener('click', () => engine.togglePause());
+byId('btn-pause-restart').addEventListener('click', () => engine.startRun());
+byId('btn-pause-hangar').addEventListener('click', () => engine.enterMenu('hangar'));
+byId('btn-pause-menu').addEventListener('click', () => engine.enterMenu('home'));
+byId('btn-restart').addEventListener('click', () => engine.startRun());
+byId('btn-over-hangar').addEventListener('click', () => engine.enterMenu('hangar'));
+byId('btn-over-menu').addEventListener('click', () => engine.enterMenu('home'));
+boostBtn.addEventListener('click', () => engine.activateBoost());
+
+const handleMuteClick = (): void => {
+  audio.unlock();
+  const muted = audio.toggleMute();
+  engine.updateSettings({ muted });
+};
+byId('btn-mute').addEventListener('click', handleMuteClick);
+byId('btn-menu-mute').addEventListener('click', handleMuteClick);
+
+// Settings form handlers
+setAudioChk.addEventListener('change', () => {
+  audio.unlock();
+  engine.updateSettings({ muted: !setAudioChk.checked });
+});
+setMusicChk.addEventListener('change', () => {
+  engine.updateSettings({ musicEnabled: setMusicChk.checked });
+});
+setVolumeRange.addEventListener('input', () => {
+  engine.updateSettings({ sfxVolume: Number(setVolumeRange.value) / 100 });
+});
+setGraphicsSel.addEventListener('change', () => {
+  engine.updateSettings({ graphics: setGraphicsSel.value as 'high' | 'balanced' });
+});
+setFovChk.addEventListener('change', () => {
+  engine.updateSettings({ dynamicFov: setFovChk.checked });
+});
+byId('btn-reset-save').addEventListener('click', () => {
+  if (window.confirm('Reset all saved scores, shards, crafts, and upgrades?')) {
+    engine.resetProgress(createDefaultSave());
+    renderToast({ id: Date.now(), text: 'SAVE RESET', kind: 'biome' });
+  }
+});
+
+window.addEventListener('beforeunload', () => {
+  input.dispose();
+  engine.dispose();
+  audio.dispose();
+});
