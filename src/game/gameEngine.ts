@@ -1052,50 +1052,64 @@ export class GameEngine {
       this.flashAlpha = Math.max(0, this.flashAlpha - dt * 1.45);
     }
 
+    const aspect = this.camera.aspect;
+    const isPortrait = aspect < 0.95;
+    const portraitFovBoost = isPortrait ? Math.min(20, (0.95 - aspect) * 38) : 0;
+    const portraitCamPull = isPortrait ? Math.min(5.2, (0.95 - aspect) * 8.5) : 0;
+
     const useDynamicFov = this.save.settings.dynamicFov;
     const targetFov =
       this.mode === 'menu'
-        ? this.page === 'hangar'
-          ? 46
-          : 58
-        : 60 + (useDynamicFov ? speedIntensity * 14.5 : 0);
+        ? (this.page === 'hangar' ? 46 : 58) + portraitFovBoost * 0.72
+        : 60 + portraitFovBoost + (useDynamicFov ? speedIntensity * 13.5 : 0);
     this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 6));
     this.camera.updateProjectionMatrix();
 
     if (this.mode === 'menu') {
       if (this.page === 'hangar') {
-        // Close-up orbital turntable showcase centered left of the Hangar inspector dock
+        const narrow = window.innerWidth <= 860;
         const ang = this.elapsed * 0.45;
-        const radius = 8.4;
-        this.tmpTargetPos.set(
-          this.playerX + Math.sin(ang) * radius + 2.4,
-          this.playerY + 2.8 + Math.sin(this.elapsed * 0.6) * 0.25,
-          this.playerZ + Math.cos(ang) * radius,
-        );
-        this.tmpLook.set(this.playerX + 1.9, this.playerY + 0.35, this.playerZ);
+        const radius = narrow ? 10.6 : 8.4;
+        if (narrow) {
+          // Mobile/tablet portrait: center full wingspan cleanly between top title & bottom sheet
+          this.tmpTargetPos.set(
+            this.playerX + Math.sin(ang) * radius,
+            this.playerY + 3.4 + Math.sin(this.elapsed * 0.6) * 0.2,
+            this.playerZ + Math.cos(ang) * radius,
+          );
+          this.tmpLook.set(this.playerX, this.playerY - 1.55, this.playerZ);
+        } else {
+          // Desktop: frame the ship cleanly left of the right-hand Hangar dock
+          this.tmpTargetPos.set(
+            this.playerX + Math.sin(ang) * radius + 2.4,
+            this.playerY + 2.8 + Math.sin(this.elapsed * 0.6) * 0.25,
+            this.playerZ + Math.cos(ang) * radius,
+          );
+          this.tmpLook.set(this.playerX + 1.9, this.playerY + 0.35, this.playerZ);
+        }
         this.camPos.lerp(this.tmpTargetPos, Math.min(1, dt * 5));
         this.camLook.lerp(this.tmpLook, Math.min(1, dt * 6));
       } else {
         // Hero skyway vista framing SUNDRIFT cleanly above the cruising glider
-        const orbitX = Math.sin(this.elapsed * 0.28) * 5.2 + this.playerX * 0.4;
-        const orbitY = 4.55 + Math.cos(this.elapsed * 0.22) * 0.65;
-        const orbitZ = this.playerZ + 11.4 + Math.sin(this.elapsed * 0.18) * 1.4;
+        const orbitX = Math.sin(this.elapsed * 0.28) * (isPortrait ? 3.2 : 5.2) + this.playerX * 0.4;
+        const orbitY = 4.55 + (isPortrait ? 0.9 : 0) + Math.cos(this.elapsed * 0.22) * 0.65;
+        const orbitZ = this.playerZ + 11.4 + portraitCamPull * 0.6 + Math.sin(this.elapsed * 0.18) * 1.4;
         this.tmpTargetPos.set(orbitX, orbitY, orbitZ);
-        this.tmpLook.set(this.playerX * 0.5, 4.1, this.playerZ - 22);
+        this.tmpLook.set(this.playerX * 0.5, isPortrait ? 3.6 : 4.1, this.playerZ - 22);
         this.camPos.lerp(this.tmpTargetPos, Math.min(1, dt * 4));
         this.camLook.lerp(this.tmpLook, Math.min(1, dt * 5));
       }
     } else if (this.mode === 'gameover') {
-      this.tmpTargetPos.set(this.playerX + 4.8, this.playerY + 5.6, this.playerZ + 13.5);
+      this.tmpTargetPos.set(this.playerX + 4.8, this.playerY + 5.6, this.playerZ + 13.5 + portraitCamPull * 0.45);
       this.tmpLook.set(this.playerX, this.playerY + 0.5, this.playerZ - 2);
       this.camPos.lerp(this.tmpTargetPos, Math.min(1, dt * 3.5));
       this.camLook.lerp(this.tmpLook, Math.min(1, dt * 4));
     } else {
-      const camX = this.playerX * 0.68;
-      const camY = 5.45 + this.playerY * 0.42 + (this.duckTimer > 0 ? -0.45 : 0);
-      const camZ = this.playerZ + 10.6 - speedIntensity * 0.9;
+      const camX = this.playerX * (isPortrait ? 0.55 : 0.68);
+      const camY = 5.45 + portraitCamPull * 0.36 + this.playerY * 0.42 + (this.duckTimer > 0 ? -0.45 : 0);
+      const camZ = this.playerZ + 10.6 + portraitCamPull - speedIntensity * 0.9;
       this.tmpTargetPos.set(camX, camY, camZ);
-      this.tmpLook.set(this.playerX * 0.52, this.playerY * 0.35 + 1.65, this.playerZ - 20);
+      this.tmpLook.set(this.playerX * 0.45, this.playerY * 0.35 + 1.65, this.playerZ - 20);
       this.camPos.lerp(this.tmpTargetPos, Math.min(1, dt * 10.5));
       this.camLook.lerp(this.tmpLook, Math.min(1, dt * 12));
     }

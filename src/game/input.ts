@@ -81,6 +81,12 @@ export class InputController {
 
   private readonly handleTouchStart = (e: TouchEvent): void => {
     if (e.touches.length === 0) return;
+    // Ignore swipes starting directly on buttons, inputs, or scrollable panels
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('button, a, input, select, .hangar-dock, .page-card')) {
+      this.touchMoved = true;
+      return;
+    }
     this.touchStartX = e.touches[0].clientX;
     this.touchStartY = e.touches[0].clientY;
     this.touchMoved = false;
@@ -90,7 +96,7 @@ export class InputController {
     if (e.touches.length === 0 || this.touchMoved) return;
     const dx = e.touches[0].clientX - this.touchStartX;
     const dy = e.touches[0].clientY - this.touchStartY;
-    const threshold = 28;
+    const threshold = 20;
 
     if (Math.abs(dx) > threshold || Math.abs(dy) > threshold) {
       e.preventDefault();

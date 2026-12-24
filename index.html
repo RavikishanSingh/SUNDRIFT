@@ -2,7 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#2078de" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta
       name="description"
       content="SUNDRIFT is an open-source Three.js solar skyway endless hover-racer with dynamic biomes, customizable gliders, PBR materials, and Web Audio synth SFX."
@@ -72,12 +79,31 @@
         </div>
       </header>
 
-      <!-- Bottom Solar Boost Bar -->
+      <!-- Bottom Solar Boost Bar + Mobile Thumb Controls -->
       <div id="boost-bar-wrap" class="boost-wrap hidden">
         <button id="btn-boost" class="boost-track" type="button" title="Trigger Overdrive (Shift / E)">
           <div id="boost-fill" class="boost-fill"></div>
           <span id="boost-label" class="boost-label">SOLAR BOOST</span>
         </button>
+      </div>
+
+      <div id="touch-controls" class="touch-controls hidden" aria-label="Touch gameplay controls">
+        <div class="touch-cluster left">
+          <button id="tc-left" class="touch-btn" type="button" aria-label="Steer left">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 6.4L9.8 12l5.6 5.6L14 19l-7-7 7-7 1.4 1.4z" fill="currentColor" /></svg>
+          </button>
+          <button id="tc-right" class="touch-btn" type="button" aria-label="Steer right">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 17.6L14.2 12 8.6 6.4 10 5l7 7-7 7-1.4-1.4z" fill="currentColor" /></svg>
+          </button>
+        </div>
+        <div class="touch-cluster right">
+          <button id="tc-duck" class="touch-btn" type="button" aria-label="Duck or fast drop">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 8.6L12 14.2l5.6-5.6L19 10l-7 7-7-7 1.4-1.4z" fill="currentColor" /></svg>
+          </button>
+          <button id="tc-jump" class="touch-btn accent" type="button" aria-label="Jump">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.6 15.4L12 9.8l-5.6 5.6L5 14l7-7 7 7-1.4 1.4z" fill="currentColor" /></svg>
+          </button>
+        </div>
       </div>
 
       <!-- Pre-Game Multi-Page Shell -->
@@ -142,11 +168,14 @@
           </div>
 
           <div class="home-bottom-meta">
-            <div class="controls-strip">
+            <div class="controls-strip desktop-controls">
               <div class="ctrl-chip"><kbd>A</kbd><kbd>D</kbd><span>Steer</span></div>
               <div class="ctrl-chip"><kbd>SPACE</kbd><span>Jump</span></div>
               <div class="ctrl-chip"><kbd>S</kbd><span>Duck / Drop</span></div>
               <div class="ctrl-chip"><kbd>SHIFT</kbd><span>Overdrive</span></div>
+            </div>
+            <div class="controls-strip mobile-controls-hint">
+              <div class="ctrl-chip"><span>Swipe or use thumb pads · Tap Boost when ready</span></div>
             </div>
             <a
               class="creator-badge"

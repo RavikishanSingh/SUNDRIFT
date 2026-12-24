@@ -56,6 +56,7 @@ const setFovChk = byId<HTMLInputElement>('set-fov');
 
 const hudEl = byId<HTMLElement>('hud');
 const boostWrapEl = byId<HTMLDivElement>('boost-bar-wrap');
+const touchControlsEl = byId<HTMLDivElement>('touch-controls');
 const boostBtn = byId<HTMLButtonElement>('btn-boost');
 const boostFillEl = byId<HTMLDivElement>('boost-fill');
 const boostLabelEl = byId<HTMLSpanElement>('boost-label');
@@ -271,6 +272,7 @@ function renderHud(snap: HudSnapshot): void {
   gameoverOverlay.classList.toggle('hidden', !inOver);
   hudEl.classList.toggle('hidden', !(inPlaying || inPaused));
   boostWrapEl.classList.toggle('hidden', !inPlaying);
+  touchControlsEl.classList.toggle('hidden', !inPlaying);
 
   if (inMenu) {
     renderActivePage(snap.page);
@@ -325,10 +327,13 @@ function renderHud(snap: HudSnapshot): void {
     boostFillEl.style.width = `${fillPct}%`;
     boostBtn.classList.toggle('ready', snap.boostReady);
     boostBtn.classList.toggle('active', snap.overdriveActive);
+    const isTouchUI = window.matchMedia('(pointer: coarse), (max-width: 860px)').matches;
     boostLabelEl.textContent = snap.overdriveActive
       ? 'OVERDRIVE ACTIVE'
       : snap.boostReady
-        ? 'SHIFT · OVERDRIVE READY'
+        ? isTouchUI
+          ? 'TAP · OVERDRIVE READY'
+          : 'SHIFT · OVERDRIVE READY'
         : 'SOLAR BOOST';
   }
 
@@ -423,6 +428,22 @@ byId('btn-restart').addEventListener('click', () => engine.startRun());
 byId('btn-over-hangar').addEventListener('click', () => engine.enterMenu('hangar'));
 byId('btn-over-menu').addEventListener('click', () => engine.enterMenu('home'));
 boostBtn.addEventListener('click', () => engine.activateBoost());
+
+// Instant zero-delay mobile thumb pad bindings (works with multi-touch!)
+const bindTouchBtn = (id: string, action: () => void): void => {
+  const el = byId(id);
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    el.classList.add('pressed');
+    action();
+    window.setTimeout(() => el.classList.remove('pressed'), 120);
+  });
+};
+bindTouchBtn('tc-left', () => engine.shiftLane(-1));
+bindTouchBtn('tc-right', () => engine.shiftLane(1));
+bindTouchBtn('tc-duck', () => engine.duck());
+bindTouchBtn('tc-jump', () => engine.jump());
 
 const handleMuteClick = (): void => {
   audio.unlock();
