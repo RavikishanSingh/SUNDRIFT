@@ -109,6 +109,7 @@ export function createDefaultSave(): PlayerSave {
     },
     topRuns: [],
     challenges: createStarterChallenges(),
+    tutorialCompleted: false,
   };
 }
 
@@ -134,6 +135,7 @@ export function loadSave(): PlayerSave {
         Array.isArray(parsed.challenges) && parsed.challenges.length === 3
           ? parsed.challenges
           : createStarterChallenges(),
+      tutorialCompleted: parsed.tutorialCompleted === true,
     };
   } catch {
     return def;

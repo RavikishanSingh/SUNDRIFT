@@ -23,6 +23,7 @@ import {
   ToastEvent,
   ToastKind,
   TrackModeId,
+  TutorialStep,
   UPGRADE_COSTS,
   WorldPopupEvent,
 } from './types';
@@ -118,6 +119,15 @@ export class GameEngine {
   private currentSpeed: number = CONFIG.BASE_SPEED;
   private padBoostTimer = 0;
   private latVelSmooth = 0;
+  private perfMomentum = 0; // 0..1 dynamic skill-based speed factor
+
+  // Interactive First-Time Tutorial state
+  private tutorialActive = false;
+  private tutorialStep: TutorialStep = 'none';
+  private tutorialSteerDone = false;
+  private tutorialJumpDone = false;
+  private tutorialDuckDone = false;
+  private tutorialBoostDone = false;
 
   // Power-ups & Boost
   private boostEnergy = 0.25;
@@ -415,14 +425,30 @@ export class GameEngine {
 
   // --- Gameplay controls ---
 
-  public startRun(): void {
+  public startRun(forceTutorial = false): void {
     this.audio.unlock();
-    this.resetSimulation('playing');
+    const shouldTeach = forceTutorial || !this.save.tutorialCompleted;
+    this.resetSimulation('playing', shouldTeach);
     this.launchSwoopTimer = 0.78;
     this.callbacks.onRunStarted?.();
     const modeDef = getModeDef(this.save.selectedMode);
     this.audio.playBoostPad();
-    this.pushToast(modeDef.name, 'GO!', 'boost');
+    this.pushToast(shouldTeach ? 'FLIGHT TRAINING' : modeDef.name, shouldTeach ? 'LEARN THE CONTROLS' : 'GO!', 'boost');
+    this.emitHud();
+  }
+
+  public replayTutorial(): void {
+    this.startRun(true);
+  }
+
+  public skipTutorial(): void {
+    if (!this.tutorialActive) return;
+    this.tutorialActive = false;
+    this.tutorialStep = 'none';
+    this.save.tutorialCompleted = true;
+    persistSave(this.save);
+    this.callbacks.onSaveChanged(this.save);
+    this.pushToast('TRAINING SKIPPED', 'ENJOY THE RACE!', 'biome');
     this.emitHud();
   }
 
@@ -456,6 +482,11 @@ export class GameEngine {
     if (target !== this.lane) {
       this.lane = target;
       this.audio.playLaneShift(dir);
+      if (this.tutorialActive && !this.tutorialSteerDone) {
+        this.tutorialSteerDone = true;
+        this.audio.playShard(5);
+        this.pushToast('NICE STEER!', undefined, 'powerup');
+      }
     } else {
       this.laneBufferDir = dir;
       this.laneBufferTimer = CONFIG.LANE_BUFFER;
@@ -475,6 +506,11 @@ export class GameEngine {
   public duck(): void {
     if (this.mode !== 'playing') return;
     this.audio.unlock();
+    if (this.tutorialActive && this.tutorialStep === 'duck' && !this.tutorialDuckDone) {
+      this.tutorialDuckDone = true;
+      this.audio.playShard(7);
+      this.pushToast('SMOOTH SLIDE!', undefined, 'powerup');
+    }
     if (!this.isGrounded) {
       this.velY = Math.min(this.velY, CONFIG.FAST_DROP_VELOCITY);
       this.duckTimer = CONFIG.DUCK_DURATION * 0.65;
@@ -503,10 +539,34 @@ export class GameEngine {
     this.tmpVec.set(this.playerX, this.playerY, this.playerZ);
     this.particles.burst(this.tmpVec, 24, '#ff6ec7', 16, 4, 1.15, 0.52);
     this.effects.spawnShockwave(this.tmpVec, '#ff5eb5', 9.5, 0.52);
+    if (this.tutorialActive && !this.tutorialBoostDone) {
+      this.tutorialBoostDone = true;
+      this.completeTutorial();
+    }
   }
 
-  private resetSimulation(targetMode: GameMode): void {
+  private completeTutorial(): void {
+    if (!this.tutorialActive) return;
+    this.tutorialActive = false;
+    this.tutorialStep = 'done';
+    this.save.tutorialCompleted = true;
+    this.save.shardBank += 50;
+    persistSave(this.save);
+    this.callbacks.onSaveChanged(this.save);
+    this.audio.playPowerUp();
+    this.pushToast('TRAINING COMPLETE!', '+50 BONUS SHARDS', 'medal');
+  }
+
+  private resetSimulation(targetMode: GameMode, isTutorial = false): void {
     this.mode = targetMode;
+    this.tutorialActive = targetMode === 'playing' && isTutorial;
+    this.tutorialStep = this.tutorialActive ? 'steer' : 'none';
+    this.tutorialSteerDone = false;
+    this.tutorialJumpDone = false;
+    this.tutorialDuckDone = false;
+    this.tutorialBoostDone = false;
+    this.perfMomentum = 0;
+
     this.score = 0;
     this.isNewBest = false;
     this.lastMedal = 'none';
@@ -553,7 +613,7 @@ export class GameEngine {
     this.applyBiomeMaterials();
     this.particles.clear();
     this.effects.reset(0, this.playerY, 0);
-    this.track.reset(targetMode === 'menu');
+    this.track.reset(targetMode === 'menu', this.tutorialActive);
 
     this.glider.setCraftAndLivery(this.save.selectedCraft, getLiveryDef(this.save.selectedLivery));
     this.glider.root.visible = true;
@@ -652,12 +712,39 @@ export class GameEngine {
     const modeDef = getModeDef(this.save.selectedMode);
     const craftDef = getCraftDef(this.save.selectedCraft);
 
-    const ramp = Math.min(1, this.distance / CONFIG.SPEED_RAMP_DIST);
+    // Start gently & scale speed dynamically from the player's live performance!
+    const safeCap = this.tutorialActive ? 0.14 : 1.0;
+    if (this.combo > 1) {
+      // Reward active flow & combo streaks with smoother speed ramp
+      this.perfMomentum = Math.min(safeCap, this.perfMomentum + dt * (0.011 + (this.combo - 1) * 0.0055));
+    } else if (!this.tutorialActive) {
+      // Gentle cruising buildup when staying clean without hits
+      this.perfMomentum = Math.min(safeCap, this.perfMomentum + dt * 0.0085);
+    }
+
+    // Distance provides a gentle floor so the track still feels progressive, while skill drives the thrill!
+    const distFloor = this.tutorialActive ? 0 : Math.min(0.42, (this.distance / CONFIG.SPEED_RAMP_DIST) * 0.42);
+    const effectivePace = Math.max(distFloor, this.perfMomentum);
     const baseCruise = THREE.MathUtils.lerp(
-      modeDef.baseSpeed + craftDef.speedBonus,
+      modeDef.baseSpeed + craftDef.speedBonus * 0.4,
       modeDef.maxSpeed + craftDef.speedBonus,
-      Math.pow(ramp, 0.85),
+      Math.pow(effectivePace, 0.92),
     );
+
+    // Update current interactive tutorial lesson based on track progress
+    if (this.tutorialActive) {
+      if (this.distance < 88) {
+        this.tutorialStep = 'steer';
+      } else if (this.distance < 150) {
+        this.tutorialStep = 'jump';
+      } else if (this.distance < 210) {
+        this.tutorialStep = 'duck';
+      } else if (this.distance < 290) {
+        this.tutorialStep = 'boost';
+      } else {
+        this.completeTutorial();
+      }
+    }
 
     if (this.padBoostTimer > 0) this.padBoostTimer -= dt;
     if (this.overdriveTimer > 0) this.overdriveTimer = Math.max(0, this.overdriveTimer - dt);
@@ -703,6 +790,8 @@ export class GameEngine {
       if (this.comboTimer <= 0) {
         this.combo = 1;
         this.comboTimer = 0;
+        // Ease speed slightly downward when combo cools off
+        this.perfMomentum = Math.max(0, this.perfMomentum - 0.06);
       }
     }
 
@@ -798,6 +887,11 @@ export class GameEngine {
           this.audio.playJump();
           this.tmpVec.set(this.playerX, this.groundY + 0.2, this.playerZ + 0.4);
           this.particles.burst(this.tmpVec, 8, '#fff3d6', 6, 10, 0.72, 0.34);
+          if (this.tutorialActive && this.tutorialStep === 'jump' && !this.tutorialJumpDone) {
+            this.tutorialJumpDone = true;
+            this.audio.playShard(6);
+            this.pushToast('GREAT JUMP!', undefined, 'powerup');
+          }
         }
       }
     }
@@ -957,6 +1051,7 @@ export class GameEngine {
           pad.triggered = true;
           this.padBoostTimer = 1.7;
           this.boostEnergy = Math.min(1, this.boostEnergy + CONFIG.BOOST_GAIN_PAD * boostMul);
+          this.perfMomentum = Math.min(1, this.perfMomentum + 0.045);
           const pts = Math.round(100 * this.combo * modeDef.scoreMul);
           this.score += pts;
           this.camShake = Math.max(this.camShake, 0.2);
@@ -988,6 +1083,7 @@ export class GameEngine {
           s.collected = true;
           s.mesh.visible = false;
           this.shards++;
+          this.perfMomentum = Math.min(1, this.perfMomentum + 0.015);
           this.score += CONFIG.SHARD_SCORE * this.combo * modeDef.scoreMul;
           this.comboTimer = Math.min(CONFIG.COMBO_DURATION, this.comboTimer + 0.58);
           this.boostEnergy = Math.min(1, this.boostEnergy + CONFIG.BOOST_GAIN_SHARD * boostMul);
@@ -1053,9 +1149,27 @@ export class GameEngine {
 
           if (this.invulnTimer > 0) continue;
 
+          // Training safety net: never fail a new pilot during first-time tutorial!
+          if (this.tutorialActive) {
+            this.invulnTimer = 1.1;
+            this.perfMomentum = Math.max(0, this.perfMomentum - 0.15);
+            this.destroyObstacle(o, '#38e8f5');
+            const cue =
+              o.kind === 'barrierLow'
+                ? 'TRY JUMPING (SPACE / ▲)'
+                : o.kind === 'archHigh'
+                  ? 'TRY DUCKING (S / ▼)'
+                  : o.kind === 'crate'
+                    ? 'HIT THE BOOST PAD FIRST!'
+                    : 'TRY STEERING (A/D OR ◀/▶)';
+            this.pushToast('TRAINING SHIELD', cue, 'powerup');
+            continue;
+          }
+
           if (this.shieldTimer > 0) {
             this.shieldTimer = 0;
             this.invulnTimer = 1.65;
+            this.perfMomentum = Math.max(0, this.perfMomentum - 0.26); // slow gently after a hit so player recovers flow!
             if (modeDef.autoShield) this.autoShieldCooldown = 8.0;
             this.destroyObstacle(o, '#4ef2ff');
             this.hitstopTimer = 0.05;
@@ -1073,6 +1187,7 @@ export class GameEngine {
         if (!o.nearMissed && pz < o.worldZ - 0.8 && pz > o.worldZ - 5.2 && dxAbs < o.halfW + 3.2 && hitY) {
           o.nearMissed = true;
           this.nearMisses++;
+          this.perfMomentum = Math.min(1, this.perfMomentum + 0.085);
           this.bumpCombo();
           const bonus = Math.round(CONFIG.NEARMISS_SCORE * this.combo * modeDef.scoreMul);
           this.score += bonus;
@@ -1092,7 +1207,12 @@ export class GameEngine {
     o.destroyed = true;
     o.mesh.visible = false;
     this.smashed++;
+    this.perfMomentum = Math.min(1, this.perfMomentum + 0.065);
     this.bumpCombo();
+    if (this.tutorialActive && o.kind === 'crate' && !this.tutorialBoostDone) {
+      this.tutorialBoostDone = true;
+      this.completeTutorial();
+    }
     const pts = Math.round(
       (o.kind === 'crate' ? CONFIG.CRATE_SMASH_SCORE : CONFIG.OBSTACLE_SMASH_SCORE) *
         this.combo *
@@ -1434,6 +1554,53 @@ export class GameEngine {
           )
         : 0;
 
+    const flowLabel = this.tutorialActive
+      ? 'TRAINING'
+      : this.perfMomentum < 0.2
+        ? 'CRUISING'
+        : this.perfMomentum < 0.45
+          ? 'WARMING UP'
+          : this.perfMomentum < 0.7
+            ? 'LOCKED IN'
+            : this.perfMomentum < 0.9
+              ? 'FLOW STATE'
+              : 'HYPER FLOW';
+
+    const tutDoneCount =
+      (this.tutorialSteerDone ? 1 : 0) +
+      (this.tutorialJumpDone ? 1 : 0) +
+      (this.tutorialDuckDone ? 1 : 0) +
+      (this.tutorialBoostDone ? 1 : 0);
+
+    const tutHint =
+      this.tutorialStep === 'steer'
+        ? '◀  STEER AROUND THE WALL  ▶'
+        : this.tutorialStep === 'jump'
+          ? '▲  JUMP OVER THE BARRIER'
+          : this.tutorialStep === 'duck'
+            ? '▼  DUCK UNDER THE GATE'
+            : this.tutorialStep === 'boost'
+              ? '⚡ HIT BOOST PAD & SMASH PODS'
+              : '';
+
+    const isTouch = window.matchMedia('(hover: none) and (pointer: coarse), (max-width: 860px)').matches;
+    const tutSub =
+      this.tutorialStep === 'steer'
+        ? isTouch
+          ? 'Swipe left/right or tap ◀ ▶'
+          : 'Press A / D or Arrow keys'
+        : this.tutorialStep === 'jump'
+          ? isTouch
+            ? 'Swipe up or tap ▲'
+            : 'Press SPACE / W / ↑'
+          : this.tutorialStep === 'duck'
+            ? isTouch
+              ? 'Swipe down or tap ▼'
+              : 'Hold S / ↓ to slide low'
+            : this.tutorialStep === 'boost'
+              ? 'Ride cyan chevrons straight into amber pods!'
+              : '';
+
     this.callbacks.onHudUpdate({
       mode: this.mode,
       page: this.page,
@@ -1445,6 +1612,13 @@ export class GameEngine {
       distance: Math.floor(this.distance),
       speedKmh: Math.round(this.currentSpeed * 3.6),
       speedRatio01,
+      flowLabel,
+      perfMomentum01: this.perfMomentum,
+      tutorialActive: this.tutorialActive,
+      tutorialStep: this.tutorialStep,
+      tutorialHint: tutHint,
+      tutorialSub: tutSub,
+      tutorialDoneCount: tutDoneCount,
       shards: this.shards,
       shardBank: this.save.shardBank,
       combo: this.combo,

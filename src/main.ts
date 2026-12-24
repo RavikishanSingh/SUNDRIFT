@@ -70,8 +70,12 @@ const boostFillEl = byId<HTMLDivElement>('boost-fill');
 const boostLabelEl = byId<HTMLSpanElement>('boost-label');
 const scoreEl = byId<HTMLDivElement>('hud-score');
 const distEl = byId<HTMLSpanElement>('hud-distance');
-const speedEl = byId<HTMLSpanElement>('hud-speed');
+const flowEl = byId<HTMLSpanElement>('hud-flow');
 const speedNumEl = byId<HTMLSpanElement>('hud-speed-num');
+const tutBannerEl = byId<HTMLDivElement>('tutorial-banner');
+const tutHintEl = byId<HTMLElement>('tut-hint');
+const tutSubEl = byId<HTMLElement>('tut-sub');
+const tutStepsRow = byId<HTMLDivElement>('tut-steps-row');
 const speedArcEl = document.getElementById('hud-speed-arc') as unknown as SVGCircleElement;
 const biomeChipEl = byId<HTMLSpanElement>('hud-biome-chip');
 const biomeNextEl = byId<HTMLSpanElement>('hud-biome-next');
@@ -327,6 +331,17 @@ function renderHud(snap: HudSnapshot): void {
   hudEl.classList.toggle('hidden', !(inPlaying || inPaused));
   boostWrapEl.classList.toggle('hidden', !inPlaying);
   touchControlsEl.classList.toggle('hidden', !inPlaying);
+  tutBannerEl.classList.toggle('hidden', !(inPlaying && snap.tutorialActive));
+
+  if (inPlaying && snap.tutorialActive) {
+    tutHintEl.textContent = snap.tutorialHint;
+    tutSubEl.textContent = snap.tutorialSub;
+    const stepOrder = ['steer', 'jump', 'duck', 'boost'];
+    const curIdx = stepOrder.indexOf(snap.tutorialStep);
+    tutStepsRow.innerHTML = stepOrder
+      .map((_, i) => `<span class="tut-dot${i < curIdx ? ' done' : i === curIdx ? ' active' : ''}"></span>`)
+      .join('');
+  }
 
   if (inMenu) {
     renderActivePage(snap.page);
@@ -341,7 +356,8 @@ function renderHud(snap: HudSnapshot): void {
   if (inPlaying || inPaused) {
     scoreEl.textContent = snap.score.toLocaleString();
     distEl.textContent = `${snap.distance.toLocaleString()} m`;
-    speedEl.textContent = `${snap.speedKmh} km/h`;
+    flowEl.textContent = snap.flowLabel;
+    flowEl.className = `flow-chip${snap.flowLabel === 'HYPER FLOW' ? ' hyper' : snap.flowLabel === 'FLOW STATE' ? ' hot' : ''}`;
     speedNumEl.textContent = String(snap.speedKmh);
     speedArcEl.style.strokeDashoffset = String(SPEED_ARC_MAX * (1 - Math.min(1, snap.speedRatio01 + (snap.overdriveActive ? 0.25 : 0))));
     speedArcEl.style.stroke = snap.overdriveActive ? '#ff4fa3' : snap.speedRatio01 > 0.65 ? '#ffc442' : '#38e8f5';
@@ -512,6 +528,8 @@ byId('btn-play').addEventListener('click', () => engine.startRun());
 byId('btn-hangar-play').addEventListener('click', () => engine.startRun());
 byId('btn-tracks-play').addEventListener('click', () => engine.startRun());
 byId('btn-guide-play').addEventListener('click', () => engine.startRun());
+byId('btn-replay-tutorial').addEventListener('click', () => engine.replayTutorial());
+byId('btn-skip-tutorial').addEventListener('click', () => engine.skipTutorial());
 byId('btn-pause').addEventListener('click', () => engine.togglePause());
 byId('btn-resume').addEventListener('click', () => engine.togglePause());
 byId('btn-pause-restart').addEventListener('click', () => engine.startRun());

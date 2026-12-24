@@ -97,13 +97,15 @@ export class TrackManager {
   private nextChunkIndex = -CONFIG.VISIBLE_BEHIND;
   private lastPowerUpChunk = -4;
   private lastPatternIdx = -1;
+  private tutorialChunks = false;
 
   constructor(mats: SharedMaterials) {
     this.mats = mats;
-    this.reset(true);
+    this.reset(true, false);
   }
 
-  public reset(isTitleAutopilot = false): void {
+  public reset(isTitleAutopilot = false, isTutorial = false): void {
+    this.tutorialChunks = isTutorial;
     for (const chunk of this.chunks) {
       this.disposeChunkDynamic(chunk);
       this.group.remove(chunk.group);
@@ -263,6 +265,38 @@ export class TrackManager {
     this.populateScenery(chunk, idx);
 
     if (idx <= 0) return;
+
+    // Gentle, crystal-clear interactive tutorial chunks on a player's very first run!
+    if (this.tutorialChunks && !isTitleAutopilot && idx <= 4) {
+      if (idx === 1) {
+        // Lesson 1: Steer into the open golden shard lane
+        this.addObstacle(chunk, chunkBaseZ, 1, -8, 'barrierTall');
+        this.addShardLine(chunk, chunkBaseZ, 0, 14, -20, 1.35, 6);
+        this.addShardLine(chunk, chunkBaseZ, 2, 14, -20, 1.35, 6);
+      } else if (idx === 2) {
+        // Lesson 2: Jump cleanly over a low Jersey Barrier across all lanes
+        for (let l = 0; l < 3; l++) {
+          this.addObstacle(chunk, chunkBaseZ, l, -6, 'barrierLow');
+          this.addShardArc(chunk, chunkBaseZ, l, -6, 4.15, 5);
+        }
+      } else if (idx === 3) {
+        // Lesson 3: Duck/slide under an overhead Solar Truss Gate
+        for (let l = 0; l < 3; l++) {
+          this.addObstacle(chunk, chunkBaseZ, l, -6, 'archHigh');
+          this.addShardLine(chunk, chunkBaseZ, l, 4, -14, 0.72, 4);
+        }
+      } else {
+        // Lesson 4: Hit Boost Pad & smash right through glowing Energy Supply Pods!
+        this.addBoostPad(chunk, chunkBaseZ, 1, 14);
+        this.addBoostPad(chunk, chunkBaseZ, 0, 14);
+        this.addBoostPad(chunk, chunkBaseZ, 2, 14);
+        this.addObstacle(chunk, chunkBaseZ, 1, -6, 'crate');
+        this.addObstacle(chunk, chunkBaseZ, 0, -6, 'crate');
+        this.addObstacle(chunk, chunkBaseZ, 2, -6, 'crate');
+        this.addShardLine(chunk, chunkBaseZ, 1, -14, -24, 1.35, 4);
+      }
+      return;
+    }
 
     if (idx === 1) {
       this.addShardLine(chunk, chunkBaseZ, 1, 20, -14, 1.35, 6);

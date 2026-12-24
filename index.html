@@ -54,6 +54,21 @@
       <div id="world-popups-layer" aria-hidden="true"></div>
       <div id="toast-layer" aria-live="polite"></div>
 
+      <!-- First-Time Interactive Flight Training Banner -->
+      <div id="tutorial-banner" class="tutorial-banner glass-dark hidden" aria-live="polite">
+        <div class="tut-steps-row" id="tut-steps-row">
+          <span class="tut-dot active"></span>
+          <span class="tut-dot"></span>
+          <span class="tut-dot"></span>
+          <span class="tut-dot"></span>
+        </div>
+        <div class="tut-text-wrap">
+          <strong id="tut-hint">◀ STEER AROUND THE WALL ▶</strong>
+          <span id="tut-sub">Press A / D or Arrow keys</span>
+        </div>
+        <button id="btn-skip-tutorial" class="tut-skip-btn" type="button">SKIP</button>
+      </div>
+
       <!-- Active Race Aerospace Glass HUD -->
       <header id="hud" class="hud hidden">
         <div class="hud-left">
@@ -70,7 +85,7 @@
               <div class="score-meta">
                 <span id="hud-distance">0 m</span>
                 <span class="dot">·</span>
-                <span id="hud-speed">120 km/h</span>
+                <span id="hud-flow" class="flow-chip">CRUISING</span>
               </div>
             </div>
           </div>
@@ -332,7 +347,8 @@
                 <p>Amber strapped crate stack. Hit a boost pad or Overdrive and plow straight through for big bonuses.</p>
               </div>
             </div>
-            <div class="page-footer-cta">
+            <div class="page-footer-cta dual-footer-cta">
+              <button class="secondary-btn compact" type="button" id="btn-replay-tutorial">REPLAY TUTORIAL</button>
               <button class="primary-btn" type="button" id="btn-guide-play">READY TO FLY</button>
             </div>
           </div>

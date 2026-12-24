@@ -18,6 +18,8 @@ export type MedalTier = 'none' | 'bronze' | 'silver' | 'gold' | 'solar';
 
 export type ChallengeKind = 'shards' | 'nearmiss' | 'smash' | 'distance';
 
+export type TutorialStep = 'none' | 'steer' | 'jump' | 'duck' | 'boost' | 'done';
+
 export type ObstacleKind =
   | 'barrierLow'
   | 'barrierTall'
@@ -129,6 +131,7 @@ export interface PlayerSave {
   };
   topRuns: RunRecord[];
   challenges: ActiveChallenge[];
+  tutorialCompleted: boolean;
 }
 
 export interface HudSnapshot {
@@ -142,6 +145,13 @@ export interface HudSnapshot {
   distance: number;
   speedKmh: number;
   speedRatio01: number;
+  flowLabel: string;
+  perfMomentum01: number;
+  tutorialActive: boolean;
+  tutorialStep: TutorialStep;
+  tutorialHint: string;
+  tutorialSub: string;
+  tutorialDoneCount: number;
   shards: number;
   shardBank: number;
   combo: number;
@@ -255,8 +265,8 @@ export const TRACK_MODES: readonly TrackModeDef[] = [
     badge: '4 BIOMES · 1× SCORE',
     scoreMul: 1.0,
     startBiomeProgress: 0,
-    baseSpeed: 33,
-    maxSpeed: 68,
+    baseSpeed: 22,
+    maxSpeed: 72,
     autoShield: false,
     gradient: 'linear-gradient(135deg, #2782e3 0%, #6dbef7 50%, #ffbe76 100%)',
   },
@@ -267,8 +277,8 @@ export const TRACK_MODES: readonly TrackModeDef[] = [
     badge: 'FAST · 1.35× SCORE',
     scoreMul: 1.35,
     startBiomeProgress: 2.05,
-    baseSpeed: 40,
-    maxSpeed: 76,
+    baseSpeed: 27,
+    maxSpeed: 80,
     autoShield: false,
     gradient: 'linear-gradient(135deg, #4b53a8 0%, #d9717c 52%, #ffc46e 100%)',
   },
@@ -279,8 +289,8 @@ export const TRACK_MODES: readonly TrackModeDef[] = [
     badge: 'RELAXED · AUTO-SHIELD',
     scoreMul: 0.75,
     startBiomeProgress: 1.0,
-    baseSpeed: 26,
-    maxSpeed: 44,
+    baseSpeed: 20,
+    maxSpeed: 42,
     autoShield: true,
     gradient: 'linear-gradient(135deg, #1e88d6 0%, #20d0c2 60%, #ffe8d6 100%)',
   },
@@ -304,8 +314,8 @@ export const CONFIG = {
   CHUNK_COUNT: 7,
   VISIBLE_BEHIND: 1,
 
-  BASE_SPEED: 33,
-  MAX_SPEED: 68,
+  BASE_SPEED: 22,
+  MAX_SPEED: 72,
   SPEED_RAMP_DIST: 1850,
   BOOST_PAD_BONUS: 18,
   OVERDRIVE_BONUS: 25,
