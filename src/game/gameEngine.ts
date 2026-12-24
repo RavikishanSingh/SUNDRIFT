@@ -31,6 +31,7 @@ export interface EngineCallbacks {
   onHudUpdate: (snap: HudSnapshot) => void;
   onToast: (toast: ToastEvent) => void;
   onSaveChanged: (save: PlayerSave) => void;
+  onRunStarted?: () => void;
 }
 
 export class GameEngine {
@@ -336,6 +337,7 @@ export class GameEngine {
   public startRun(): void {
     this.audio.unlock();
     this.resetSimulation('playing');
+    this.callbacks.onRunStarted?.();
     const modeDef = getModeDef(this.save.selectedMode);
     this.audio.playBoostPad();
     this.pushToast(modeDef.name, 'GO!', 'boost');

@@ -2,6 +2,7 @@ import './style.css';
 import { SoundEngine } from './game/audio';
 import { GameEngine } from './game/gameEngine';
 import { InputController } from './game/input';
+import { fetchGlobalTotalPlays, incrementGlobalTotalPlays } from './game/playCounter';
 import { createDefaultSave, getCraftDef, getModeDef, loadSave } from './game/storage';
 import {
   AppPage,
@@ -27,6 +28,9 @@ const pregameShell = byId<HTMLDivElement>('pregame-shell');
 const navShardBank = byId<HTMLSpanElement>('nav-shard-bank');
 const homeModeBadge = byId<HTMLSpanElement>('home-mode-badge');
 const menuBestEl = byId<HTMLElement>('menu-best');
+const globalPlaysHomeEl = byId<HTMLElement>('global-plays-home');
+const globalPlaysSettingsEl = byId<HTMLElement>('global-plays-settings');
+const globalPlaysOverEl = byId<HTMLElement>('global-plays-over');
 
 const pageEls: Record<AppPage, HTMLElement> = {
   home: byId('page-home'),
@@ -340,13 +344,48 @@ function renderHud(snap: HudSnapshot): void {
   }
 }
 
+let globalPlaysCount: number | null = null;
+
+function renderGlobalPlays(): void {
+  const display =
+    globalPlaysCount !== null
+      ? globalPlaysCount.toLocaleString()
+      : engine.save.stats.totalRuns.toLocaleString();
+  globalPlaysHomeEl.textContent = display;
+  globalPlaysSettingsEl.textContent = display;
+  globalPlaysOverEl.textContent = display;
+}
+
 const engine = new GameEngine(canvas, audio, initialSave, {
   onHudUpdate: renderHud,
   onToast: renderToast,
-  onSaveChanged: renderSaveUI,
+  onSaveChanged: (save) => {
+    renderSaveUI(save);
+    renderGlobalPlays();
+  },
+  onRunStarted: () => {
+    // Optimistically bump displayed count while persisting atomically worldwide
+    if (globalPlaysCount !== null) {
+      globalPlaysCount++;
+      renderGlobalPlays();
+    }
+    void incrementGlobalTotalPlays().then((latest) => {
+      if (latest !== null) {
+        globalPlaysCount = latest;
+        renderGlobalPlays();
+      }
+    });
+  },
 });
 
 renderSaveUI(initialSave);
+renderGlobalPlays();
+void fetchGlobalTotalPlays().then((count) => {
+  if (count !== null) {
+    globalPlaysCount = count;
+    renderGlobalPlays();
+  }
+});
 
 const input = new InputController(rootEl, {
   onLane: (dir) => engine.shiftLane(dir),
