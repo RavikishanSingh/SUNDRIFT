@@ -2,7 +2,11 @@ import './style.css';
 import { SoundEngine } from './game/audio';
 import { GameEngine } from './game/gameEngine';
 import { InputController } from './game/input';
-import { fetchGlobalTotalPlays, incrementGlobalTotalPlays } from './game/playCounter';
+import {
+  fetchGlobalTotalPlays,
+  getInitialCachedPlays,
+  incrementGlobalTotalPlays,
+} from './game/playCounter';
 import { createDefaultSave, getCraftDef, getModeDef, loadSave } from './game/storage';
 import {
   AppPage,
@@ -349,16 +353,38 @@ function renderHud(snap: HudSnapshot): void {
   }
 }
 
-let globalPlaysCount: number | null = null;
+let globalPlaysCount: number | null = getInitialCachedPlays();
+let lastDisplayedPlays = '';
 
-function renderGlobalPlays(): void {
-  const display =
+function renderGlobalPlays(pulse = false): void {
+  const base =
     globalPlaysCount !== null
-      ? globalPlaysCount.toLocaleString()
-      : engine.save.stats.totalRuns.toLocaleString();
+      ? Math.max(globalPlaysCount, engine.save.stats.totalRuns)
+      : engine.save.stats.totalRuns;
+  const display = base.toLocaleString();
   globalPlaysHomeEl.textContent = display;
   globalPlaysSettingsEl.textContent = display;
   globalPlaysOverEl.textContent = display;
+
+  if (pulse && display !== lastDisplayedPlays) {
+    [globalPlaysHomeEl, globalPlaysSettingsEl, globalPlaysOverEl].forEach((el) => {
+      el.classList.remove('count-bump');
+      void el.offsetWidth;
+      el.classList.add('count-bump');
+    });
+  }
+  lastDisplayedPlays = display;
+}
+
+function syncGlobalPlays(): void {
+  if (document.hidden) return;
+  void fetchGlobalTotalPlays().then((count) => {
+    if (count !== null && (globalPlaysCount === null || count >= globalPlaysCount)) {
+      const changed = count !== globalPlaysCount;
+      globalPlaysCount = count;
+      renderGlobalPlays(changed);
+    }
+  });
 }
 
 const engine = new GameEngine(canvas, audio, initialSave, {
@@ -367,17 +393,21 @@ const engine = new GameEngine(canvas, audio, initialSave, {
   onSaveChanged: (save) => {
     renderSaveUI(save);
     renderGlobalPlays();
+    // Refresh live counter whenever returning from a run / saving stats
+    syncGlobalPlays();
   },
   onRunStarted: () => {
-    // Optimistically bump displayed count while persisting atomically worldwide
     if (globalPlaysCount !== null) {
       globalPlaysCount++;
-      renderGlobalPlays();
+      renderGlobalPlays(true);
     }
     void incrementGlobalTotalPlays().then((latest) => {
       if (latest !== null) {
-        globalPlaysCount = latest;
-        renderGlobalPlays();
+        globalPlaysCount = Math.max(globalPlaysCount ?? 0, latest);
+        renderGlobalPlays(true);
+      } else {
+        // Retry read once shortly after if transient mobile hiccup occurred
+        window.setTimeout(syncGlobalPlays, 2000);
       }
     });
   },
@@ -385,12 +415,14 @@ const engine = new GameEngine(canvas, audio, initialSave, {
 
 renderSaveUI(initialSave);
 renderGlobalPlays();
-void fetchGlobalTotalPlays().then((count) => {
-  if (count !== null) {
-    globalPlaysCount = count;
-    renderGlobalPlays();
-  }
-});
+syncGlobalPlays();
+
+// Keep global counter live while players view Home / Settings / Game Over
+const playsPollId = window.setInterval(syncGlobalPlays, 15000);
+const onVisibilityRefresh = (): void => {
+  if (!document.hidden) syncGlobalPlays();
+};
+document.addEventListener('visibilitychange', onVisibilityRefresh);
 
 const input = new InputController(rootEl, {
   onLane: (dir) => engine.shiftLane(dir),
@@ -478,6 +510,8 @@ byId('btn-reset-save').addEventListener('click', () => {
 });
 
 window.addEventListener('beforeunload', () => {
+  window.clearInterval(playsPollId);
+  document.removeEventListener('visibilitychange', onVisibilityRefresh);
   input.dispose();
   engine.dispose();
   audio.dispose();
