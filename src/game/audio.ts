@@ -98,19 +98,30 @@ export class SoundEngine {
     this.unlocked = true;
   }
 
-  public updateAmbient(dt: number, active: boolean, speedRatio: number, overdrive: boolean): void {
+  public updateAmbient(
+    dt: number,
+    active: boolean,
+    speedRatio: number,
+    overdrive: boolean,
+    combo = 1,
+  ): void {
     if (!this.unlocked || !this.ctx || !this.humGain || !this.humOsc || !this.humSubOsc || !this.humFilter) return;
 
     const now = this.ctx.currentTime;
-    const targetGain = active ? (overdrive ? 0.11 : 0.055 + speedRatio * 0.03) : 0.0;
+    const comboNorm = Math.min(1, Math.max(0, (combo - 1) / 7));
+    const targetGain = active ? (overdrive ? 0.115 : 0.055 + speedRatio * 0.03) : 0.0;
     this.humGain.gain.setTargetAtTime(targetGain, now, 0.08);
-    this.humOsc.frequency.setTargetAtTime(68 + speedRatio * 56 + (overdrive ? 26 : 0), now, 0.08);
-    this.humSubOsc.frequency.setTargetAtTime(136 + speedRatio * 112 + (overdrive ? 52 : 0), now, 0.08);
-    this.humFilter.frequency.setTargetAtTime(160 + speedRatio * 240 + (overdrive ? 240 : 0), now, 0.08);
+    this.humOsc.frequency.setTargetAtTime(68 + speedRatio * 56 + comboNorm * 14 + (overdrive ? 26 : 0), now, 0.08);
+    this.humSubOsc.frequency.setTargetAtTime(136 + speedRatio * 112 + comboNorm * 28 + (overdrive ? 52 : 0), now, 0.08);
+    this.humFilter.frequency.setTargetAtTime(
+      160 + speedRatio * 240 + comboNorm * 320 + (overdrive ? 260 : 0),
+      now,
+      0.08,
+    );
 
     // Subtle sunlit plucky pulse while racing
     if (active && !this.muted && this.musicEnabled) {
-      const stepDur = overdrive ? 0.175 : 0.23;
+      const stepDur = overdrive ? 0.168 : Math.max(0.18, 0.23 - comboNorm * 0.035);
       this.beatTimer += dt;
       if (this.beatTimer >= stepDur) {
         this.beatTimer -= stepDur;
@@ -118,6 +129,27 @@ export class SoundEngine {
         this.beatIndex++;
       }
     }
+  }
+
+  public playBiomeShift(): void {
+    if (!this.unlocked || !this.ctx || !this.masterGain || this.muted) return;
+    const now = this.ctx.currentTime;
+    const chord = [293.66, 440.0, 587.33];
+    chord.forEach((f, i) => {
+      if (!this.ctx || !this.masterGain) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f * 0.9, now + i * 0.06);
+      osc.frequency.exponentialRampToValueAtTime(f * 1.12, now + 0.72);
+      gain.gain.setValueAtTime(0.0001, now + i * 0.06);
+      gain.gain.linearRampToValueAtTime(0.06, now + i * 0.06 + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now + i * 0.06);
+      osc.stop(now + 0.88);
+    });
   }
 
   private playPulseNote(freq: number, overdrive: boolean): void {

@@ -1,4 +1,5 @@
 import {
+  ActiveChallenge,
   CONFIG,
   CRAFTS,
   CraftDef,
@@ -9,6 +10,61 @@ import {
   TrackModeDef,
   TrackModeId,
 } from './types';
+
+export function createStarterChallenges(): ActiveChallenge[] {
+  return [
+    {
+      id: 'c-shards-1',
+      kind: 'shards',
+      target: 25,
+      progress: 0,
+      reward: 45,
+      label: 'Collect 25 shards in one run',
+      completed: false,
+    },
+    {
+      id: 'c-nearmiss-1',
+      kind: 'nearmiss',
+      target: 4,
+      progress: 0,
+      reward: 60,
+      label: 'Score 4 Close Calls in one run',
+      completed: false,
+    },
+    {
+      id: 'c-distance-1',
+      kind: 'distance',
+      target: 600,
+      progress: 0,
+      reward: 75,
+      label: 'Fly 600 m in a single run',
+      completed: false,
+    },
+  ];
+}
+
+export function createNextChallenge(kind: ActiveChallenge['kind'], prevTarget: number): ActiveChallenge {
+  const step = kind === 'shards' ? 15 : kind === 'distance' ? 350 : kind === 'smash' ? 3 : 2;
+  const target = prevTarget + step;
+  const reward = kind === 'distance' ? 85 : 65;
+  const label =
+    kind === 'shards'
+      ? `Collect ${target} shards in one run`
+      : kind === 'nearmiss'
+        ? `Score ${target} Close Calls in one run`
+        : kind === 'smash'
+          ? `Smash ${target} obstacles in one run`
+          : `Fly ${target} m in a single run`;
+  return {
+    id: `c-${kind}-${Date.now()}`,
+    kind,
+    target,
+    progress: 0,
+    reward,
+    label,
+    completed: false,
+  };
+}
 
 export function createDefaultSave(): PlayerSave {
   let legacyBest = 0;
@@ -39,8 +95,9 @@ export function createDefaultSave(): PlayerSave {
       muted: false,
       musicEnabled: true,
       sfxVolume: 0.85,
-      graphics: 'high',
+      graphics: 'ultra',
       dynamicFov: true,
+      curvedHorizon: true,
     },
     stats: {
       totalRuns: 0,
@@ -50,6 +107,8 @@ export function createDefaultSave(): PlayerSave {
       totalSmashed: 0,
       totalNearMisses: 0,
     },
+    topRuns: [],
+    challenges: createStarterChallenges(),
   };
 }
 
@@ -70,6 +129,11 @@ export function loadSave(): PlayerSave {
       upgrades: { ...def.upgrades, ...(parsed.upgrades ?? {}) },
       settings: { ...def.settings, ...(parsed.settings ?? {}) },
       stats: { ...def.stats, ...(parsed.stats ?? {}) },
+      topRuns: Array.isArray(parsed.topRuns) ? parsed.topRuns.slice(0, 5) : [],
+      challenges:
+        Array.isArray(parsed.challenges) && parsed.challenges.length === 3
+          ? parsed.challenges
+          : createStarterChallenges(),
     };
   } catch {
     return def;

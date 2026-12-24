@@ -6,13 +6,13 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#2078de" />
+    <meta name="theme-color" content="#0f172a" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta
       name="description"
-      content="SUNDRIFT is an open-source Three.js solar skyway endless hover-racer with dynamic biomes, customizable gliders, PBR materials, and Web Audio synth SFX."
+      content="SUNDRIFT is an open-source Three.js solar skyway endless hover-racer with dynamic biomes, curved horizons, customizable gliders, PBR materials, and Web Audio synth SFX."
     />
     <meta name="author" content="Ravikishan Singh" />
     <meta property="og:type" content="website" />
@@ -51,21 +51,30 @@
 
       <div id="screen-flash" aria-hidden="true"></div>
       <div id="speed-vignette" aria-hidden="true"></div>
+      <div id="world-popups-layer" aria-hidden="true"></div>
       <div id="toast-layer" aria-live="polite"></div>
 
-      <!-- Active Race HUD -->
+      <!-- Active Race Aerospace Glass HUD -->
       <header id="hud" class="hud hidden">
         <div class="hud-left">
-          <div class="score-block">
-            <div class="score-value" id="hud-score">0</div>
-            <div class="score-meta">
-              <span id="hud-distance">0 m</span>
-              <span class="dot">·</span>
-              <span id="hud-speed">120 km/h</span>
-              <span class="dot biome-dot">·</span>
-              <span id="hud-biome-chip" class="biome-tag">CANYON NOON</span>
+          <div class="score-block glass-dark">
+            <div class="speed-arc-wrap" aria-hidden="true">
+              <svg viewBox="0 0 44 44">
+                <circle class="speed-arc-bg" cx="22" cy="22" r="18" />
+                <circle class="speed-arc-fill" id="hud-speed-arc" cx="22" cy="22" r="18" />
+              </svg>
+              <span id="hud-speed-num">120</span>
+            </div>
+            <div class="score-text-col">
+              <div class="score-value" id="hud-score">0</div>
+              <div class="score-meta">
+                <span id="hud-distance">0 m</span>
+                <span class="dot">·</span>
+                <span id="hud-speed">120 km/h</span>
+              </div>
             </div>
           </div>
+
           <div class="combo-pill hidden" id="hud-combo">
             <svg class="combo-ring" viewBox="0 0 36 36">
               <circle class="combo-ring-bg" cx="18" cy="18" r="15" />
@@ -75,16 +84,23 @@
           </div>
         </div>
 
-        <div class="hud-center" id="hud-powerups"></div>
+        <div class="hud-center">
+          <div class="biome-progress-pill glass-dark">
+            <span id="hud-biome-chip" class="bp-label">CANYON NOON</span>
+            <div class="bp-track"><div id="hud-biome-fill" class="bp-fill"></div></div>
+            <span id="hud-biome-next" class="bp-next">CORAL COAST</span>
+          </div>
+          <div class="powerups-row" id="hud-powerups"></div>
+        </div>
 
         <div class="hud-right">
-          <div class="shard-pill" title="Run Sun Shards">
+          <div class="shard-pill glass-dark" title="Run Sun Shards">
             <svg class="shard-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 2L19 10L12 22L5 10L12 2Z" fill="currentColor" />
             </svg>
             <span id="hud-shards">0</span>
           </div>
-          <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle audio" title="Mute / Unmute (M)">
+          <button id="btn-mute" class="icon-btn glass-dark" type="button" aria-label="Toggle audio" title="Mute / Unmute (M)">
             <svg id="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4.03v8.05A4.5 4.5 0 0 0 16.5 12zm2.5 0a7 7 0 0 0-3.5-6.06v2.26A5 5 0 0 1 17 12a5 5 0 0 1-1.5 3.8v2.26A7 7 0 0 0 19 12z" fill="currentColor" />
             </svg>
@@ -92,7 +108,7 @@
               <path d="M4 9v6h4l5 4V5L8 9H4zm11.6 3l3.2 3.2-1.4 1.4-3.2-3.2-3.2 3.2-1.4-1.4 3.2-3.2-3.2-3.2 1.4-1.4 3.2 3.2 3.2-3.2 1.4 1.4L15.6 12z" fill="currentColor" />
             </svg>
           </button>
-          <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause game" title="Pause (P / Esc)">
+          <button id="btn-pause" class="icon-btn glass-dark" type="button" aria-label="Pause game" title="Pause (P / Esc)">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M7 5h4v14H7V5zm6 0h4v14h-4V5z" fill="currentColor" />
             </svg>
@@ -130,27 +146,27 @@
       <!-- Pre-Game Multi-Page Shell -->
       <div id="pregame-shell" class="pregame-shell">
         <nav class="top-nav" aria-label="Game navigation">
-          <button class="nav-brand" type="button" data-page="home">
+          <button class="nav-brand glass-dark" type="button" data-page="home">
             <span class="mini-sun" aria-hidden="true"></span>
             <span>SUNDRIFT</span>
           </button>
 
-          <div class="nav-tabs">
+          <div class="nav-tabs glass-dark">
             <button class="nav-tab active" type="button" data-page="home">HOME</button>
             <button class="nav-tab" type="button" data-page="hangar">HANGAR</button>
             <button class="nav-tab" type="button" data-page="tracks">TRACKS</button>
             <button class="nav-tab" type="button" data-page="guide">GUIDE</button>
-            <button class="nav-tab" type="button" data-page="settings">SETTINGS</button>
+            <button class="nav-tab" type="button" data-page="settings">STATS</button>
           </div>
 
           <div class="nav-status">
-            <div class="bank-pill" title="Saved Sun Shards">
+            <div class="bank-pill glass-dark" title="Saved Sun Shards">
               <svg class="shard-icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 2L19 10L12 22L5 10L12 2Z" fill="currentColor" />
               </svg>
               <span id="nav-shard-bank">0</span>
             </div>
-            <button id="btn-menu-mute" class="icon-btn" type="button" aria-label="Toggle audio" title="Mute / Unmute (M)">
+            <button id="btn-menu-mute" class="icon-btn glass-dark" type="button" aria-label="Toggle audio" title="Mute / Unmute (M)">
               <svg class="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4.03v8.05A4.5 4.5 0 0 0 16.5 12zm2.5 0a7 7 0 0 0-3.5-6.06v2.26A5 5 0 0 1 17 12a5 5 0 0 1-1.5 3.8v2.26A7 7 0 0 0 19 12z" fill="currentColor" />
               </svg>
@@ -209,14 +225,14 @@
           </div>
         </section>
 
-        <!-- PAGE 2: HANGAR (Live 3D turntable showcase behind right-side dock) -->
+        <!-- PAGE 2: HANGAR (Live 360° interactive turntable showcase) -->
         <section id="page-hangar" class="page-view hangar-page hidden">
-          <div class="hangar-left-label">
-            <span class="hangar-kicker">LIVE 3D SHOWCASE</span>
+          <div class="hangar-left-label glass-dark">
+            <span class="hangar-kicker">360° LIVE SHOWCASE · DRAG TO SPIN</span>
             <h2 id="hangar-craft-title">VALKYRIE MK-I</h2>
             <p id="hangar-craft-tagline">Balanced solar delta interceptor</p>
           </div>
-          <aside class="hangar-dock glass-panel">
+          <aside class="hangar-dock glass-panel-dark">
             <div class="dock-section">
               <h3>CRAFT CLASS</h3>
               <div id="hangar-crafts-list" class="craft-list"></div>
@@ -235,14 +251,18 @@
           </aside>
         </section>
 
-        <!-- PAGE 3: TRACKS & MODES -->
+        <!-- PAGE 3: TRACKS & CHALLENGES -->
         <section id="page-tracks" class="page-view center-page hidden">
-          <div class="page-card glass-panel">
+          <div class="page-card glass-panel-dark">
             <div class="page-header">
               <span class="hangar-kicker">FLIGHT CORRIDORS</span>
               <h2>SELECT TRACK MODE</h2>
             </div>
             <div id="tracks-grid" class="tracks-grid"></div>
+            <div class="challenges-section">
+              <h3 class="mini-section-title">ACTIVE RUN CHALLENGES · BONUS SHARDS</h3>
+              <div id="challenges-list" class="challenges-row"></div>
+            </div>
             <div class="biome-preview-strip">
               <span class="biome-chip c1">Canyon Noon</span>
               <span class="biome-chip c2">Coral Coast</span>
@@ -255,41 +275,59 @@
           </div>
         </section>
 
-        <!-- PAGE 4: GUIDE -->
+        <!-- PAGE 4: GUIDE (with custom SVG obstacle icons) -->
         <section id="page-guide" class="page-view center-page hidden">
-          <div class="page-card glass-panel guide-card">
+          <div class="page-card glass-panel-dark guide-card">
             <div class="page-header">
               <span class="hangar-kicker">PILOT FIELD MANUAL</span>
               <h2>CONTROLS &amp; HAZARDS</h2>
             </div>
             <div class="guide-grid">
               <div class="guide-box">
-                <div class="guide-tag jump">JUMP</div>
+                <div class="guide-head">
+                  <svg class="obs-icon" viewBox="0 0 36 36"><path d="M4 28h28l-3-10-4-4H11l-4 4z" fill="#64748b"/><path d="M9 17h18v4H9z" fill="#ef4444"/><circle cx="7" cy="11" r="2.5" fill="#fbbf24"/><circle cx="29" cy="11" r="2.5" fill="#fbbf24"/></svg>
+                  <span class="guide-tag jump">JUMP</span>
+                </div>
                 <h3>Jersey Barrier</h3>
-                <p>Low sloped concrete barrier with blinking amber strobes. Hop cleanly over or smash in Overdrive.</p>
+                <p>Low sloped concrete barrier with blinking strobes. Hop cleanly over or smash in Overdrive.</p>
               </div>
               <div class="guide-box">
-                <div class="guide-tag dodge">DODGE</div>
+                <div class="guide-head">
+                  <svg class="obs-icon" viewBox="0 0 36 36"><rect x="8" y="8" width="20" height="22" rx="2" fill="#475569"/><rect x="8" y="15" width="20" height="6" fill="#ef4444"/><rect x="7" y="6" width="22" height="3" fill="#f8fafc"/><circle cx="18" cy="4" r="2.5" fill="#fbbf24"/></svg>
+                  <span class="guide-tag dodge">DODGE</span>
+                </div>
                 <h3>Blast Gantry</h3>
-                <p>Tall steel wall with rotating warning dome. Switch lanes early for Close Call combo points.</p>
+                <p>Tall steel wall with rotating warning dome. Switch lanes early for Close Call combo bonuses.</p>
               </div>
               <div class="guide-box">
-                <div class="guide-tag duck">DUCK</div>
+                <div class="guide-head">
+                  <svg class="obs-icon" viewBox="0 0 36 36"><rect x="5" y="6" width="4" height="26" fill="#334155"/><rect x="27" y="6" width="4" height="26" fill="#334155"/><rect x="5" y="8" width="26" height="10" fill="#ef4444"/><rect x="6" y="18" width="24" height="2.5" fill="#2dd4bf"/><rect x="7" y="4" width="22" height="3" fill="#3b82f6"/></svg>
+                  <span class="guide-tag duck">DUCK</span>
+                </div>
                 <h3>Solar Truss Gate</h3>
-                <p>Overhead gantry with glowing cyan scan curtain. Hold <kbd>S</kbd> or swipe down to slide under.</p>
+                <p>Overhead gantry with solar roof &amp; cyan scan curtain. Hold <kbd>S</kbd> or swipe down to slide under.</p>
               </div>
               <div class="guide-box">
-                <div class="guide-tag choice">JUMP / DUCK</div>
+                <div class="guide-head">
+                  <svg class="obs-icon" viewBox="0 0 36 36"><rect x="5" y="10" width="5" height="22" fill="#334155"/><rect x="26" y="10" width="5" height="22" fill="#334155"/><rect x="9" y="17" width="18" height="2.5" rx="1" fill="#ec4899"/><rect x="9" y="22" width="18" height="2.5" rx="1" fill="#ec4899"/><circle cx="7.5" cy="9" r="2" fill="#f43f5e"/><circle cx="28.5" cy="9" r="2" fill="#f43f5e"/></svg>
+                  <span class="guide-tag choice">JUMP / DUCK</span>
+                </div>
                 <h3>Plasma Pulse Gate</h3>
                 <p>Dual mid-height pink laser beams. High-speed pilots can either vault over or duck underneath.</p>
               </div>
               <div class="guide-box">
-                <div class="guide-tag track">TRACK</div>
+                <div class="guide-head">
+                  <svg class="obs-icon" viewBox="0 0 36 36"><path d="M18 18 L9 30 L27 30 Z" fill="#f43f5e" opacity="0.28"/><ellipse cx="18" cy="15" rx="7" ry="4.5" fill="#475569"/><circle cx="18" cy="15" r="2.2" fill="#f43f5e"/><circle cx="8" cy="14" r="3.5" stroke="#cbd5e1" stroke-width="1.5" fill="none"/><circle cx="28" cy="14" r="3.5" stroke="#cbd5e1" stroke-width="1.5" fill="none"/></svg>
+                  <span class="guide-tag track">TRACK</span>
+                </div>
                 <h3>Patrol Drone</h3>
                 <p>Twin-rotor security craft oscillating between lanes with a red ground scanner cone.</p>
               </div>
               <div class="guide-box">
-                <div class="guide-tag smash">SMASH!</div>
+                <div class="guide-head">
+                  <svg class="obs-icon" viewBox="0 0 36 36"><rect x="8" y="12" width="20" height="18" rx="2" fill="#f59e0b" stroke="#451a03" stroke-width="1.5"/><path d="M18 16l5 5-5 5-5-5z" fill="#fef3c7"/><rect x="12" y="5" width="12" height="7" rx="1" fill="#fbbf24" stroke="#451a03" stroke-width="1.2"/></svg>
+                  <span class="guide-tag smash">SMASH!</span>
+                </div>
                 <h3>Energy Supply Pod</h3>
                 <p>Amber strapped crate stack. Hit a boost pad or Overdrive and plow straight through for big bonuses.</p>
               </div>
@@ -300,16 +338,16 @@
           </div>
         </section>
 
-        <!-- PAGE 5: SETTINGS & STATS -->
+        <!-- PAGE 5: STATS, LEADERBOARD & SETTINGS -->
         <section id="page-settings" class="page-view center-page hidden">
-          <div class="page-card glass-panel settings-card">
+          <div class="page-card glass-panel-dark settings-card">
             <div class="page-header">
-              <span class="hangar-kicker">PREFERENCES &amp; TELEMETRY</span>
-              <h2>SETTINGS &amp; CAREER STATS</h2>
+              <span class="hangar-kicker">TELEMETRY &amp; PREFERENCES</span>
+              <h2>STATS, RECORDS &amp; SETTINGS</h2>
             </div>
             <div class="settings-split">
               <div class="settings-col">
-                <h3>AUDIO &amp; VISUALS</h3>
+                <h3>AUDIO &amp; GRAPHICS</h3>
                 <label class="setting-row">
                   <span>Master Audio</span>
                   <input type="checkbox" id="set-audio" checked />
@@ -325,9 +363,14 @@
                 <label class="setting-row">
                   <span>Graphics Preset</span>
                   <select id="set-graphics">
+                    <option value="ultra">Ultra (God Rays + Bloom + 2K)</option>
                     <option value="high">High (Bloom + 2K Shadows)</option>
-                    <option value="balanced">Balanced (60fps Laptop)</option>
+                    <option value="balanced">Balanced (Fast 60fps)</option>
                   </select>
+                </label>
+                <label class="setting-row">
+                  <span>Curved-World Horizon</span>
+                  <input type="checkbox" id="set-curve" checked />
                 </label>
                 <label class="setting-row">
                   <span>Dynamic Speed FOV</span>
@@ -336,13 +379,15 @@
                 <button id="btn-reset-save" class="danger-ghost-btn" type="button">Reset Local Save Data</button>
               </div>
               <div class="settings-col">
-                <h3>CAREER STATS</h3>
+                <h3>CAREER &amp; TOP RUNS</h3>
                 <div class="global-plays-banner">
                   <span class="live-dot" aria-hidden="true"></span>
                   <span>GLOBAL TOTAL PLAYS</span>
                   <strong id="global-plays-settings">—</strong>
                 </div>
                 <div class="stats-grid career-grid" id="career-stats-grid"></div>
+                <h3 class="sub-h3">PERSONAL TOP 5</h3>
+                <div id="top-runs-list" class="top-runs-list"></div>
                 <p class="panel-credit">
                   Built by
                   <a href="https://portfolio-ravik.netlify.app/" target="_blank" rel="noopener noreferrer">Ravikishan Singh</a>
@@ -355,7 +400,7 @@
 
       <!-- Pause Overlay -->
       <section id="overlay-pause" class="overlay modal-overlay hidden">
-        <div class="modal-card">
+        <div class="modal-card glass-panel-dark">
           <h2>PAUSED</h2>
           <div class="modal-actions">
             <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
@@ -368,8 +413,11 @@
 
       <!-- Game Over Overlay -->
       <section id="overlay-gameover" class="overlay modal-overlay hidden">
-        <div class="modal-card gameover-card">
-          <div id="new-best-banner" class="new-best-banner hidden">NEW BEST!</div>
+        <div class="modal-card glass-panel-dark gameover-card">
+          <div class="over-badges-row">
+            <div id="new-best-banner" class="new-best-banner hidden">NEW BEST!</div>
+            <div id="medal-banner" class="medal-banner hidden">GOLD MEDAL</div>
+          </div>
           <h2 class="gameover-title">RUN COMPLETE</h2>
           <div class="final-score-wrap">
             <span class="final-score-label">SCORE</span>

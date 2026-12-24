@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG, ObstacleKind, PowerUpType } from '../types';
 import {
+  buildAqueduct,
   buildBoostPadMesh,
   buildMesaSpire,
   buildObstacleMesh,
@@ -733,6 +734,12 @@ export class TrackManager {
       arch.position.set(side * 28, 0, (Math.random() - 0.5) * 20);
       arch.rotation.y = side * 0.42;
       chunk.scenery.add(arch);
+    } else if (idx % 3 === 1) {
+      const aqueduct = buildAqueduct(this.mats);
+      const side = idx % 2 === 0 ? -1 : 1;
+      aqueduct.position.set(side * 42, -1, 0);
+      aqueduct.rotation.y = side * 0.25;
+      chunk.scenery.add(aqueduct);
     }
 
     // Cliffside outcrops sporting trees, solar-panel arrays, or animated wind turbines

@@ -8,21 +8,25 @@ export type CraftId = 'valkyrie' | 'zephyr' | 'titan';
 
 export type LiveryId = 'coral' | 'cerulean' | 'gold' | 'obsidian';
 
-export type GraphicsQuality = 'high' | 'balanced';
+export type GraphicsQuality = 'ultra' | 'high' | 'balanced';
 
 export type PowerUpType = 'shield' | 'magnet' | 'overdrive';
 
 export type BiomeId = 'canyon' | 'coast' | 'sunset' | 'dusk';
 
-export type ObstacleKind =
-  | 'barrierLow'     // Beveled concrete jersey barrier — jump over
-  | 'barrierTall'    // Industrial blast gantry with rotating beacon — dodge lane
-  | 'archHigh'       // Steel truss solar gantry with scan curtain — duck underneath
-  | 'crate'          // Armored energy supply pod — smash during boost/overdrive
-  | 'drone'          // Twin-rotor patrol drone with scanner cone — track & evade
-  | 'laserGate';     // Dual plasma pulse beams — jump over OR duck under!
+export type MedalTier = 'none' | 'bronze' | 'silver' | 'gold' | 'solar';
 
-export type ToastKind = 'nearmiss' | 'biome' | 'powerup' | 'smash' | 'boost';
+export type ChallengeKind = 'shards' | 'nearmiss' | 'smash' | 'distance';
+
+export type ObstacleKind =
+  | 'barrierLow'
+  | 'barrierTall'
+  | 'archHigh'
+  | 'crate'
+  | 'drone'
+  | 'laserGate';
+
+export type ToastKind = 'nearmiss' | 'biome' | 'powerup' | 'smash' | 'boost' | 'medal';
 
 export interface ToastEvent {
   id: number;
@@ -31,12 +35,39 @@ export interface ToastEvent {
   kind: ToastKind;
 }
 
+export interface WorldPopupEvent {
+  id: number;
+  xPct: number; // 0..100 viewport %
+  yPct: number;
+  text: string;
+  color: string;
+}
+
+export interface RunRecord {
+  score: number;
+  distance: number;
+  mode: TrackModeId;
+  craft: CraftId;
+  medal: MedalTier;
+  timestamp: number;
+}
+
+export interface ActiveChallenge {
+  id: string;
+  kind: ChallengeKind;
+  target: number;
+  progress: number;
+  reward: number;
+  label: string;
+  completed: boolean;
+}
+
 export interface CraftDef {
   id: CraftId;
   name: string;
   tagline: string;
   cost: number;
-  speedRating: number;    // 1..5 UI rating
+  speedRating: number;
   handlingRating: number;
   shieldRating: number;
   laneSpringMul: number;
@@ -76,16 +107,17 @@ export interface PlayerSave {
   selectedLivery: LiveryId;
   selectedMode: TrackModeId;
   upgrades: {
-    shield: number; // 0..4
-    magnet: number; // 0..4
-    boost: number;  // 0..4
+    shield: number;
+    magnet: number;
+    boost: number;
   };
   settings: {
     muted: boolean;
     musicEnabled: boolean;
-    sfxVolume: number; // 0..1
+    sfxVolume: number;
     graphics: GraphicsQuality;
     dynamicFov: boolean;
+    curvedHorizon: boolean;
   };
   stats: {
     totalRuns: number;
@@ -95,6 +127,8 @@ export interface PlayerSave {
     totalSmashed: number;
     totalNearMisses: number;
   };
+  topRuns: RunRecord[];
+  challenges: ActiveChallenge[];
 }
 
 export interface HudSnapshot {
@@ -104,8 +138,10 @@ export interface HudSnapshot {
   score: number;
   bestScore: number;
   isNewBest: boolean;
+  medal: MedalTier;
   distance: number;
   speedKmh: number;
+  speedRatio01: number;
   shards: number;
   shardBank: number;
   combo: number;
@@ -121,6 +157,8 @@ export interface HudSnapshot {
   magnetTimeLeft: number;
   overdriveTimeLeft: number;
   biomeName: string;
+  nextBiomeName: string;
+  biomeProgress01: number;
   muted: boolean;
   flashAlpha: number;
   flashColor: string;
@@ -249,6 +287,14 @@ export const TRACK_MODES: readonly TrackModeDef[] = [
 ];
 
 export const UPGRADE_COSTS = [40, 85, 150, 240] as const;
+
+export function computeMedal(distance: number): MedalTier {
+  if (distance >= 1800) return 'solar';
+  if (distance >= 1000) return 'gold';
+  if (distance >= 550) return 'silver';
+  if (distance >= 250) return 'bronze';
+  return 'none';
+}
 
 export const CONFIG = {
   LANE_WIDTH: 3.6,

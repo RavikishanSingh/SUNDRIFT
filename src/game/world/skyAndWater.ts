@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BiomePalette } from '../biomes';
+import { worldCurveUniforms } from './curveShader';
 
 interface BirdAgent {
   group: THREE.Group;
@@ -36,15 +37,22 @@ export class SkyAndWater {
     uFogDensity: { value: number };
     uSunDir: { value: THREE.Vector3 };
     uOffsetZ: { value: number };
+    uCurveAmount: { value: number };
+    uCurveOriginZ: { value: number };
   };
 
   private readonly skyMesh: THREE.Mesh;
   private readonly waterMesh: THREE.Mesh;
+  private readonly godRaysGroup = new THREE.Group();
+  private readonly godRayMat: THREE.MeshBasicMaterial;
   private readonly clouds: { mesh: THREE.Group; baseX: number; baseY: number; localZ: number; speed: number; scale: number }[] = [];
   private readonly cloudMatTop: THREE.MeshStandardMaterial;
   private readonly cloudMatBottom: THREE.MeshStandardMaterial;
   private readonly stars: THREE.Points;
   private readonly birds: BirdAgent[] = [];
+  private readonly sailboats: { group: THREE.Group; baseX: number; localZ: number; speed: number }[] = [];
+  private readonly lanterns: { group: THREE.Group; baseX: number; baseY: number; localZ: number; phase: number }[] = [];
+  private readonly lanternGlowMat: THREE.MeshBasicMaterial;
   private readonly dustPoints: THREE.Points;
   private readonly dustPositions: Float32Array;
 
@@ -137,7 +145,7 @@ export class SkyAndWater {
     this.stars = new THREE.Points(starGeo, starMat);
     this.group.add(this.stars);
 
-    // --- Animated low-poly stylized ocean with wave crests & crisp Fresnel ---
+    // --- Animated low-poly stylized ocean matching world-curve shader ---
     this.waterUniforms = {
       uTime: { value: 0 },
       uShallow: { value: initialBiome.waterShallow.clone() },
@@ -147,6 +155,8 @@ export class SkyAndWater {
       uFogDensity: { value: initialBiome.fogDensity },
       uSunDir: { value: this.sunDirection.clone() },
       uOffsetZ: { value: 0 },
+      uCurveAmount: worldCurveUniforms.uCurveAmount,
+      uCurveOriginZ: worldCurveUniforms.uCurveOriginZ,
     };
 
     const waterGeo = new THREE.PlaneGeometry(1100, 960, 100, 84);
@@ -158,6 +168,8 @@ export class SkyAndWater {
       vertexShader: /* glsl */ `
         uniform float uTime;
         uniform float uOffsetZ;
+        uniform float uCurveAmount;
+        uniform float uCurveOriginZ;
         varying vec3 vWorldPos;
         varying float vWave;
         varying float vDepth;
@@ -172,6 +184,8 @@ export class SkyAndWater {
           vWave = h;
 
           vec4 wp = modelMatrix * vec4(p, 1.0);
+          float curveDist = max(0.0, uCurveOriginZ - wp.z);
+          wp.y -= uCurveAmount * curveDist * curveDist;
           vWorldPos = wp.xyz;
           vDepth = length(cameraPosition - wp.xyz);
           gl_Position = projectionMatrix * viewMatrix * wp;
@@ -321,6 +335,81 @@ export class SkyAndWater {
     });
     this.dustPoints = new THREE.Points(dustGeo, dustMat);
     this.group.add(this.dustPoints);
+
+    // --- Volumetric additive sun-shaft god rays streaming diagonally across the skyway ---
+    this.godRayMat = new THREE.MeshBasicMaterial({
+      color: initialBiome.sunColor.clone(),
+      transparent: true,
+      opacity: 0.085,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      fog: false,
+    });
+    const rayGeo = new THREE.PlaneGeometry(18, 220);
+    for (let i = 0; i < 5; i++) {
+      const ray = new THREE.Mesh(rayGeo, this.godRayMat);
+      ray.position.set((i - 2) * 26, -32, 0);
+      ray.rotation.z = -0.34 + (i - 2) * 0.045;
+      ray.scale.x = 0.8 + (i % 2) * 0.65;
+      this.godRaysGroup.add(ray);
+    }
+    this.group.add(this.godRaysGroup);
+
+    // --- Distant low-poly coastal sailboats gliding across the ocean ---
+    const hullMat = new THREE.MeshStandardMaterial({ color: '#f7f2e8', flatShading: true, roughness: 0.6 });
+    const sailMat = new THREE.MeshStandardMaterial({ color: '#ff6e59', flatShading: true, roughness: 0.72, side: THREE.DoubleSide });
+    for (let i = 0; i < 6; i++) {
+      const boat = new THREE.Group();
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.1, 6.2), hullMat);
+      hull.position.y = 0.4;
+      boat.add(hull);
+      const sail = new THREE.Mesh(new THREE.ConeGeometry(2.6, 8.2, 3), sailMat);
+      sail.position.set(0, 4.8, 0.2);
+      sail.scale.set(0.24, 1, 1);
+      boat.add(sail);
+
+      const side = i % 2 === 0 ? -1 : 1;
+      const baseX = side * (48 + Math.random() * 88);
+      const localZ = -40 - Math.random() * 280;
+      boat.position.set(baseX, -23.5, localZ);
+      boat.scale.setScalar(1.3 + Math.random() * 0.65);
+      boat.rotation.y = side > 0 ? 0.35 : -0.35;
+      this.group.add(boat);
+      this.sailboats.push({ group: boat, baseX, localZ, speed: 1.8 + Math.random() * 1.4 });
+    }
+
+    // --- Floating tethered sky lanterns / weather balloons glowing warmly at sunset & dusk ---
+    this.lanternGlowMat = new THREE.MeshBasicMaterial({
+      color: '#ffd285',
+      transparent: true,
+      opacity: 0.85,
+    });
+    const balloonGeo = new THREE.IcosahedronGeometry(2.3, 0);
+    const basketGeo = new THREE.BoxGeometry(0.9, 0.7, 0.9);
+    const basketMat = new THREE.MeshStandardMaterial({ color: '#47362b', flatShading: true });
+    for (let i = 0; i < 7; i++) {
+      const lg = new THREE.Group();
+      const balloon = new THREE.Mesh(balloonGeo, this.lanternGlowMat);
+      balloon.scale.set(0.9, 1.15, 0.9);
+      lg.add(balloon);
+      const basket = new THREE.Mesh(basketGeo, basketMat);
+      basket.position.y = -3.4;
+      lg.add(basket);
+
+      const side = i % 2 === 0 ? -1 : 1;
+      const baseX = side * (22 + Math.random() * 58);
+      const baseY = 18 + Math.random() * 22;
+      const localZ = -50 - Math.random() * 260;
+      lg.position.set(baseX, baseY, localZ);
+      lg.scale.setScalar(0.85 + Math.random() * 0.55);
+      this.group.add(lg);
+      this.lanterns.push({ group: lg, baseX, baseY, localZ, phase: Math.random() * Math.PI * 2 });
+    }
+  }
+
+  public setGodRaysEnabled(enabled: boolean): void {
+    this.godRaysGroup.visible = enabled;
   }
 
   public update(dt: number, elapsed: number, playerZ: number, biome: BiomePalette): void {
@@ -339,6 +428,35 @@ export class SkyAndWater {
     const targetStars = biome.id === 'dusk' ? 0.92 : biome.sunElevation < 0.24 ? 0.35 : 0;
     const starMat = this.stars.material as THREE.PointsMaterial;
     starMat.opacity = THREE.MathUtils.lerp(starMat.opacity, targetStars, Math.min(1, dt * 1.4));
+
+    // Align soft volumetric god-rays toward the sun across the horizon
+    this.godRaysGroup.position.set(
+      this.sunDirection.x * 165,
+      Math.max(52, this.sunDirection.y * 165),
+      playerZ + this.sunDirection.z * 210,
+    );
+    this.godRayMat.color.copy(biome.sunColor);
+    this.godRayMat.opacity = biome.id === 'dusk' ? 0.032 : biome.id === 'sunset' ? 0.095 : 0.068;
+
+    // Warm lanterns glow bright during Sunset & Starlight Dusk
+    this.lanternGlowMat.color.set(biome.id === 'dusk' ? '#ffbc5e' : biome.id === 'sunset' ? '#ffd580' : '#ff7b54');
+    this.lanternGlowMat.opacity = biome.id === 'dusk' ? 0.95 : 0.72;
+
+    for (const s of this.sailboats) {
+      s.localZ += s.speed * dt;
+      if (s.localZ > 45) s.localZ = -340 - Math.random() * 80;
+      s.group.position.set(s.baseX, -23.5 + Math.sin(elapsed * 1.4 + s.baseX) * 0.35, playerZ + s.localZ);
+    }
+
+    for (const l of this.lanterns) {
+      l.localZ += 2.2 * dt;
+      if (l.localZ > 40) l.localZ = -320 - Math.random() * 60;
+      l.group.position.set(
+        l.baseX + Math.sin(elapsed * 0.35 + l.phase) * 3.5,
+        l.baseY + Math.cos(elapsed * 0.55 + l.phase) * 1.8,
+        playerZ + l.localZ,
+      );
+    }
 
     this.skyUniforms.uTopColor.value.copy(biome.skyTop);
     this.skyUniforms.uMidColor.value.copy(biome.skyMid);

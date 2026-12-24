@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GameTextures } from '../textures';
 import { CONFIG, CraftId, LiveryDef, ObstacleKind, PowerUpType } from '../types';
+import { applyWorldCurve } from './curveShader';
 
 export interface SharedMaterials {
   trackDeck: THREE.MeshStandardMaterial;
@@ -33,6 +34,8 @@ export interface SharedMaterials {
   laserBeam: THREE.MeshBasicMaterial;
   scannerCone: THREE.MeshBasicMaterial;
   archBeam: THREE.MeshBasicMaterial;
+  foamMat: THREE.MeshBasicMaterial;
+  lampGlow: THREE.MeshBasicMaterial;
   cableMat: THREE.LineBasicMaterial;
   hullTex: THREE.CanvasTexture;
   hullBump: THREE.CanvasTexture;
@@ -230,26 +233,40 @@ export function createSharedMaterials(tex: GameTextures): SharedMaterials {
     opacity: 0.62,
     side: THREE.DoubleSide,
   });
+  const foamMat = new THREE.MeshBasicMaterial({
+    color: '#eefcff',
+    transparent: true,
+    opacity: 0.42,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const lampGlow = new THREE.MeshBasicMaterial({
+    color: '#ffcf70',
+  });
   const cableMat = new THREE.LineBasicMaterial({
     color: '#2c374b',
     transparent: true,
     opacity: 0.6,
   });
 
-  const all = [
+  // Apply curved-world horizon shader cleanly to all world geometry materials
+  const curvedList = [
     trackDeck, trackSide, curbA, curbB, rockPrimary, rockSecondary,
     foliagePrimary, foliageSecondary, accent, hazard, barrierBody, barrierDark,
     steelTrim, solarPanel, crate, crateGlow, boostPad, rampDeck, deckTop,
     shard, shardRing, shieldOrb, magnetCore, overdriveCore, whiteTrim,
-    droneCore, strobeAmber, laserBeam, scannerCone, archBeam, cableMat,
+    droneCore, strobeAmber, laserBeam, scannerCone, archBeam, foamMat, lampGlow, cableMat,
   ];
+  for (const m of curvedList) applyWorldCurve(m);
+
+  const all = curvedList;
 
   return {
     trackDeck, trackSide, curbA, curbB, rockPrimary, rockSecondary,
     foliagePrimary, foliageSecondary, accent, hazard, barrierBody, barrierDark,
     steelTrim, solarPanel, crate, crateGlow, boostPad, rampDeck, deckTop,
     shard, shardRing, shieldOrb, magnetCore, overdriveCore, whiteTrim,
-    droneCore, strobeAmber, laserBeam, scannerCone, archBeam, cableMat,
+    droneCore, strobeAmber, laserBeam, scannerCone, archBeam, foamMat, lampGlow, cableMat,
     hullTex: tex.hullMetal,
     hullBump: tex.hullBump,
     dispose: () => all.forEach((m) => m.dispose()),
@@ -1156,10 +1173,16 @@ export function buildTrackSegmentMesh(mats: SharedMaterials): THREE.Group {
       const pier = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, 28, 6), mats.rockSecondary);
       pier.position.set(side * (w * 0.36), -15, pz);
       g.add(pier);
+
+      // Animated shoreline ocean foam collar around each concrete pier
+      const foam = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.85, 14), mats.foamMat);
+      foam.rotation.x = -Math.PI / 2;
+      foam.position.set(side * (w * 0.36), -23.1, pz);
+      g.add(foam);
     }
   }
 
-  // Tall architectural guide masts flanking the skyway with catenary suspension cables
+  // Tall architectural guide masts flanking the skyway with catenary suspension cables & dusk lamps
   const cablePts: THREE.Vector3[] = [];
   for (const side of [-1, 1]) {
     const postX = side * (w * 0.5 + 0.46);
@@ -1169,8 +1192,16 @@ export function buildTrackSegmentMesh(mats: SharedMaterials): THREE.Group {
       mast.castShadow = true;
       g.add(mast);
 
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.14, 0.2), mats.steelTrim);
+      arm.position.set(postX - side * 0.42, 4.18, pz);
+      g.add(arm);
+
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.28), mats.lampGlow);
+      lamp.position.set(postX - side * 0.78, 4.08, pz);
+      g.add(lamp);
+
       const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), mats.accent);
-      beacon.position.set(postX, 4.35, pz);
+      beacon.position.set(postX, 4.42, pz);
       g.add(beacon);
     }
 
@@ -1189,4 +1220,85 @@ export function buildTrackSegmentMesh(mats: SharedMaterials): THREE.Group {
   }
 
   return g;
+}
+
+/** Ancient multi-arch stone aqueduct span flanking distant canyon valleys. */
+export function buildAqueduct(mats: SharedMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const pillars = 4;
+  const gap = 11;
+  for (let i = 0; i < pillars; i++) {
+    const z = (i - (pillars - 1) * 0.5) * gap;
+    const p = new THREE.Mesh(new THREE.BoxGeometry(2.8, 36, 3.2), mats.rockSecondary);
+    p.position.set(0, -6, z);
+    p.castShadow = true;
+    g.add(p);
+  }
+  const top = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.2, pillars * gap + 4), mats.rockPrimary);
+  top.position.set(0, 11.2, 0);
+  top.castShadow = true;
+  g.add(top);
+  return g;
+}
+
+/** Circular sunlit Hangar turntable landing pad with holographic rings (no curve shader). */
+export function buildHangarPad(): { group: THREE.Group; ringA: THREE.Mesh; ringB: THREE.Mesh; dispose: () => void } {
+  const group = new THREE.Group();
+  const baseMat = new THREE.MeshStandardMaterial({
+    color: '#202b3d',
+    flatShading: true,
+    roughness: 0.42,
+    metalness: 0.45,
+  });
+  const topMat = new THREE.MeshStandardMaterial({
+    color: '#2b3952',
+    flatShading: true,
+    roughness: 0.36,
+    metalness: 0.35,
+  });
+  const glowCyan = new THREE.MeshBasicMaterial({
+    color: '#3cf2ff',
+    transparent: true,
+    opacity: 0.85,
+  });
+  const glowGold = new THREE.MeshBasicMaterial({
+    color: '#ffbe3b',
+    transparent: true,
+    opacity: 0.72,
+  });
+
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.6, 0.5, 16), baseMat);
+  base.position.y = -0.35;
+  base.receiveShadow = true;
+  group.add(base);
+
+  const deck = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.7, 0.14, 16), topMat);
+  deck.position.y = -0.04;
+  deck.receiveShadow = true;
+  group.add(deck);
+
+  const ringA = new THREE.Mesh(new THREE.TorusGeometry(3.88, 0.07, 6, 40), glowCyan);
+  ringA.rotation.x = Math.PI / 2;
+  ringA.position.y = 0.05;
+  group.add(ringA);
+
+  const ringB = new THREE.Mesh(new THREE.TorusGeometry(4.45, 0.045, 6, 8), glowGold);
+  ringB.rotation.x = Math.PI / 2;
+  ringB.position.y = 0.18;
+  group.add(ringB);
+
+  return {
+    group,
+    ringA,
+    ringB,
+    dispose: () => {
+      group.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) obj.geometry.dispose();
+      });
+      baseMat.dispose();
+      topMat.dispose();
+      glowCyan.dispose();
+      glowGold.dispose();
+    },
+  };
 }

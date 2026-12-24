@@ -7,29 +7,41 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { SoundEngine } from './audio';
 import { BIOMES, cloneBiome, sampleBiomePalette } from './biomes';
 import { ParticlePool } from './particles';
-import { getCraftDef, getLiveryDef, getModeDef, persistSave } from './storage';
+import { createNextChallenge, getCraftDef, getLiveryDef, getModeDef, persistSave } from './storage';
 import { createGameTextures, GameTextures } from './textures';
 import {
   AppPage,
+  computeMedal,
   CONFIG,
   CraftId,
   GameMode,
   GraphicsQuality,
   HudSnapshot,
   LiveryId,
+  MedalTier,
   PlayerSave,
   ToastEvent,
   ToastKind,
   TrackModeId,
   UPGRADE_COSTS,
+  WorldPopupEvent,
 } from './types';
-import { buildPlayerGlider, createSharedMaterials, PlayerGliderRig, SharedMaterials } from './world/props';
+import { GliderEffects } from './world/contrails';
+import { worldCurveUniforms } from './world/curveShader';
+import {
+  buildHangarPad,
+  buildPlayerGlider,
+  createSharedMaterials,
+  PlayerGliderRig,
+  SharedMaterials,
+} from './world/props';
 import { SkyAndWater } from './world/skyAndWater';
 import { TrackManager } from './world/trackManager';
 
 export interface EngineCallbacks {
   onHudUpdate: (snap: HudSnapshot) => void;
   onToast: (toast: ToastEvent) => void;
+  onWorldPopup?: (popup: WorldPopupEvent) => void;
   onSaveChanged: (save: PlayerSave) => void;
   onRunStarted?: () => void;
 }
@@ -58,23 +70,30 @@ export class GameEngine {
   private readonly skyAndWater: SkyAndWater;
   private readonly track: TrackManager;
   private readonly glider: PlayerGliderRig;
+  private readonly effects: GliderEffects;
+  private readonly hangarPad: ReturnType<typeof buildHangarPad>;
   private readonly particles: ParticlePool;
 
   private readonly currentBiome = cloneBiome(BIOMES[0]);
   private lastBiomeName = BIOMES[0].name;
+  private lastBiomeProgress01 = 0;
+  private nextBiomeName = BIOMES[1].name;
 
   private rafId = 0;
   private lastTime = 0;
   private elapsed = 0;
   private hudAccum = 0;
   private trailAccum = 0;
+  private sparkAccum = 0;
   private nextToastId = 1;
+  private nextPopupId = 1;
 
   // Navigation & Game state
   private page: AppPage = 'home';
   private mode: GameMode = 'menu';
   private score = 0;
   private isNewBest = false;
+  private lastMedal: MedalTier = 'none';
   private distance = 0;
   private shards = 0;
   private combo = 1;
@@ -98,6 +117,7 @@ export class GameEngine {
   private duckTimer = 0;
   private currentSpeed: number = CONFIG.BASE_SPEED;
   private padBoostTimer = 0;
+  private latVelSmooth = 0;
 
   // Power-ups & Boost
   private boostEnergy = 0.25;
@@ -107,8 +127,10 @@ export class GameEngine {
   private invulnTimer = 0;
   private autoShieldCooldown = 0;
 
-  // Juice & Camera
+  // Juice, Launch Swoop & Camera
   private camShake = 0;
+  private camRoll = 0;
+  private launchSwoopTimer = 0;
   private camPos = new THREE.Vector3(0, 5.2, 11.5);
   private camLook = new THREE.Vector3(0, 3.2, -18);
   private hitstopTimer = 0;
@@ -116,11 +138,21 @@ export class GameEngine {
   private flashColor = '#ffffff';
   private crashSpin = 0;
 
+  // Interactive 360° Drag-to-Rotate Hangar controls
+  private hangarYaw = 0.55;
+  private hangarYawVel = 0;
+  private hangarZoom = 9.8;
+  private hangarDragging = false;
+  private hangarLastX = 0;
+  private hangarIdleTimer = 3.5;
+
   private autopilotCooldown = 0;
 
   private readonly tmpVec = new THREE.Vector3();
   private readonly tmpLook = new THREE.Vector3();
   private readonly tmpTargetPos = new THREE.Vector3();
+  private readonly tmpLeftTip = new THREE.Vector3();
+  private readonly tmpRightTip = new THREE.Vector3();
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -141,7 +173,7 @@ export class GameEngine {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.06;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -154,18 +186,18 @@ export class GameEngine {
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envRT = this.pmrem.fromScene(new RoomEnvironment(), 0.04);
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.42;
+    this.scene.environmentIntensity = 0.45;
 
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.25, 760);
 
-    // Subtle post-processing bloom composer
+    // Subtle tuned bloom composer
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.22,
-      0.34,
-      0.92,
+      0.24,
+      0.35,
+      0.91,
     );
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
@@ -174,13 +206,13 @@ export class GameEngine {
     this.hemiLight = new THREE.HemisphereLight(
       this.currentBiome.hemiSky,
       this.currentBiome.hemiGround,
-      1.24,
+      1.26,
     );
     this.scene.add(this.hemiLight);
 
     this.sunLight = new THREE.DirectionalLight(this.currentBiome.sunColor, this.currentBiome.sunIntensity);
     this.sunLight.castShadow = true;
-    const shadowSize = save.settings.graphics === 'high' ? 2048 : 1024;
+    const shadowSize = save.settings.graphics === 'balanced' ? 1024 : 2048;
     this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
     this.sunLight.shadow.camera.near = 10;
     this.sunLight.shadow.camera.far = 220;
@@ -194,7 +226,7 @@ export class GameEngine {
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
-    this.rimLight = new THREE.DirectionalLight(this.currentBiome.rimColor, 1.08);
+    this.rimLight = new THREE.DirectionalLight(this.currentBiome.rimColor, 1.12);
     this.rimLight.position.set(-24, 22, 34);
     this.scene.add(this.rimLight);
 
@@ -202,6 +234,7 @@ export class GameEngine {
     this.textures = createGameTextures();
     this.mats = createSharedMaterials(this.textures);
     this.skyAndWater = new SkyAndWater(this.currentBiome);
+    this.skyAndWater.setGodRaysEnabled(save.settings.graphics === 'ultra');
     this.scene.add(this.skyAndWater.group);
 
     this.track = new TrackManager(this.mats);
@@ -215,15 +248,57 @@ export class GameEngine {
     this.scene.add(this.glider.root);
     this.scene.add(this.glider.shadowBlob);
 
+    this.effects = new GliderEffects();
+    this.scene.add(this.effects.group);
+
+    this.hangarPad = buildHangarPad();
+    this.hangarPad.group.visible = false;
+    this.scene.add(this.hangarPad.group);
+
     this.particles = new ParticlePool();
     this.scene.add(this.particles.group);
 
+    this.bindHangarOrbitControls();
     this.enterMenu('home');
 
     window.addEventListener('resize', this.handleResize);
     this.lastTime = performance.now();
     this.loop(this.lastTime);
   }
+
+  private bindHangarOrbitControls(): void {
+    this.canvas.addEventListener('pointerdown', this.onCanvasPointerDown);
+    window.addEventListener('pointermove', this.onCanvasPointerMove);
+    window.addEventListener('pointerup', this.onCanvasPointerUp);
+    this.canvas.addEventListener('wheel', this.onCanvasWheel, { passive: true });
+  }
+
+  private readonly onCanvasPointerDown = (e: PointerEvent): void => {
+    if (this.mode !== 'menu' || this.page !== 'hangar') return;
+    this.hangarDragging = true;
+    this.hangarLastX = e.clientX;
+    this.hangarYawVel = 0;
+    this.hangarIdleTimer = 0;
+  };
+
+  private readonly onCanvasPointerMove = (e: PointerEvent): void => {
+    if (!this.hangarDragging || this.mode !== 'menu' || this.page !== 'hangar') return;
+    const dx = e.clientX - this.hangarLastX;
+    this.hangarLastX = e.clientX;
+    this.hangarYaw -= dx * 0.011;
+    this.hangarYawVel = -dx * 0.011 * 18;
+    this.hangarIdleTimer = 0;
+  };
+
+  private readonly onCanvasPointerUp = (): void => {
+    this.hangarDragging = false;
+  };
+
+  private readonly onCanvasWheel = (e: WheelEvent): void => {
+    if (this.mode !== 'menu' || this.page !== 'hangar') return;
+    this.hangarZoom = THREE.MathUtils.clamp(this.hangarZoom + e.deltaY * 0.005, 5.6, 12.2);
+    this.hangarIdleTimer = 0;
+  };
 
   private readonly handleResize = (): void => {
     const w = Math.max(1, window.innerWidth);
@@ -236,7 +311,7 @@ export class GameEngine {
     this.bloomPass.setSize(w, h);
   };
 
-  // --- Pre-game page navigation & customization actions ---
+  // --- Pre-game navigation & customization ---
 
   public setPage(page: AppPage): void {
     this.page = page;
@@ -260,6 +335,7 @@ export class GameEngine {
     }
     this.save.selectedCraft = craftId;
     this.glider.setCraftAndLivery(craftId, getLiveryDef(this.save.selectedLivery));
+    this.effects.spawnShockwave(this.glider.root.position, '#3cf2ff', 5.5, 0.5);
     persistSave(this.save);
     this.callbacks.onSaveChanged(this.save);
     return true;
@@ -267,7 +343,9 @@ export class GameEngine {
 
   public selectLivery(liveryId: LiveryId): void {
     this.save.selectedLivery = liveryId;
-    this.glider.setCraftAndLivery(this.save.selectedCraft, getLiveryDef(liveryId));
+    const liv = getLiveryDef(liveryId);
+    this.glider.setCraftAndLivery(this.save.selectedCraft, liv);
+    this.effects.spawnShockwave(this.glider.root.position, liv.accent, 4.8, 0.42);
     persistSave(this.save);
     this.callbacks.onSaveChanged(this.save);
   }
@@ -290,6 +368,7 @@ export class GameEngine {
     this.save.upgrades[key] = lvl + 1;
     this.audio.unlock();
     this.audio.playPowerUp();
+    this.effects.spawnShockwave(this.glider.root.position, '#ffbe3b', 5.2, 0.46);
     persistSave(this.save);
     this.callbacks.onSaveChanged(this.save);
     return true;
@@ -325,12 +404,13 @@ export class GameEngine {
   }
 
   private applyGraphicsQuality(q: GraphicsQuality): void {
-    const size = q === 'high' ? 2048 : 1024;
+    const size = q === 'balanced' ? 1024 : 2048;
     if (this.sunLight.shadow.mapSize.x !== size) {
       this.sunLight.shadow.mapSize.set(size, size);
       this.sunLight.shadow.map?.dispose();
       this.sunLight.shadow.map = null;
     }
+    this.skyAndWater.setGodRaysEnabled(q === 'ultra');
   }
 
   // --- Gameplay controls ---
@@ -338,6 +418,7 @@ export class GameEngine {
   public startRun(): void {
     this.audio.unlock();
     this.resetSimulation('playing');
+    this.launchSwoopTimer = 0.78;
     this.callbacks.onRunStarted?.();
     const modeDef = getModeDef(this.save.selectedMode);
     this.audio.playBoostPad();
@@ -415,18 +496,20 @@ export class GameEngine {
     const scale = Math.max(0.55, this.boostEnergy);
     this.boostEnergy = 0;
     this.overdriveTimer = (CONFIG.OVERDRIVE_DURATION + this.save.upgrades.boost * 0.45) * scale;
-    this.camShake = Math.max(this.camShake, 0.35);
+    this.camShake = Math.max(this.camShake, 0.38);
     this.triggerFlash('#ff85c0', 0.28);
     this.audio.playOverdriveStart();
     this.pushToast('OVERDRIVE!', 'SMASH THROUGH BARRIERS', 'boost');
     this.tmpVec.set(this.playerX, this.playerY, this.playerZ);
     this.particles.burst(this.tmpVec, 24, '#ff6ec7', 16, 4, 1.15, 0.52);
+    this.effects.spawnShockwave(this.tmpVec, '#ff5eb5', 9.5, 0.52);
   }
 
   private resetSimulation(targetMode: GameMode): void {
     this.mode = targetMode;
     this.score = 0;
     this.isNewBest = false;
+    this.lastMedal = 'none';
     this.distance = 0;
     this.shards = 0;
     this.combo = 1;
@@ -450,6 +533,7 @@ export class GameEngine {
     this.duckTimer = 0;
     this.currentSpeed = targetMode === 'menu' ? 28 : modeDef.baseSpeed;
     this.padBoostTimer = 0;
+    this.latVelSmooth = 0;
 
     this.boostEnergy = targetMode === 'playing' ? 0.22 + this.save.upgrades.boost * 0.05 : 0.6;
     this.overdriveTimer = 0;
@@ -458,6 +542,8 @@ export class GameEngine {
     this.invulnTimer = 0;
     this.autoShieldCooldown = 0;
     this.camShake = 0;
+    this.camRoll = 0;
+    this.launchSwoopTimer = 0;
     this.hitstopTimer = 0;
     this.flashAlpha = 0;
     this.crashSpin = 0;
@@ -466,6 +552,7 @@ export class GameEngine {
     this.lastBiomeName = this.currentBiome.name;
     this.applyBiomeMaterials();
     this.particles.clear();
+    this.effects.reset(0, this.playerY, 0);
     this.track.reset(targetMode === 'menu');
 
     this.glider.setCraftAndLivery(this.save.selectedCraft, getLiveryDef(this.save.selectedLivery));
@@ -482,7 +569,7 @@ export class GameEngine {
     this.lastTime = now;
 
     if (this.mode === 'paused') {
-      this.audio.updateAmbient(rawDt, false, 0, false);
+      this.audio.updateAmbient(rawDt, false, 0, false, 1);
       this.renderFrame();
       return;
     }
@@ -514,22 +601,30 @@ export class GameEngine {
   };
 
   private renderFrame(): void {
-    if (this.save.settings.graphics === 'high') {
-      this.composer.render();
-    } else {
+    if (this.save.settings.graphics === 'balanced') {
       this.renderer.render(this.scene, this.camera);
+    } else {
+      this.composer.render();
     }
   }
 
   private stepMenuAutopilot(dt: number): void {
-    // Pause forward cruising gently during Hangar inspection so camera orbits cleanly around the ship
-    const menuSpeed = this.page === 'hangar' ? 5.5 : 27;
-    this.currentSpeed = THREE.MathUtils.lerp(this.currentSpeed, menuSpeed, Math.min(1, dt * 4));
+    const isHangar = this.page === 'hangar';
+    const menuSpeed = isHangar ? 0 : 27;
+    this.currentSpeed = THREE.MathUtils.lerp(this.currentSpeed, menuSpeed, Math.min(1, dt * 5));
     this.playerZ -= this.currentSpeed * dt;
     this.distance = Math.abs(this.playerZ);
 
-    if (this.page === 'hangar') {
+    if (isHangar) {
       this.lane = 1;
+      if (!this.hangarDragging) {
+        this.hangarIdleTimer += dt;
+        this.hangarYawVel *= Math.exp(-5.5 * dt);
+        this.hangarYaw += this.hangarYawVel * dt;
+        if (this.hangarIdleTimer > 3.2) {
+          this.hangarYaw += dt * 0.36;
+        }
+      }
     } else {
       this.autopilotCooldown -= dt;
       if (this.autopilotCooldown <= 0) {
@@ -550,7 +645,7 @@ export class GameEngine {
 
     this.stepLateralAndHover(dt, true);
     this.track.update(this.playerZ, this.elapsed, true);
-    this.audio.updateAmbient(dt, false, 0, false);
+    this.audio.updateAmbient(dt, false, 0, false, 1);
   }
 
   private stepPlaying(dt: number): void {
@@ -569,6 +664,7 @@ export class GameEngine {
     if (this.magnetTimer > 0) this.magnetTimer = Math.max(0, this.magnetTimer - dt);
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     if (this.duckTimer > 0) this.duckTimer = Math.max(0, this.duckTimer - dt);
+    if (this.launchSwoopTimer > 0) this.launchSwoopTimer = Math.max(0, this.launchSwoopTimer - dt);
 
     if (modeDef.autoShield) {
       if (this.shieldTimer <= 0) {
@@ -597,7 +693,6 @@ export class GameEngine {
       (this.overdriveTimer > 0 ? 1.85 : 1.0) *
       (1 + (this.combo - 1) * 0.16);
 
-    // Passive boost trickle scaled by craft & capacitor upgrade
     const boostMul = craftDef.boostRateMul * (1 + this.save.upgrades.boost * 0.14);
     if (this.overdriveTimer <= 0) {
       this.boostEnergy = Math.min(1, this.boostEnergy + dt * 0.012 * boostMul);
@@ -627,6 +722,7 @@ export class GameEngine {
     this.track.update(this.playerZ, this.elapsed, false);
     this.checkCollisions(dt, boostMul);
 
+    // Thruster exhaust puffs
     this.trailAccum += dt;
     if (this.trailAccum >= (this.overdriveTimer > 0 ? 0.018 : 0.03)) {
       this.trailAccum = 0;
@@ -645,11 +741,28 @@ export class GameEngine {
       }
     }
 
+    // Curb hover sparks when skimming close to outer lanes at speed
+    this.sparkAccum += dt;
+    if (Math.abs(this.playerX) > 3.2 && this.isGrounded && this.sparkAccum >= 0.045) {
+      this.sparkAccum = 0;
+      const side = Math.sign(this.playerX);
+      this.tmpVec.set(this.playerX + side * 1.6, 0.25, this.playerZ + 0.6);
+      this.particles.spawn({
+        pos: this.tmpVec,
+        vel: new THREE.Vector3(-side * (2 + Math.random() * 3), 2 + Math.random() * 3, 10),
+        color: '#ffe07d',
+        life: 0.22,
+        startScale: 0.32,
+        endScale: 0.02,
+        gravity: 16,
+      });
+    }
+
     const speedRatio = Math.max(
       0,
       Math.min(1, (this.currentSpeed - modeDef.baseSpeed) / Math.max(10, modeDef.maxSpeed - modeDef.baseSpeed)),
     );
-    this.audio.updateAmbient(dt, true, speedRatio, this.overdriveTimer > 0);
+    this.audio.updateAmbient(dt, true, speedRatio, this.overdriveTimer > 0, this.combo);
   }
 
   private stepLateralAndHover(dt: number, isMenu: boolean): void {
@@ -662,6 +775,7 @@ export class GameEngine {
       1 - Math.exp(-CONFIG.LANE_SPRING * craftDef.laneSpringMul * dt),
     );
     const latVel = (this.playerX - prevX) / Math.max(dt, 0.001);
+    this.latVelSmooth = THREE.MathUtils.lerp(this.latVelSmooth, latVel, Math.min(1, dt * 10));
 
     const prevGround = this.groundY;
     this.groundY = this.sampleGroundHeight(this.playerX, this.playerZ);
@@ -688,14 +802,17 @@ export class GameEngine {
       }
     }
 
-    const targetRestY = this.groundY + (this.duckTimer > 0 ? CONFIG.HOVER_HEIGHT * 0.4 : CONFIG.HOVER_HEIGHT);
+    const isHangar = isMenu && this.page === 'hangar';
+    const targetRestY = isHangar
+      ? 1.42
+      : this.groundY + (this.duckTimer > 0 ? CONFIG.HOVER_HEIGHT * 0.4 : CONFIG.HOVER_HEIGHT);
 
     if (this.isGrounded) {
-      if (this.groundY < prevGround - 0.8) {
+      if (!isHangar && this.groundY < prevGround - 0.8) {
         this.isGrounded = false;
         this.velY = 4.5;
       } else {
-        this.playerY = THREE.MathUtils.lerp(this.playerY, targetRestY, Math.min(1, dt * 22));
+        this.playerY = THREE.MathUtils.lerp(this.playerY, targetRestY, Math.min(1, dt * (isHangar ? 8 : 22)));
         this.velY = 0;
       }
     } else {
@@ -708,22 +825,24 @@ export class GameEngine {
         this.isGrounded = true;
         if (!isMenu) {
           this.audio.playLand(hard);
-          this.camShake = Math.max(this.camShake, hard ? 0.22 : 0.08);
+          this.camShake = Math.max(this.camShake, hard ? 0.24 : 0.08);
           this.tmpVec.set(this.playerX, this.groundY + 0.14, this.playerZ);
           this.particles.burst(this.tmpVec, hard ? 12 : 6, '#f5dec2', hard ? 8.5 : 5, 11, 0.78, 0.36);
         }
       }
     }
 
-    const bob = this.isGrounded ? Math.sin(this.elapsed * 7.2) * (this.page === 'hangar' ? 0.14 : 0.08) : 0;
+    const bob = this.isGrounded ? Math.sin(this.elapsed * (isHangar ? 2.6 : 7.2)) * (isHangar ? 0.16 : 0.08) : 0;
     this.glider.root.position.set(this.playerX, this.playerY + bob, this.playerZ);
 
-    const bankTarget = THREE.MathUtils.clamp(-latVel * 0.032, -0.52, 0.52);
-    const pitchTarget = this.isGrounded
-      ? this.duckTimer > 0
-        ? -0.09
-        : 0.02
-      : THREE.MathUtils.clamp(this.velY * 0.026, -0.34, 0.34);
+    const bankTarget = isHangar ? 0 : THREE.MathUtils.clamp(-latVel * 0.032, -0.52, 0.52);
+    const pitchTarget = isHangar
+      ? 0.03
+      : this.isGrounded
+        ? this.duckTimer > 0
+          ? -0.09
+          : 0.02
+        : THREE.MathUtils.clamp(this.velY * 0.026, -0.34, 0.34);
 
     this.glider.body.rotation.z = THREE.MathUtils.lerp(this.glider.body.rotation.z, bankTarget, Math.min(1, dt * 16));
     this.glider.body.rotation.x = THREE.MathUtils.lerp(this.glider.body.rotation.x, pitchTarget, Math.min(1, dt * 12));
@@ -739,33 +858,59 @@ export class GameEngine {
     this.glider.thrusterRight.scale.set(1, 1, flameMul);
     this.glider.thrusterCore.scale.set(1, 1, flameMul * 1.1);
 
-    this.glider.shieldAura.visible = this.shieldTimer > 0;
-    if (this.shieldTimer > 0) {
+    this.glider.shieldAura.visible = this.shieldTimer > 0 && !isHangar;
+    if (this.glider.shieldAura.visible) {
       this.glider.shieldAura.rotation.y = this.elapsed * 1.8;
       this.glider.shieldAura.rotation.x = this.elapsed * 0.9;
       const pulse = this.shieldTimer < 2.5 ? 0.94 + Math.sin(this.elapsed * 20) * 0.08 : 1;
       this.glider.shieldAura.scale.setScalar(pulse);
     }
 
-    this.glider.magnetRing.visible = this.magnetTimer > 0;
-    if (this.magnetTimer > 0) {
+    this.glider.magnetRing.visible = this.magnetTimer > 0 && !isHangar;
+    if (this.glider.magnetRing.visible) {
       this.glider.magnetRing.rotation.z = this.elapsed * 3.5;
       this.glider.magnetRing.scale.setScalar(0.95 + Math.sin(this.elapsed * 8) * 0.12);
     }
 
-    this.glider.overdriveRing.visible = this.overdriveTimer > 0;
-    if (this.overdriveTimer > 0) {
+    this.glider.overdriveRing.visible = this.overdriveTimer > 0 && !isHangar;
+    if (this.glider.overdriveRing.visible) {
       this.glider.overdriveRing.rotation.z = -this.elapsed * 6.5;
       this.glider.overdriveRing.scale.setScalar(1.0 + Math.sin(this.elapsed * 16) * 0.14);
     }
 
     this.glider.body.visible = this.invulnTimer <= 0 || Math.floor(this.invulnTimer * 18) % 2 === 0;
 
+    // Grounded contact shadow + rotating circular Hangar pad
     const heightAboveDeck = Math.max(0, this.playerY - this.groundY);
     this.glider.shadowBlob.position.set(this.playerX, this.groundY + 0.06, this.playerZ);
     const sScale = Math.max(0.45, 1.05 - heightAboveDeck * 0.11);
     this.glider.shadowBlob.scale.setScalar(sScale);
-    (this.glider.shadowBlob.material as THREE.MeshBasicMaterial).opacity = Math.max(0.18, 0.85 - heightAboveDeck * 0.14);
+    (this.glider.shadowBlob.material as THREE.MeshBasicMaterial).opacity = isHangar
+      ? 0.45
+      : Math.max(0.18, 0.85 - heightAboveDeck * 0.14);
+
+    this.hangarPad.group.visible = isHangar;
+    if (isHangar) {
+      this.hangarPad.group.position.set(this.playerX, 0.18, this.playerZ);
+      this.hangarPad.ringA.rotation.z = this.elapsed * 0.9;
+      this.hangarPad.ringB.rotation.z = -this.elapsed * 0.65;
+    }
+
+    // Update wingtip ribbon contrails in world space
+    this.glider.body.updateWorldMatrix(true, false);
+    this.tmpLeftTip.set(-1.92, 0.08, 0.92).applyMatrix4(this.glider.body.matrixWorld);
+    this.tmpRightTip.set(1.92, 0.08, 0.92).applyMatrix4(this.glider.body.matrixWorld);
+    const trailInt = isHangar
+      ? 0
+      : Math.min(
+          1,
+          (this.overdriveTimer > 0 ? 1.0 : 0) +
+            (this.padBoostTimer > 0 ? 0.65 : 0) +
+            Math.min(0.6, Math.abs(latVel) * 0.025) +
+            (!this.isGrounded ? 0.35 : 0.16),
+        );
+    const trailHex = this.overdriveTimer > 0 ? '#ff6ec7' : this.padBoostTimer > 0 ? '#ffe066' : '#6cf4ff';
+    this.effects.update(dt, this.tmpLeftTip, this.tmpRightTip, trailInt, trailHex);
   }
 
   private sampleGroundHeight(x: number, z: number): number {
@@ -812,13 +957,15 @@ export class GameEngine {
           pad.triggered = true;
           this.padBoostTimer = 1.7;
           this.boostEnergy = Math.min(1, this.boostEnergy + CONFIG.BOOST_GAIN_PAD * boostMul);
-          this.score += 100 * this.combo;
+          const pts = Math.round(100 * this.combo * modeDef.scoreMul);
+          this.score += pts;
           this.camShake = Math.max(this.camShake, 0.2);
           this.triggerFlash('#6cf4ff', 0.2);
           this.audio.playBoostPad();
           this.tmpVec.set(pad.worldX, 0.5, pad.worldZ);
           this.particles.burst(this.tmpVec, 14, '#73fff3', 12, 3, 0.9, 0.4);
-          this.pushToast('BOOST!', `+${100 * this.combo}`, 'boost');
+          this.effects.spawnShockwave(this.tmpVec, '#73fff3', 6.5, 0.42);
+          this.spawnWorldPopup(this.tmpVec, `BOOST +${pts}`, '#6cf4ff');
         }
       }
 
@@ -866,11 +1013,13 @@ export class GameEngine {
               ? 999
               : Math.max(6, CONFIG.SHIELD_DURATION + craftDef.shieldBonusSec + this.save.upgrades.shield * 2.5);
             this.particles.burst(this.tmpVec, 18, '#4ef2ff', 11, 2, 0.95, 0.5);
+            this.effects.spawnShockwave(this.tmpVec, '#4ef2ff', 7.5, 0.48);
             this.triggerFlash('#4ef2ff', 0.22);
             this.pushToast('AEGIS SHIELD', '1 CRASH ABSORBED', 'powerup');
           } else if (p.type === 'magnet') {
             this.magnetTimer = CONFIG.MAGNET_DURATION + this.save.upgrades.magnet * 1.8;
             this.particles.burst(this.tmpVec, 18, '#ffba42', 11, 2, 0.95, 0.5);
+            this.effects.spawnShockwave(this.tmpVec, '#ffba42', 7.5, 0.48);
             this.triggerFlash('#ffba42', 0.2);
             this.pushToast('SOLAR MAGNET', 'ATTRACT SHARDS', 'powerup');
           } else {
@@ -879,6 +1028,7 @@ export class GameEngine {
               CONFIG.OVERDRIVE_DURATION + this.save.upgrades.boost * 0.45,
             );
             this.particles.burst(this.tmpVec, 24, '#ff5eb5', 14, 2, 1.1, 0.55);
+            this.effects.spawnShockwave(this.tmpVec, '#ff5eb5', 10, 0.52);
             this.triggerFlash('#ff5eb5', 0.28);
             this.audio.playOverdriveStart();
             this.pushToast('OVERDRIVE!', 'UNSTOPPABLE SURGE', 'boost');
@@ -928,7 +1078,8 @@ export class GameEngine {
           this.score += bonus;
           this.boostEnergy = Math.min(1, this.boostEnergy + CONFIG.BOOST_GAIN_NEARMISS * boostMul);
           this.audio.playNearMiss();
-          this.pushToast('CLOSE CALL', `+${bonus} · ×${this.combo}`, 'nearmiss');
+          this.tmpVec.set(px, this.playerY + 1.2, pz);
+          this.spawnWorldPopup(this.tmpVec, `CLOSE ×${this.combo} +${bonus}`, '#58f2ff');
         }
       }
     }
@@ -948,13 +1099,15 @@ export class GameEngine {
         getModeDef(this.save.selectedMode).scoreMul,
     );
     this.score += pts;
-    this.camShake = Math.max(this.camShake, 0.34);
+    this.camShake = Math.max(this.camShake, 0.36);
     this.hitstopTimer = 0.032;
     this.audio.playSmash();
     this.tmpVec.set(o.worldX, 1.35, o.worldZ);
     const col = tintColor ?? (o.kind === 'crate' ? '#ffb742' : o.kind === 'laserGate' ? '#ff4ca6' : '#ff6b57');
-    this.particles.burst(this.tmpVec, 22, col, 16, 22, 1.05, 0.56);
-    this.pushToast(o.kind === 'crate' ? 'SMASH!' : 'OBLITERATED!', `+${pts}`, 'smash');
+    this.particles.burst(this.tmpVec, 24, col, 17, 22, 1.05, 0.56);
+    this.particles.burst(this.tmpVec, 10, '#d8e0eb', 12, 19, 0.72, 0.48);
+    this.effects.spawnShockwave(this.tmpVec, col, 8.2, 0.44);
+    this.spawnWorldPopup(this.tmpVec, `SMASH +${pts}`, '#ffcf54');
   }
 
   private bumpCombo(): void {
@@ -973,16 +1126,53 @@ export class GameEngine {
 
     const modeId = this.save.selectedMode;
     const finalScore = Math.round(this.score);
+    const dist = Math.floor(this.distance);
+    this.lastMedal = computeMedal(dist);
+
     if (finalScore > this.save.bestScores[modeId]) {
       this.save.bestScores[modeId] = finalScore;
       this.isNewBest = true;
     }
 
-    // Bank collected shards & update lifetime career stats
-    this.save.shardBank += this.shards;
+    // Save into personal Top-5 Runs leaderboard
+    const updatedRuns = [
+      ...this.save.topRuns,
+      {
+        score: finalScore,
+        distance: dist,
+        mode: modeId,
+        craft: this.save.selectedCraft,
+        medal: this.lastMedal,
+        timestamp: Date.now(),
+      },
+    ]
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 5);
+    this.save.topRuns = updatedRuns;
+
+    // Evaluate & reward Run Challenges
+    let bonusShards = 0;
+    this.save.challenges = this.save.challenges.map((ch) => {
+      const value =
+        ch.kind === 'shards'
+          ? this.shards
+          : ch.kind === 'nearmiss'
+            ? this.nearMisses
+            : ch.kind === 'smash'
+              ? this.smashed
+              : dist;
+      if (value >= ch.target) {
+        bonusShards += ch.reward;
+        this.pushToast('CHALLENGE CLEAR!', `+${ch.reward} SHARDS`, 'medal');
+        return createNextChallenge(ch.kind, ch.target);
+      }
+      return { ...ch, progress: Math.max(ch.progress, value) };
+    });
+
+    this.save.shardBank += this.shards + bonusShards;
     this.save.stats.totalRuns++;
-    this.save.stats.totalDistance += Math.floor(this.distance);
-    this.save.stats.totalShards += this.shards;
+    this.save.stats.totalDistance += dist;
+    this.save.stats.totalShards += this.shards + bonusShards;
     this.save.stats.maxCombo = Math.max(this.save.stats.maxCombo, this.maxCombo);
     this.save.stats.totalSmashed += this.smashed;
     this.save.stats.totalNearMisses += this.nearMisses;
@@ -992,6 +1182,7 @@ export class GameEngine {
     this.tmpVec.set(this.playerX, this.playerY, this.playerZ);
     this.particles.burst(this.tmpVec, 38, '#ff6e59', 19, 18, 1.25, 0.78);
     this.particles.burst(this.tmpVec, 20, '#fff2c2', 14, 10, 0.9, 0.6);
+    this.effects.spawnShockwave(this.tmpVec, '#ff5e5b', 11, 0.65);
     this.emitHud();
   }
 
@@ -1002,17 +1193,33 @@ export class GameEngine {
       this.glider.body.rotation.x += dt * 1.6 * this.crashSpin;
       this.crashSpin = Math.max(0, this.crashSpin - dt * 0.85);
     }
-    this.audio.updateAmbient(dt, false, 0, false);
+    this.audio.updateAmbient(dt, false, 0, false, 1);
   }
 
   private updateEnvironmentAndCamera(dt: number): void {
     const modeDef = getModeDef(this.save.selectedMode);
     const biomeProgress = modeDef.startBiomeProgress + this.distance / CONFIG.BIOME_LENGTH;
     sampleBiomePalette(biomeProgress, this.currentBiome);
+
+    const wrapped = ((biomeProgress % BIOMES.length) + BIOMES.length) % BIOMES.length;
+    this.lastBiomeProgress01 = wrapped - Math.floor(wrapped);
+    this.nextBiomeName = BIOMES[(Math.floor(wrapped) + 1) % BIOMES.length].name;
+
     if (this.mode === 'playing' && this.currentBiome.name !== this.lastBiomeName) {
       this.lastBiomeName = this.currentBiome.name;
+      this.audio.playBiomeShift();
       this.pushToast(this.currentBiome.name, 'BIOME SHIFT', 'biome');
     }
+
+    // Drive curved-world shader uniforms smoothly
+    const curveOn = this.save.settings.curvedHorizon && this.save.settings.graphics !== 'balanced';
+    const curveTarget = this.mode === 'menu' && this.page === 'hangar' ? 0 : curveOn ? 0.00054 : 0;
+    worldCurveUniforms.uCurveAmount.value = THREE.MathUtils.lerp(
+      worldCurveUniforms.uCurveAmount.value,
+      curveTarget,
+      Math.min(1, dt * 4),
+    );
+    worldCurveUniforms.uCurveOriginZ.value = this.playerZ;
 
     this.applyBiomeMaterials();
     this.skyAndWater.update(dt, this.elapsed, this.playerZ, this.currentBiome);
@@ -1034,6 +1241,11 @@ export class GameEngine {
     this.fog.color.copy(this.currentBiome.fogColor);
     this.fog.density = this.currentBiome.fogDensity;
 
+    // Roadside dusk lamps glow warmly in Sunset & cyan-amber in Starlight Dusk
+    this.mats.lampGlow.color.set(
+      this.currentBiome.id === 'dusk' ? '#5ef7ff' : this.currentBiome.id === 'sunset' ? '#ffc459' : '#fff7e0',
+    );
+
     this.mats.boostPad.map!.offset.y -= dt * 2.4;
 
     const speedIntensity =
@@ -1053,7 +1265,7 @@ export class GameEngine {
       this.flashAlpha = Math.max(0, this.flashAlpha - dt * 1.45);
     }
 
-    // Universal aspect-ratio FOV solver: preserves clear 3-lane width from foldables (0.4) to super-ultrawide (3.5+)
+    // Universal aspect-ratio FOV solver (foldables 0.4 -> super-ultrawide 3.5+)
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
     const aspect = w / h;
@@ -1064,13 +1276,11 @@ export class GameEngine {
     let baseFov = 58;
     let camPull = 0;
     if (aspect < 1.35) {
-      // Exact horizontal-FOV-preserving curve clamped safely below fisheye distortion
       const targetHfovRad = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(56 + aspect * 22, 62, 86));
       const idealVfovDeg = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(targetHfovRad / 2) / Math.max(0.36, aspect)));
       baseFov = THREE.MathUtils.clamp(idealVfovDeg, 58, 90);
       camPull = Math.min(5.6, (1.35 - aspect) * 6.4);
     } else if (isUltrawide) {
-      // Gently tighten vertical FOV on 21:9 / 32:9 monitors to prevent stretched edges
       baseFov = THREE.MathUtils.clamp(58 - (aspect - 2.2) * 5.0, 48, 58);
     }
 
@@ -1086,29 +1296,26 @@ export class GameEngine {
 
     if (this.mode === 'menu') {
       if (this.page === 'hangar') {
-        // Use bottom-sheet framing only on narrow portrait screens; side-by-side on desktop AND short landscape phones
         const stackedBottom = w <= 860 && !isShortLandscape;
-        const ang = this.elapsed * 0.45;
+        const r = stackedBottom ? THREE.MathUtils.clamp(this.hangarZoom + 1.2, 8.2, 13.8) : this.hangarZoom;
         if (stackedBottom) {
-          const radius = THREE.MathUtils.clamp(9.6 + (0.6 - aspect) * 6.0, 9.2, 13.5);
           this.tmpTargetPos.set(
-            this.playerX + Math.sin(ang) * radius,
-            this.playerY + 3.4 + Math.sin(this.elapsed * 0.6) * 0.2,
-            this.playerZ + Math.cos(ang) * radius,
+            this.playerX + Math.sin(this.hangarYaw) * r,
+            this.playerY + 3.0 + Math.sin(this.elapsed * 0.6) * 0.18,
+            this.playerZ + Math.cos(this.hangarYaw) * r,
           );
-          this.tmpLook.set(this.playerX, this.playerY - 1.55, this.playerZ);
+          this.tmpLook.set(this.playerX, this.playerY - 1.35, this.playerZ);
         } else {
-          const sideOffset = isShortLandscape ? 2.2 : isUltrawide ? 1.55 : 1.95;
-          const radius = isShortLandscape ? 7.8 : 8.5;
+          const sideOffset = isShortLandscape ? 2.4 : isUltrawide ? 1.85 : 2.55;
           this.tmpTargetPos.set(
-            this.playerX + Math.sin(ang) * radius + sideOffset * 1.2,
-            this.playerY + 2.6 + Math.sin(this.elapsed * 0.6) * 0.22,
-            this.playerZ + Math.cos(ang) * radius,
+            this.playerX + Math.sin(this.hangarYaw) * r + sideOffset * 0.65,
+            this.playerY + 2.8 + Math.sin(this.elapsed * 0.6) * 0.2,
+            this.playerZ + Math.cos(this.hangarYaw) * r,
           );
-          this.tmpLook.set(this.playerX + sideOffset, this.playerY + 0.3, this.playerZ);
+          this.tmpLook.set(this.playerX + sideOffset * 0.95, this.playerY + 0.15, this.playerZ);
         }
-        this.camPos.lerp(this.tmpTargetPos, Math.min(1, dt * 5));
-        this.camLook.lerp(this.tmpLook, Math.min(1, dt * 6));
+        this.camPos.lerp(this.tmpTargetPos, Math.min(1, dt * 6));
+        this.camLook.lerp(this.tmpLook, Math.min(1, dt * 7));
       } else {
         const orbitX = Math.sin(this.elapsed * 0.28) * (isPortrait ? 3.0 : 5.2) + this.playerX * 0.4;
         const orbitY = 4.55 + (isPortrait ? 0.9 : 0) + Math.cos(this.elapsed * 0.22) * 0.65;
@@ -1123,6 +1330,22 @@ export class GameEngine {
       this.tmpLook.set(this.playerX, this.playerY + 0.5, this.playerZ - 2);
       this.camPos.lerp(this.tmpTargetPos, Math.min(1, dt * 3.5));
       this.camLook.lerp(this.tmpLook, Math.min(1, dt * 4));
+    } else if (this.launchSwoopTimer > 0) {
+      // Exciting swooping front-3/4 launch camera pulling smoothly behind thrusters
+      const swoopT = 1 - this.launchSwoopTimer / 0.78;
+      const ease = 1 - Math.pow(1 - swoopT, 3);
+      const startX = this.playerX + 5.2;
+      const startY = this.playerY + 3.1;
+      const startZ = this.playerZ - 4.5;
+      const endX = this.playerX * (isPortrait ? 0.52 : 0.68);
+      const endY = 5.4 + camPull * 0.32 + this.playerY * 0.42;
+      const endZ = this.playerZ + 10.6 + camPull * 0.92;
+      this.camPos.set(
+        THREE.MathUtils.lerp(startX, endX, ease),
+        THREE.MathUtils.lerp(startY, endY, ease),
+        THREE.MathUtils.lerp(startZ, endZ, ease),
+      );
+      this.camLook.set(this.playerX * 0.45, this.playerY * 0.35 + 1.5, this.playerZ - 20 * ease);
     } else {
       const camX = this.playerX * (isPortrait ? 0.52 : 0.68);
       const camY = 5.4 + camPull * 0.32 + this.playerY * 0.42 + (this.duckTimer > 0 ? -0.45 : 0);
@@ -1143,6 +1366,12 @@ export class GameEngine {
       this.camShake = 0;
     }
 
+    // Subtle cinematic Dutch horizon bank when carving lanes at high speed
+    const targetRoll =
+      this.mode === 'playing' ? THREE.MathUtils.clamp(-this.latVelSmooth * 0.0022, -0.052, 0.052) : 0;
+    this.camRoll = THREE.MathUtils.lerp(this.camRoll, targetRoll, Math.min(1, dt * 9));
+    this.camera.up.set(Math.sin(this.camRoll), Math.cos(this.camRoll), 0);
+
     this.camera.position.set(this.camPos.x + sx, this.camPos.y + sy, this.camPos.z);
     this.camera.lookAt(this.camLook);
   }
@@ -1158,6 +1387,21 @@ export class GameEngine {
     this.mats.foliagePrimary.color.copy(b.foliagePrimary);
     this.mats.foliageSecondary.color.copy(b.foliageSecondary);
     this.mats.accent.color.copy(b.accent);
+  }
+
+  private spawnWorldPopup(worldPos: THREE.Vector3, text: string, color: string): void {
+    if (!this.callbacks.onWorldPopup) return;
+    const projected = worldPos.clone().project(this.camera);
+    if (projected.z > 1) return;
+    const xPct = THREE.MathUtils.clamp((projected.x * 0.5 + 0.5) * 100, 14, 86);
+    const yPct = THREE.MathUtils.clamp((-projected.y * 0.5 + 0.5) * 100, 14, 72);
+    this.callbacks.onWorldPopup({
+      id: this.nextPopupId++,
+      xPct,
+      yPct,
+      text,
+      color,
+    });
   }
 
   private triggerFlash(color: string, alpha: number): void {
@@ -1176,14 +1420,17 @@ export class GameEngine {
 
   public emitHud(): void {
     const modeDef = getModeDef(this.save.selectedMode);
+    const speedRatio01 = Math.max(
+      0,
+      Math.min(1, (this.currentSpeed - modeDef.baseSpeed) / Math.max(10, modeDef.maxSpeed - modeDef.baseSpeed)),
+    );
     const speedIntensity =
       this.mode === 'playing'
         ? Math.min(
             1,
             (this.overdriveTimer > 0 ? 0.9 : 0) +
               (this.padBoostTimer > 0 ? 0.55 : 0) +
-              Math.max(0, (this.currentSpeed - modeDef.baseSpeed) / Math.max(10, modeDef.maxSpeed - modeDef.baseSpeed)) *
-                0.45,
+              speedRatio01 * 0.45,
           )
         : 0;
 
@@ -1194,8 +1441,10 @@ export class GameEngine {
       score: Math.round(this.score),
       bestScore: Math.max(this.save.bestScores[this.save.selectedMode], Math.round(this.score)),
       isNewBest: this.isNewBest,
+      medal: this.lastMedal,
       distance: Math.floor(this.distance),
       speedKmh: Math.round(this.currentSpeed * 3.6),
+      speedRatio01,
       shards: this.shards,
       shardBank: this.save.shardBank,
       combo: this.combo,
@@ -1211,6 +1460,8 @@ export class GameEngine {
       magnetTimeLeft: this.magnetTimer,
       overdriveTimeLeft: this.overdriveTimer,
       biomeName: this.currentBiome.name,
+      nextBiomeName: this.nextBiomeName,
+      biomeProgress01: this.lastBiomeProgress01,
       muted: this.audio.isMuted(),
       flashAlpha: this.flashAlpha,
       flashColor: this.flashColor,
@@ -1222,8 +1473,14 @@ export class GameEngine {
   public dispose(): void {
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.handleResize);
+    this.canvas.removeEventListener('pointerdown', this.onCanvasPointerDown);
+    window.removeEventListener('pointermove', this.onCanvasPointerMove);
+    window.removeEventListener('pointerup', this.onCanvasPointerUp);
+    this.canvas.removeEventListener('wheel', this.onCanvasWheel);
     this.skyAndWater.dispose();
     this.glider.dispose();
+    this.effects.dispose();
+    this.hangarPad.dispose();
     this.particles.dispose();
     this.mats.dispose();
     this.textures.dispose();
