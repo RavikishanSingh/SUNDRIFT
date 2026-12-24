@@ -790,24 +790,24 @@ export function buildObstacleMesh(kind: ObstacleKind, mats: SharedMaterials): TH
     curtain.material.opacity = 0.26;
     g.add(curtain);
   } else if (kind === 'crate') {
-    // Armored energy supply pod stack (smashable in Boost / Overdrive!)
-    const main = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.92, 2.1), mats.crate);
+    // Armored energy supply pod stack (shared zero-GC geometries!)
+    const main = new THREE.Mesh(SHARED_GEO.crateMain, mats.crate);
     main.position.y = 0.96;
     main.castShadow = true;
     main.receiveShadow = true;
     g.add(main);
 
-    const collar = new THREE.Mesh(new THREE.BoxGeometry(2.22, 0.22, 2.22), mats.steelTrim);
+    const collar = new THREE.Mesh(SHARED_GEO.crateCollar, mats.steelTrim);
     collar.position.y = 1.02;
     g.add(collar);
 
-    const topCrate = new THREE.Mesh(new THREE.BoxGeometry(1.26, 1.12, 1.26), mats.crate);
+    const topCrate = new THREE.Mesh(SHARED_GEO.crateTop, mats.crate);
     topCrate.position.set(0.08, 2.48, -0.05);
     topCrate.rotation.y = 0.36;
     topCrate.castShadow = true;
     g.add(topCrate);
 
-    const ring = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.7, 4), mats.crateGlow);
+    const ring = new THREE.Mesh(SHARED_GEO.crateRing, mats.crateGlow);
     ring.rotation.x = -Math.PI / 2;
     ring.rotation.z = Math.PI / 4;
     ring.position.y = 0.06;
@@ -887,14 +887,45 @@ export function buildObstacleMesh(kind: ObstacleKind, mats: SharedMaterials): TH
   return g;
 }
 
+// Shared immutable unit geometries flagged userData.shared = true so chunk recycles never churn GPU buffers
+function markShared<T extends THREE.BufferGeometry>(g: T): T {
+  g.userData.shared = true;
+  return g;
+}
+
+const SHARED_GEO = {
+  shardCrystal: markShared(new THREE.OctahedronGeometry(0.54, 0).scale(0.76, 1.24, 0.56)),
+  shardHalo: markShared(new THREE.RingGeometry(0.62, 0.74, 12)),
+  boostPad: markShared(new THREE.PlaneGeometry(3.05, 8.8)),
+  crateMain: markShared(new THREE.BoxGeometry(2.1, 1.92, 2.1)),
+  crateCollar: markShared(new THREE.BoxGeometry(2.22, 0.22, 2.22)),
+  crateTop: markShared(new THREE.BoxGeometry(1.26, 1.12, 1.26)),
+  crateRing: markShared(new THREE.RingGeometry(1.4, 1.7, 4)),
+  mesaBase: markShared(new THREE.CylinderGeometry(0.72, 1.18, 1, 7)),
+  mesaLedge: markShared(new THREE.CylinderGeometry(0.86, 0.75, 1, 7)),
+  mesaTuft: markShared(new THREE.ConeGeometry(0.32, 1, 6)),
+  treeTrunk: markShared(new THREE.CylinderGeometry(0.28, 0.46, 3.6, 5)),
+  treeFoliage1: markShared(new THREE.ConeGeometry(1.85, 4.2, 6)),
+  treeFoliage2: markShared(new THREE.ConeGeometry(1.3, 3.2, 6)),
+  pier: markShared(new THREE.CylinderGeometry(1.1, 1.5, 28, 6)),
+  foam: markShared(new THREE.RingGeometry(1.6, 2.85, 12)),
+  mast: markShared(new THREE.BoxGeometry(0.28, 4.2, 0.28)),
+  arm: markShared(new THREE.BoxGeometry(0.95, 0.14, 0.2)),
+  lamp: markShared(new THREE.BoxGeometry(0.46, 0.16, 0.28)),
+  beacon: markShared(new THREE.OctahedronGeometry(0.24, 0)),
+  outcrop: markShared(new THREE.CylinderGeometry(3.8, 5.2, 24, 6)),
+};
+
+export function getSharedOutcropGeometry(): THREE.BufferGeometry {
+  return SHARED_GEO.outcrop;
+}
+
 export function buildShardMesh(mats: SharedMaterials): THREE.Group {
   const g = new THREE.Group();
-  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.54, 0), mats.shard);
-  crystal.scale.set(0.76, 1.24, 0.56);
-  crystal.castShadow = true;
+  const crystal = new THREE.Mesh(SHARED_GEO.shardCrystal, mats.shard);
   g.add(crystal);
 
-  const halo = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 14), mats.shardRing);
+  const halo = new THREE.Mesh(SHARED_GEO.shardHalo, mats.shardRing);
   g.add(halo);
   return g;
 }
@@ -948,7 +979,7 @@ export function buildPowerUpMesh(type: PowerUpType, mats: SharedMaterials): THRE
 }
 
 export function buildBoostPadMesh(mats: SharedMaterials): THREE.Mesh {
-  const pad = new THREE.Mesh(new THREE.PlaneGeometry(3.05, 8.8), mats.boostPad);
+  const pad = new THREE.Mesh(SHARED_GEO.boostPad, mats.boostPad);
   pad.rotation.x = -Math.PI / 2;
   pad.position.y = 0.055;
   return pad;
@@ -1009,22 +1040,22 @@ export function buildMesaSpire(scale: number, mats: SharedMaterials): THREE.Grou
   const h = 18 + Math.random() * 26;
   const r = 6 + Math.random() * 7;
 
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.72, r * 1.18, h, 7), mats.rockPrimary);
+  // Shared geometries & no distant castShadow cuts GPU shadow pass cost dramatically
+  const base = new THREE.Mesh(SHARED_GEO.mesaBase, mats.rockPrimary);
+  base.scale.set(r, h, r);
   base.position.y = h * 0.5 - 24;
   base.rotation.y = Math.random() * Math.PI;
-  base.receiveShadow = true;
-  base.castShadow = true;
   g.add(base);
 
-  const ledge = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.86, r * 0.75, 3.8, 7), mats.rockSecondary);
+  const ledge = new THREE.Mesh(SHARED_GEO.mesaLedge, mats.rockSecondary);
+  ledge.scale.set(r, 3.8, r);
   ledge.position.y = h - 22.4;
   ledge.rotation.y = base.rotation.y + 0.25;
-  ledge.receiveShadow = true;
-  ledge.castShadow = true;
   g.add(ledge);
 
   if (Math.random() > 0.35) {
-    const tuft = new THREE.Mesh(new THREE.ConeGeometry(r * 0.32, 6.2, 6), mats.foliagePrimary);
+    const tuft = new THREE.Mesh(SHARED_GEO.mesaTuft, mats.foliagePrimary);
+    tuft.scale.set(r, 6.2, r);
     tuft.position.set((Math.random() - 0.5) * r * 0.36, h - 17.6, (Math.random() - 0.5) * r * 0.36);
     g.add(tuft);
   }
@@ -1042,7 +1073,6 @@ export function buildRockArch(mats: SharedMaterials): THREE.Group {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 5.2, height + 22, 6), mats.rockPrimary);
     leg.position.set(side * (span * 0.5), (height - 26) * 0.5, 0);
     leg.rotation.z = side * 0.14;
-    leg.castShadow = true;
     g.add(leg);
 
     const shoulder = new THREE.Mesh(new THREE.DodecahedronGeometry(3.8, 0), mats.rockPrimary);
@@ -1053,7 +1083,6 @@ export function buildRockArch(mats: SharedMaterials): THREE.Group {
 
   const bridge = new THREE.Mesh(new THREE.BoxGeometry(span + 1.5, 3.8, 5.4), mats.rockSecondary);
   bridge.position.y = height - 1.6;
-  bridge.castShadow = true;
   g.add(bridge);
 
   const ridge = new THREE.Mesh(new THREE.BoxGeometry(span * 0.62, 2.1, 4.4), mats.rockPrimary);
@@ -1071,19 +1100,16 @@ export function buildRockArch(mats: SharedMaterials): THREE.Group {
 
 export function buildRoadsideTree(mats: SharedMaterials): THREE.Group {
   const g = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.46, 3.6, 5), mats.rockSecondary);
+  const trunk = new THREE.Mesh(SHARED_GEO.treeTrunk, mats.rockSecondary);
   trunk.position.y = 1.8;
-  trunk.castShadow = true;
   g.add(trunk);
 
-  const foliage1 = new THREE.Mesh(new THREE.ConeGeometry(1.85, 4.2, 6), mats.foliagePrimary);
+  const foliage1 = new THREE.Mesh(SHARED_GEO.treeFoliage1, mats.foliagePrimary);
   foliage1.position.y = 4.5;
-  foliage1.castShadow = true;
   g.add(foliage1);
 
-  const foliage2 = new THREE.Mesh(new THREE.ConeGeometry(1.3, 3.2, 6), mats.foliageSecondary);
+  const foliage2 = new THREE.Mesh(SHARED_GEO.treeFoliage2, mats.foliageSecondary);
   foliage2.position.y = 6.7;
-  foliage2.castShadow = true;
   g.add(foliage2);
 
   return g;
@@ -1092,9 +1118,8 @@ export function buildRoadsideTree(mats: SharedMaterials): THREE.Group {
 /** Realistic animated 3-blade wind turbine perched on a canyon outcrop. */
 export function buildWindTurbine(mats: SharedMaterials): THREE.Group {
   const g = new THREE.Group();
-  const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.72, 22, 8), mats.whiteTrim);
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.72, 22, 7), mats.whiteTrim);
   tower.position.y = 11;
-  tower.castShadow = true;
   g.add(tower);
 
   const nacelle = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 2.2), mats.steelTrim);
@@ -1112,7 +1137,6 @@ export function buildWindTurbine(mats: SharedMaterials): THREE.Group {
     bladeWrap.rotation.z = (i * Math.PI * 2) / 3;
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.55, 8.2, 0.14), mats.whiteTrim);
     blade.position.y = 4.2;
-    blade.castShadow = true;
     bladeWrap.add(blade);
     rotor.add(bladeWrap);
   }
@@ -1133,7 +1157,6 @@ export function buildSolarArray(mats: SharedMaterials): THREE.Group {
     const panel = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.14, 2.1), mats.solarPanel);
     panel.position.set(px, 2.8, 0);
     panel.rotation.x = 0.42;
-    panel.castShadow = true;
     g.add(panel);
   }
   return g;
@@ -1163,44 +1186,40 @@ export function buildTrackSegmentMesh(mats: SharedMaterials): THREE.Group {
       const curb = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.44, curbLen - 0.05), mat);
       curb.position.set(side * (w * 0.5 + 0.16), 0.18, z);
       curb.receiveShadow = true;
-      curb.castShadow = true;
       g.add(curb);
     }
   }
 
   for (const pz of [-len * 0.25, len * 0.25]) {
     for (const side of [-1, 1]) {
-      const pier = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, 28, 6), mats.rockSecondary);
+      const pier = new THREE.Mesh(SHARED_GEO.pier, mats.rockSecondary);
       pier.position.set(side * (w * 0.36), -15, pz);
       g.add(pier);
 
-      // Animated shoreline ocean foam collar around each concrete pier
-      const foam = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.85, 14), mats.foamMat);
+      const foam = new THREE.Mesh(SHARED_GEO.foam, mats.foamMat);
       foam.rotation.x = -Math.PI / 2;
       foam.position.set(side * (w * 0.36), -23.1, pz);
       g.add(foam);
     }
   }
 
-  // Tall architectural guide masts flanking the skyway with catenary suspension cables & dusk lamps
   const cablePts: THREE.Vector3[] = [];
   for (const side of [-1, 1]) {
     const postX = side * (w * 0.5 + 0.46);
     for (const pz of [-len * 0.5, len * 0.5]) {
-      const mast = new THREE.Mesh(new THREE.BoxGeometry(0.28, 4.2, 0.28), mats.steelTrim);
+      const mast = new THREE.Mesh(SHARED_GEO.mast, mats.steelTrim);
       mast.position.set(postX, 2.1, pz);
-      mast.castShadow = true;
       g.add(mast);
 
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.14, 0.2), mats.steelTrim);
+      const arm = new THREE.Mesh(SHARED_GEO.arm, mats.steelTrim);
       arm.position.set(postX - side * 0.42, 4.18, pz);
       g.add(arm);
 
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.28), mats.lampGlow);
+      const lamp = new THREE.Mesh(SHARED_GEO.lamp, mats.lampGlow);
       lamp.position.set(postX - side * 0.78, 4.08, pz);
       g.add(lamp);
 
-      const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), mats.accent);
+      const beacon = new THREE.Mesh(SHARED_GEO.beacon, mats.accent);
       beacon.position.set(postX, 4.42, pz);
       g.add(beacon);
     }

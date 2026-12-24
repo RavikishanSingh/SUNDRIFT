@@ -159,7 +159,7 @@ export class SkyAndWater {
       uCurveOriginZ: worldCurveUniforms.uCurveOriginZ,
     };
 
-    const waterGeo = new THREE.PlaneGeometry(1100, 960, 100, 84);
+    const waterGeo = new THREE.PlaneGeometry(1080, 920, 62, 50);
     waterGeo.rotateX(-Math.PI / 2);
 
     const waterMat = new THREE.ShaderMaterial({

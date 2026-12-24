@@ -13,6 +13,7 @@ import {
   buildSolarArray,
   buildTrackSegmentMesh,
   buildWindTurbine,
+  getSharedOutcropGeometry,
   SharedMaterials,
 } from './props';
 
@@ -242,7 +243,7 @@ export class TrackManager {
     }
     const disposeTree = (root: THREE.Object3D): void => {
       root.traverse((obj) => {
-        if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
+        if ((obj instanceof THREE.Mesh || obj instanceof THREE.Line) && !obj.geometry.userData.shared) {
           obj.geometry.dispose();
         }
       });
@@ -779,10 +780,7 @@ export class TrackManager {
     // Cliffside outcrops sporting trees, solar-panel arrays, or animated wind turbines
     for (const side of [-1, 1]) {
       const z = (Math.random() - 0.5) * 30;
-      const outcrop = new THREE.Mesh(
-        new THREE.CylinderGeometry(3.8, 5.2, 24, 6),
-        this.mats.rockPrimary,
-      );
+      const outcrop = new THREE.Mesh(getSharedOutcropGeometry(), this.mats.rockPrimary);
       outcrop.position.set(side * 14.2, -12.6, z);
       chunk.scenery.add(outcrop);
 

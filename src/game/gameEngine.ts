@@ -159,10 +159,20 @@ export class GameEngine {
   private autopilotCooldown = 0;
 
   private readonly tmpVec = new THREE.Vector3();
+  private readonly tmpVel = new THREE.Vector3();
   private readonly tmpLook = new THREE.Vector3();
   private readonly tmpTargetPos = new THREE.Vector3();
   private readonly tmpLeftTip = new THREE.Vector3();
   private readonly tmpRightTip = new THREE.Vector3();
+  private readonly tmpProj = new THREE.Vector3();
+
+  // Cached viewport metrics & adaptive FPS governor (avoids layout reads inside 60fps loop)
+  private vpW = Math.max(1, window.innerWidth);
+  private vpH = Math.max(1, window.innerHeight);
+  private isTouchUI = window.matchMedia('(hover: none) and (pointer: coarse), (max-width: 860px)').matches;
+  private emaFrameMs = 16.6;
+  private lowFpsTimer = 0;
+  private autoPerfFallback = false;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -180,8 +190,9 @@ export class GameEngine {
       antialias: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    const initDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    this.renderer.setPixelRatio(initDpr);
+    this.renderer.setSize(this.vpW, this.vpH, false);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -198,16 +209,18 @@ export class GameEngine {
     this.scene.environment = this.envRT.texture;
     this.scene.environmentIntensity = 0.45;
 
-    this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.25, 760);
+    this.camera = new THREE.PerspectiveCamera(60, this.vpW / this.vpH, 0.25, 760);
 
-    // Subtle tuned bloom composer
+    // Half-resolution bloom cuts GPU fill-rate by ~75% with identical soft sunlit glow!
     this.composer = new EffectComposer(this.renderer);
+    this.composer.setPixelRatio(initDpr);
+    this.composer.setSize(this.vpW, this.vpH);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.24,
-      0.35,
-      0.91,
+      new THREE.Vector2(Math.max(1, Math.floor(this.vpW / 2)), Math.max(1, Math.floor(this.vpH / 2))),
+      0.22,
+      0.34,
+      0.92,
     );
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
@@ -222,11 +235,11 @@ export class GameEngine {
 
     this.sunLight = new THREE.DirectionalLight(this.currentBiome.sunColor, this.currentBiome.sunIntensity);
     this.sunLight.castShadow = true;
-    const shadowSize = save.settings.graphics === 'balanced' ? 1024 : 2048;
-    this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
+    // Tight 1024px frustum yields crisp gameplay shadows at 1/4th the GPU cost of 2048px wide
+    this.sunLight.shadow.mapSize.set(1024, 1024);
     this.sunLight.shadow.camera.near = 10;
-    this.sunLight.shadow.camera.far = 220;
-    const d = 44;
+    this.sunLight.shadow.camera.far = 175;
+    const d = 28;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
@@ -311,14 +324,17 @@ export class GameEngine {
   };
 
   private readonly handleResize = (): void => {
-    const w = Math.max(1, window.innerWidth);
-    const h = Math.max(1, window.innerHeight);
-    this.camera.aspect = w / h;
+    this.vpW = Math.max(1, window.innerWidth);
+    this.vpH = Math.max(1, window.innerHeight);
+    this.isTouchUI = window.matchMedia('(hover: none) and (pointer: coarse), (max-width: 860px)').matches;
+    const dpr = this.autoPerfFallback ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.5);
+    this.camera.aspect = this.vpW / this.vpH;
     this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setSize(w, h, false);
-    this.composer.setSize(w, h);
-    this.bloomPass.setSize(w, h);
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(this.vpW, this.vpH, false);
+    this.composer.setPixelRatio(dpr);
+    this.composer.setSize(this.vpW, this.vpH);
+    this.bloomPass.setSize(Math.max(1, Math.floor(this.vpW / 2)), Math.max(1, Math.floor(this.vpH / 2)));
   };
 
   // --- Pre-game navigation & customization ---
@@ -414,13 +430,16 @@ export class GameEngine {
   }
 
   private applyGraphicsQuality(q: GraphicsQuality): void {
-    const size = q === 'balanced' ? 1024 : 2048;
+    this.autoPerfFallback = false;
+    this.lowFpsTimer = 0;
+    const size = q === 'ultra' ? 1536 : 1024;
     if (this.sunLight.shadow.mapSize.x !== size) {
       this.sunLight.shadow.mapSize.set(size, size);
       this.sunLight.shadow.map?.dispose();
       this.sunLight.shadow.map = null;
     }
     this.skyAndWater.setGodRaysEnabled(q === 'ultra');
+    this.handleResize();
   }
 
   // --- Gameplay controls ---
@@ -640,6 +659,22 @@ export class GameEngine {
       return;
     }
 
+    // Auto FPS governor: if sustained < 40 FPS during gameplay, silently drop bloom & DPR for lag-free play
+    if (this.mode === 'playing' && !this.autoPerfFallback && this.save.settings.graphics !== 'balanced') {
+      this.emaFrameMs = this.emaFrameMs * 0.92 + rawDt * 1000 * 0.08;
+      if (this.emaFrameMs > 26) {
+        this.lowFpsTimer += rawDt;
+        if (this.lowFpsTimer > 2.6) {
+          this.autoPerfFallback = true;
+          this.skyAndWater.setGodRaysEnabled(false);
+          this.renderer.setPixelRatio(1.0);
+          this.renderer.setSize(this.vpW, this.vpH, false);
+        }
+      } else {
+        this.lowFpsTimer = Math.max(0, this.lowFpsTimer - rawDt * 0.5);
+      }
+    }
+
     this.elapsed += rawDt;
 
     if (this.mode === 'menu') {
@@ -661,7 +696,7 @@ export class GameEngine {
   };
 
   private renderFrame(): void {
-    if (this.save.settings.graphics === 'balanced') {
+    if (this.save.settings.graphics === 'balanced' || this.autoPerfFallback) {
       this.renderer.render(this.scene, this.camera);
     } else {
       this.composer.render();
@@ -712,23 +747,22 @@ export class GameEngine {
     const modeDef = getModeDef(this.save.selectedMode);
     const craftDef = getCraftDef(this.save.selectedCraft);
 
-    // Start gently & scale speed dynamically from the player's live performance!
-    const safeCap = this.tutorialActive ? 0.14 : 1.0;
+    // Smooth S-curve slow-to-fast speed blending driven by player performance & progression
+    const safeCap = this.tutorialActive ? 0.12 : 1.0;
     if (this.combo > 1) {
-      // Reward active flow & combo streaks with smoother speed ramp
-      this.perfMomentum = Math.min(safeCap, this.perfMomentum + dt * (0.011 + (this.combo - 1) * 0.0055));
+      this.perfMomentum = Math.min(safeCap, this.perfMomentum + dt * (0.0042 + (this.combo - 1) * 0.0022));
     } else if (!this.tutorialActive) {
-      // Gentle cruising buildup when staying clean without hits
-      this.perfMomentum = Math.min(safeCap, this.perfMomentum + dt * 0.0085);
+      this.perfMomentum = Math.min(safeCap, this.perfMomentum + dt * 0.0038);
     }
 
-    // Distance provides a gentle floor so the track still feels progressive, while skill drives the thrill!
-    const distFloor = this.tutorialActive ? 0 : Math.min(0.42, (this.distance / CONFIG.SPEED_RAMP_DIST) * 0.42);
-    const effectivePace = Math.max(distFloor, this.perfMomentum);
+    // Smoothstep S-curve avoids jarring sudden speed jumps at mid or late runs
+    const distFloor = this.tutorialActive ? 0 : Math.min(0.45, (this.distance / CONFIG.SPEED_RAMP_DIST) * 0.45);
+    const rawPace = Math.max(distFloor, this.perfMomentum);
+    const smoothPace = rawPace * rawPace * (3 - 2 * rawPace);
     const baseCruise = THREE.MathUtils.lerp(
-      modeDef.baseSpeed + craftDef.speedBonus * 0.4,
-      modeDef.maxSpeed + craftDef.speedBonus,
-      Math.pow(effectivePace, 0.92),
+      modeDef.baseSpeed + craftDef.speedBonus * 0.35,
+      modeDef.maxSpeed + craftDef.speedBonus * 0.75,
+      smoothPace,
     );
 
     // Update current interactive tutorial lesson based on track progress
@@ -765,12 +799,15 @@ export class GameEngine {
       this.shieldTimer = Math.max(0, this.shieldTimer - dt);
     }
 
-    const targetSpeed =
-      baseCruise +
-      (this.padBoostTimer > 0 ? CONFIG.BOOST_PAD_BONUS : 0) +
-      (this.overdriveTimer > 0 ? CONFIG.OVERDRIVE_BONUS : 0);
+    // Cap combined boost stacking so speed always stays exhilarating yet fair & readable
+    const padBonus = this.padBoostTimer > 0 ? CONFIG.BOOST_PAD_BONUS * Math.min(1, this.padBoostTimer / 0.65) : 0;
+    const odBonus = this.overdriveTimer > 0 ? CONFIG.OVERDRIVE_BONUS * Math.min(1, this.overdriveTimer / 0.9) : 0;
+    const hardCap = modeDef.maxSpeed + 14;
+    const targetSpeed = Math.min(hardCap, baseCruise + padBonus + odBonus);
 
-    this.currentSpeed = THREE.MathUtils.lerp(this.currentSpeed, targetSpeed, Math.min(1, dt * 6.5));
+    // Velvety asymmetric blending: smooth acceleration, gentle coast-down after boosts
+    const blendRate = targetSpeed > this.currentSpeed ? 2.15 : 1.45;
+    this.currentSpeed = THREE.MathUtils.lerp(this.currentSpeed, targetSpeed, 1 - Math.exp(-blendRate * dt));
     const moveZ = this.currentSpeed * dt;
     this.playerZ -= moveZ;
     this.distance += moveZ;
@@ -811,19 +848,20 @@ export class GameEngine {
     this.track.update(this.playerZ, this.elapsed, false);
     this.checkCollisions(dt, boostMul);
 
-    // Thruster exhaust puffs
+    // Thruster exhaust puffs (zero-GC reused velocity vector)
     this.trailAccum += dt;
-    if (this.trailAccum >= (this.overdriveTimer > 0 ? 0.018 : 0.03)) {
+    if (this.trailAccum >= (this.overdriveTimer > 0 ? 0.022 : 0.036)) {
       this.trailAccum = 0;
       const trailCol = this.overdriveTimer > 0 ? '#ff6ec7' : this.padBoostTimer > 0 ? '#fff08a' : '#7efcff';
       for (const ox of [-0.62, 0.62]) {
         this.tmpVec.set(this.playerX + ox, this.playerY - 0.02, this.playerZ + 1.85);
+        this.tmpVel.set((Math.random() - 0.5) * 1.4, (Math.random() - 0.3) * 0.9, 6 + Math.random() * 4);
         this.particles.spawn({
           pos: this.tmpVec,
-          vel: new THREE.Vector3((Math.random() - 0.5) * 1.4, (Math.random() - 0.3) * 0.9, 6 + Math.random() * 4),
+          vel: this.tmpVel,
           color: trailCol,
           life: 0.24,
-          startScale: this.overdriveTimer > 0 ? 0.65 : 0.42,
+          startScale: this.overdriveTimer > 0 ? 0.62 : 0.4,
           endScale: 0.02,
           gravity: -1.2,
         });
@@ -832,13 +870,14 @@ export class GameEngine {
 
     // Curb hover sparks when skimming close to outer lanes at speed
     this.sparkAccum += dt;
-    if (Math.abs(this.playerX) > 3.2 && this.isGrounded && this.sparkAccum >= 0.045) {
+    if (Math.abs(this.playerX) > 3.2 && this.isGrounded && this.sparkAccum >= 0.055) {
       this.sparkAccum = 0;
       const side = Math.sign(this.playerX);
       this.tmpVec.set(this.playerX + side * 1.6, 0.25, this.playerZ + 0.6);
+      this.tmpVel.set(-side * (2 + Math.random() * 3), 2 + Math.random() * 3, 10);
       this.particles.spawn({
         pos: this.tmpVec,
-        vel: new THREE.Vector3(-side * (2 + Math.random() * 3), 2 + Math.random() * 3, 10),
+        vel: this.tmpVel,
         color: '#ffe07d',
         life: 0.22,
         startScale: 0.32,
@@ -1049,9 +1088,9 @@ export class GameEngine {
           this.playerY - this.groundY < 2.2
         ) {
           pad.triggered = true;
-          this.padBoostTimer = 1.7;
+          this.padBoostTimer = 1.45;
           this.boostEnergy = Math.min(1, this.boostEnergy + CONFIG.BOOST_GAIN_PAD * boostMul);
-          this.perfMomentum = Math.min(1, this.perfMomentum + 0.045);
+          this.perfMomentum = Math.min(1, this.perfMomentum + 0.025);
           const pts = Math.round(100 * this.combo * modeDef.scoreMul);
           this.score += pts;
           this.camShake = Math.max(this.camShake, 0.2);
@@ -1083,7 +1122,7 @@ export class GameEngine {
           s.collected = true;
           s.mesh.visible = false;
           this.shards++;
-          this.perfMomentum = Math.min(1, this.perfMomentum + 0.015);
+          this.perfMomentum = Math.min(1, this.perfMomentum + 0.008);
           this.score += CONFIG.SHARD_SCORE * this.combo * modeDef.scoreMul;
           this.comboTimer = Math.min(CONFIG.COMBO_DURATION, this.comboTimer + 0.58);
           this.boostEnergy = Math.min(1, this.boostEnergy + CONFIG.BOOST_GAIN_SHARD * boostMul);
@@ -1187,7 +1226,7 @@ export class GameEngine {
         if (!o.nearMissed && pz < o.worldZ - 0.8 && pz > o.worldZ - 5.2 && dxAbs < o.halfW + 3.2 && hitY) {
           o.nearMissed = true;
           this.nearMisses++;
-          this.perfMomentum = Math.min(1, this.perfMomentum + 0.085);
+          this.perfMomentum = Math.min(1, this.perfMomentum + 0.042);
           this.bumpCombo();
           const bonus = Math.round(CONFIG.NEARMISS_SCORE * this.combo * modeDef.scoreMul);
           this.score += bonus;
@@ -1207,7 +1246,7 @@ export class GameEngine {
     o.destroyed = true;
     o.mesh.visible = false;
     this.smashed++;
-    this.perfMomentum = Math.min(1, this.perfMomentum + 0.065);
+    this.perfMomentum = Math.min(1, this.perfMomentum + 0.032);
     this.bumpCombo();
     if (this.tutorialActive && o.kind === 'crate' && !this.tutorialBoostDone) {
       this.tutorialBoostDone = true;
@@ -1385,9 +1424,9 @@ export class GameEngine {
       this.flashAlpha = Math.max(0, this.flashAlpha - dt * 1.45);
     }
 
-    // Universal aspect-ratio FOV solver (foldables 0.4 -> super-ultrawide 3.5+)
-    const w = Math.max(1, window.innerWidth);
-    const h = Math.max(1, window.innerHeight);
+    // Universal aspect-ratio FOV solver using cached viewport dimensions (zero layout thrash)
+    const w = this.vpW;
+    const h = this.vpH;
     const aspect = w / h;
     const isPortrait = aspect < 0.98;
     const isUltrawide = aspect > 2.2;
@@ -1410,9 +1449,12 @@ export class GameEngine {
         ? this.page === 'hangar'
           ? THREE.MathUtils.clamp(isPortrait ? 54 : 46, 44, 62)
           : baseFov
-        : Math.min(96, baseFov + (useDynamicFov ? speedIntensity * (isPortrait ? 11.5 : 13.5) : 0));
-    this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 6));
-    this.camera.updateProjectionMatrix();
+        : Math.min(94, baseFov + (useDynamicFov ? speedIntensity * (isPortrait ? 9.5 : 11.5) : 0));
+    const nextFov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 3.8));
+    if (Math.abs(nextFov - this.camera.fov) > 0.025) {
+      this.camera.fov = nextFov;
+      this.camera.updateProjectionMatrix();
+    }
 
     if (this.mode === 'menu') {
       if (this.page === 'hangar') {
@@ -1511,10 +1553,10 @@ export class GameEngine {
 
   private spawnWorldPopup(worldPos: THREE.Vector3, text: string, color: string): void {
     if (!this.callbacks.onWorldPopup) return;
-    const projected = worldPos.clone().project(this.camera);
-    if (projected.z > 1) return;
-    const xPct = THREE.MathUtils.clamp((projected.x * 0.5 + 0.5) * 100, 14, 86);
-    const yPct = THREE.MathUtils.clamp((-projected.y * 0.5 + 0.5) * 100, 14, 72);
+    this.tmpProj.copy(worldPos).project(this.camera);
+    if (this.tmpProj.z > 1) return;
+    const xPct = THREE.MathUtils.clamp((this.tmpProj.x * 0.5 + 0.5) * 100, 14, 86);
+    const yPct = THREE.MathUtils.clamp((-this.tmpProj.y * 0.5 + 0.5) * 100, 14, 72);
     this.callbacks.onWorldPopup({
       id: this.nextPopupId++,
       xPct,
@@ -1583,7 +1625,7 @@ export class GameEngine {
               ? '⚡ HIT BOOST PAD & SMASH PODS'
               : '';
 
-    const isTouch = window.matchMedia('(hover: none) and (pointer: coarse), (max-width: 860px)').matches;
+    const isTouch = this.isTouchUI;
     const tutSub =
       this.tutorialStep === 'steer'
         ? isTouch
