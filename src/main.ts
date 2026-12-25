@@ -816,6 +816,8 @@ const input = new InputController(rootEl, {
 
 document.querySelectorAll('[data-page]').forEach((el) => {
   el.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiClick();
     const p = (el as HTMLElement).dataset.page as AppPage;
     engine.setPage(p);
   });
@@ -825,11 +827,23 @@ const camPills = document.querySelectorAll<HTMLButtonElement>('[data-cam]');
 camPills.forEach((btn) => {
   btn.addEventListener('pointerdown', (e) => e.stopPropagation());
   btn.addEventListener('click', () => {
+    audio.unlock();
     const preset = btn.dataset.cam as 'hero' | 'cockpit' | 'top' | 'rear';
+    if (preset === 'cockpit') audio.playCockpitToggle(true);
+    else audio.playUiClick();
     camPills.forEach((b) => b.classList.toggle('active', b === btn));
     engine.setHangarCameraPreset(preset);
   });
 });
+
+// Gracefully unlock the lush procedural soundtrack on the very first user gesture anywhere
+window.addEventListener(
+  'pointerdown',
+  () => {
+    audio.unlock();
+  },
+  { once: true },
+);
 
 byId('btn-play').addEventListener('click', () => engine.startRun());
 byId('btn-hangar-play').addEventListener('click', () => {

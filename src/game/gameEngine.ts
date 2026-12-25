@@ -807,6 +807,8 @@ export class GameEngine {
 
   public toggleCameraView(): void {
     this.viewMode = this.viewMode === 'chase' ? 'cockpit' : 'chase';
+    this.audio.unlock();
+    this.audio.playCockpitToggle(this.viewMode === 'cockpit');
     this.glider.body.visible = !(this.mode === 'playing' && this.viewMode === 'cockpit');
     if (this.mode === 'playing') {
       this.pushToast(this.viewMode === 'cockpit' ? 'COCKPIT VIEW' : 'CHASE VIEW', 'PRESS C TO SWITCH', 'biome');
@@ -1072,7 +1074,16 @@ export class GameEngine {
     this.lastTime = now;
 
     if (this.mode === 'paused') {
-      this.audio.updateAmbient(rawDt, false, 0, false, 1);
+      this.audio.updateAmbient(rawDt, {
+        context: 'paused',
+        speedRatio: 0,
+        overdrive: false,
+        sonicZone: false,
+        combo: this.combo,
+        cockpit: this.viewMode === 'cockpit',
+        weather: this.weatherEvent,
+        craftId: this.save.selectedCraft,
+      });
       this.renderFrame();
       return;
     }
@@ -1165,7 +1176,16 @@ export class GameEngine {
 
     this.stepLateralAndHover(dt, true);
     this.track.update(this.playerZ, this.elapsed, true);
-    this.audio.updateAmbient(dt, false, 0, false, 1);
+    this.audio.updateAmbient(dt, {
+      context: this.page === 'hangar' ? 'hangar' : 'menu',
+      speedRatio: 0.15,
+      overdrive: false,
+      sonicZone: false,
+      combo: 1,
+      cockpit: this.page === 'hangar' && this.hangarInterior,
+      weather: 'clear',
+      craftId: this.previewCraft,
+    });
   }
 
   private stepPlaying(dt: number): void {
@@ -1391,6 +1411,9 @@ export class GameEngine {
       }
     }
     this.hazardAlert = alertKind;
+    if (this.viewMode === 'cockpit' && alertKind !== 'none' && nearestDz < 22) {
+      this.audio.playCockpitAlert();
+    }
 
     // Record compact Cinematic Replay frame every ~0.075s (up to ~71s per run)
     this.replayRunTime += dt;
@@ -1516,7 +1539,16 @@ export class GameEngine {
       0,
       Math.min(1, (this.currentSpeed - modeDef.baseSpeed) / Math.max(10, modeDef.maxSpeed - modeDef.baseSpeed)),
     );
-    this.audio.updateAmbient(dt, true, speedRatio, this.overdriveTimer > 0, this.combo);
+    this.audio.updateAmbient(dt, {
+      context: 'playing',
+      speedRatio,
+      overdrive: this.overdriveTimer > 0,
+      sonicZone: this.sonicZoneActive,
+      combo: this.combo,
+      cockpit: this.viewMode === 'cockpit',
+      weather: this.weatherEvent,
+      craftId: this.save.selectedCraft,
+    });
   }
 
   private stepLateralAndHover(dt: number, isMenu: boolean): void {
@@ -1855,11 +1887,13 @@ export class GameEngine {
           this.tmpVec.set(gate.worldX, 2.2, gate.worldZ);
           if (gate.kind === 'fast') {
             this.spawnWorldPopup(this.tmpVec, 'FAST SKYWAY!', '#ff4ca6');
-            this.audio.playBoostPad();
+            this.audio.playRouteGate('fast');
           } else if (gate.kind === 'shards') {
             this.spawnWorldPopup(this.tmpVec, 'SHARD ROUTE!', '#ffcb42');
+            this.audio.playRouteGate('shards');
           } else {
             this.spawnWorldPopup(this.tmpVec, 'SAFE LANE', '#2be69a');
+            this.audio.playRouteGate('safe');
           }
         }
       }
@@ -2254,7 +2288,16 @@ export class GameEngine {
     this.effects.update(dt, this.tmpLeftTip, this.tmpRightTip, f0.overdrive ? 1.0 : 0.45, this.resolveTrailHex(dt));
 
     this.track.update(this.playerZ, this.elapsed, true);
-    this.audio.updateAmbient(dt, true, 0.45, f0.overdrive, 1);
+    this.audio.updateAmbient(dt, {
+      context: 'replay',
+      speedRatio: 0.48,
+      overdrive: f0.overdrive,
+      sonicZone: false,
+      combo: 2,
+      cockpit: false,
+      weather: this.weatherEvent,
+      craftId: this.save.selectedCraft,
+    });
   }
 
   private stepGameOver(dt: number): void {
@@ -2265,7 +2308,16 @@ export class GameEngine {
       this.glider.body.rotation.x += dt * 1.6 * this.crashSpin;
       this.crashSpin = Math.max(0, this.crashSpin - dt * 0.85);
     }
-    this.audio.updateAmbient(dt, false, 0, false, 1);
+    this.audio.updateAmbient(dt, {
+      context: 'gameover',
+      speedRatio: 0,
+      overdrive: false,
+      sonicZone: false,
+      combo: 1,
+      cockpit: false,
+      weather: 'clear',
+      craftId: this.save.selectedCraft,
+    });
   }
 
   private updateEnvironmentAndCamera(dt: number): void {
