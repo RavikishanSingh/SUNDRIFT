@@ -245,6 +245,9 @@ export class GameEngine {
   // Interactive 360° 2-axis Hangar orbit controls (front-3/4 HERO facing camera!)
   private hangarYaw = 2.42;
   private hangarYawTarget: number | null = null;
+  private hangarInterior = false;
+  private hangarLookYaw = 0;
+  private hangarLookPitch = 0;
   private hangarYawVel = 0;
   private hangarPitch = 0.24;
   private hangarPitchTarget = 0.24;
@@ -489,9 +492,14 @@ export class GameEngine {
     const dy = e.clientY - this.hangarLastY;
     this.hangarLastX = e.clientX;
     this.hangarLastY = e.clientY;
-    this.hangarYaw -= dx * 0.011;
-    this.hangarYawVel = -dx * 0.011 * 18;
-    this.hangarPitchTarget = THREE.MathUtils.clamp(this.hangarPitchTarget + dy * 0.006, 0.02, 1.05);
+    if (this.hangarInterior) {
+      this.hangarLookYaw = THREE.MathUtils.clamp(this.hangarLookYaw + dx * 0.004, -0.36, 0.36);
+      this.hangarLookPitch = THREE.MathUtils.clamp(this.hangarLookPitch - dy * 0.003, -0.18, 0.22);
+    } else {
+      this.hangarYaw -= dx * 0.011;
+      this.hangarYawVel = -dx * 0.011 * 18;
+      this.hangarPitchTarget = THREE.MathUtils.clamp(this.hangarPitchTarget + dy * 0.006, 0.02, 1.05);
+    }
     this.hangarIdleTimer = 0;
   };
 
@@ -508,14 +516,17 @@ export class GameEngine {
   public setHangarCameraPreset(preset: 'hero' | 'cockpit' | 'top' | 'rear'): void {
     this.hangarYawVel = 0;
     this.hangarIdleTimer = 0;
+    if (preset === 'cockpit') {
+      this.hangarInterior = true;
+      this.hangarLookYaw = 0;
+      this.hangarLookPitch = 0;
+      return;
+    }
+    this.hangarInterior = false;
     if (preset === 'hero') {
       this.hangarYawTarget = 2.42;
       this.hangarPitchTarget = 0.24;
       this.hangarZoomTarget = 8.4;
-    } else if (preset === 'cockpit') {
-      this.hangarYawTarget = 2.26;
-      this.hangarPitchTarget = 0.36;
-      this.hangarZoomTarget = 5.4;
     } else if (preset === 'top') {
       this.hangarYawTarget = Math.PI;
       this.hangarPitchTarget = 1.05;
@@ -555,6 +566,7 @@ export class GameEngine {
       return;
     }
     const isHangar = page === 'hangar';
+    this.hangarInterior = false;
     // Never let track obstacles/shards/crates intrude into the BAY-01 Hangar showcase!
     this.track.setObstaclesVisible(!isHangar);
     if (isHangar) {
@@ -1638,7 +1650,9 @@ export class GameEngine {
       this.glider.overdriveRing.scale.setScalar(1.0 + Math.sin(this.elapsed * 16) * 0.14);
     }
 
-    const hideForCockpit = this.mode === 'playing' && this.viewMode === 'cockpit';
+    const hideForCockpit =
+      (this.mode === 'playing' && this.viewMode === 'cockpit') ||
+      (this.mode === 'menu' && this.page === 'hangar' && this.hangarInterior);
     this.glider.body.visible = !hideForCockpit && (this.invulnTimer <= 0 || Math.floor(this.invulnTimer * 18) % 2 === 0);
 
     // Grounded contact shadow + rotating circular Hangar pad
@@ -2409,12 +2423,15 @@ export class GameEngine {
       baseFov = THREE.MathUtils.clamp(56 - (aspect - 2.2) * 5.0, 48, 56);
     }
 
+    const inHangarInterior = this.mode === 'menu' && this.page === 'hangar' && this.hangarInterior;
     const useDynamicFov = this.save.settings.dynamicFov;
-    const cockpitFovBoost = this.mode === 'playing' && this.viewMode === 'cockpit' ? 11 : 0;
+    const cockpitFovBoost = (this.mode === 'playing' && this.viewMode === 'cockpit') || inHangarInterior ? 11 : 0;
     const targetFov =
       this.mode === 'menu'
         ? this.page === 'hangar'
-          ? THREE.MathUtils.clamp(isPortrait ? 58 : 44, 42, 60)
+          ? inHangarInterior
+            ? Math.min(82, baseFov + cockpitFovBoost)
+            : THREE.MathUtils.clamp(isPortrait ? 58 : 44, 42, 60)
           : baseFov
         : Math.min(86, baseFov + cockpitFovBoost + (useDynamicFov ? speedIntensity * (isPortrait ? 6.5 : 10.5) : 0));
     const nextFov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 3.8));
@@ -2426,6 +2443,19 @@ export class GameEngine {
     if (this.mode === 'menu') {
       if (this.page === 'hangar') {
         const stackedBottom = w <= 860 && !isShortLandscape;
+        if (this.hangarInterior) {
+          // Sit directly inside the pilot seat to showcase every jet's unique live cockpit!
+          const eyeY = this.playerY + 1.04;
+          const shiftX = stackedBottom ? 0 : isUltrawide ? -0.06 : -0.14;
+          this.tmpTargetPos.set(this.playerX + shiftX, eyeY, this.playerZ - 0.52);
+          this.tmpLook.set(
+            this.playerX + Math.sin(this.hangarLookYaw) * 14,
+            eyeY - 0.18 + Math.sin(this.hangarLookPitch) * 8,
+            this.playerZ - 26,
+          );
+          this.camPos.lerp(this.tmpTargetPos, Math.min(1, dt * 8));
+          this.camLook.lerp(this.tmpLook, Math.min(1, dt * 8));
+        } else {
         // Portrait width solver guarantees the entire 4.6m wingspan fits with generous breathing room!
         const minPortraitR = 3.55 / Math.max(0.22, Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * aspect);
         const r = stackedBottom ? THREE.MathUtils.clamp(Math.max(this.hangarZoom, minPortraitR), 9.6, 17.5) : this.hangarZoom;
@@ -2456,6 +2486,7 @@ export class GameEngine {
         }
         this.camPos.lerp(this.tmpTargetPos, Math.min(1, dt * 6));
         this.camLook.lerp(this.tmpLook, Math.min(1, dt * 7));
+        }
       } else {
       const orbitX = Math.sin(this.elapsed * 0.28) * (isPortrait ? 2.4 : 5.2) + this.playerX * 0.4;
       const orbitY = (isPortrait ? 4.1 : 4.55) + Math.cos(this.elapsed * 0.22) * 0.55;
@@ -2545,11 +2576,20 @@ export class GameEngine {
     this.camera.lookAt(this.camLook);
 
     // Drive bespoke 3D jet cockpit interior, steering yoke/stick, throttle & live dash gauges
-    const cockpitVisible = this.mode === 'playing' && this.viewMode === 'cockpit';
+    const cockpitVisible = (this.mode === 'playing' && this.viewMode === 'cockpit') || inHangarInterior;
     const spdSpan = Math.max(1, modeDef.maxSpeed - modeDef.baseSpeed);
-    const speedRatio01 = THREE.MathUtils.clamp((this.currentSpeed - modeDef.baseSpeed) / spdSpan, 0, 1);
-    const steerNorm = THREE.MathUtils.clamp(this.latVelSmooth / 16.5, -1, 1);
-    const pitchNorm = this.duckTimer > 0 ? -0.9 : THREE.MathUtils.clamp(this.velY / 14, -1, 1);
+    const speedRatio01 = inHangarInterior
+      ? 0.52 + Math.sin(this.elapsed * 0.72) * 0.36
+      : THREE.MathUtils.clamp((this.currentSpeed - modeDef.baseSpeed) / spdSpan, 0, 1);
+    const steerNorm = inHangarInterior
+      ? Math.sin(this.elapsed * 0.95) * 0.58
+      : THREE.MathUtils.clamp(this.latVelSmooth / 16.5, -1, 1);
+    const pitchNorm = inHangarInterior
+      ? Math.sin(this.elapsed * 0.65) * 0.25
+      : this.duckTimer > 0
+        ? -0.9
+        : THREE.MathUtils.clamp(this.velY / 14, -1, 1);
+    const stackedHangar = w <= 860 && !isShortLandscape;
     this.cockpit.update({
       dt,
       elapsed: this.elapsed,
@@ -2558,18 +2598,19 @@ export class GameEngine {
       fovDeg: this.camera.fov,
       steerNorm,
       pitchNorm,
-      speedKmh: Math.round(this.currentSpeed * 3.6),
+      speedKmh: inHangarInterior ? 168 + Math.round(Math.sin(this.elapsed * 0.72) * 72) : Math.round(this.currentSpeed * 3.6),
       speedRatio01,
-      distance: Math.floor(this.distance),
-      combo: this.combo,
-      boostEnergy01: this.boostEnergy,
-      overdrive: this.overdriveTimer > 0,
-      sonicZone: this.sonicZoneActive,
-      shieldActive: this.shieldTimer > 0,
-      ejectReady: this.ejectReady,
-      jumping: !this.isGrounded,
-      ducking: this.duckTimer > 0,
-      hazardAlert: this.hazardAlert,
+      distance: inHangarInterior ? 420 : Math.floor(this.distance),
+      combo: inHangarInterior ? 4 : this.combo,
+      boostEnergy01: inHangarInterior ? 0.5 + Math.sin(this.elapsed * 0.5) * 0.45 : this.boostEnergy,
+      overdrive: inHangarInterior ? false : this.overdriveTimer > 0,
+      sonicZone: inHangarInterior ? false : this.sonicZoneActive,
+      shieldActive: inHangarInterior ? true : this.shieldTimer > 0,
+      ejectReady: this.ejectReady || inHangarInterior,
+      jumping: inHangarInterior ? false : !this.isGrounded,
+      ducking: inHangarInterior ? false : this.duckTimer > 0,
+      hazardAlert: inHangarInterior ? 'none' : this.hazardAlert,
+      hangarOffsetX: inHangarInterior && !stackedHangar ? -0.14 : 0,
     });
   }
 

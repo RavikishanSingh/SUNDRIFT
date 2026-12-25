@@ -21,6 +21,7 @@ export interface CockpitUpdateState {
   jumping: boolean;
   ducking: boolean;
   hazardAlert: HazardAlertKind;
+  hangarOffsetX?: number;
 }
 
 export interface CockpitRig {
@@ -1429,7 +1430,7 @@ export function buildCockpitRig(initialCraft: CraftId, initialLivery: LiveryDef)
 
     group.scale.set(scaleX, scaleY, scaleZ);
     // Lift steering & PFD slightly on portrait phones so touch buttons never overlap them!
-    group.position.set(0, isPortrait ? 0.14 : isShortLand ? -0.02 : 0, isPortrait ? -0.14 : 0);
+    group.position.set(state.hangarOffsetX ?? 0, isPortrait ? 0.14 : isShortLand ? -0.02 : 0, isPortrait ? -0.14 : 0);
 
     steerSmooth = THREE.MathUtils.lerp(steerSmooth, THREE.MathUtils.clamp(steerNorm, -1, 1), Math.min(1, dt * 13));
     pitchSmooth = THREE.MathUtils.lerp(pitchSmooth, THREE.MathUtils.clamp(pitchNorm, -1, 1), Math.min(1, dt * 11));
