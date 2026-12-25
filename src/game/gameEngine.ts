@@ -116,6 +116,10 @@ export class GameEngine {
   private laneBufferDir: -1 | 0 | 1 = 0;
   private laneBufferTimer = 0;
   private duckTimer = 0;
+  private duckCooldown = 0;
+  private boostCooldown = 0;
+  private gameOverLockTimer = 0;
+  private lastNearMissZ = 9999;
   private currentSpeed: number = CONFIG.BASE_SPEED;
   private padBoostTimer = 0;
   private latVelSmooth = 0;
@@ -514,7 +518,8 @@ export class GameEngine {
 
   public jump(): void {
     if (this.mode === 'gameover') {
-      this.startRun();
+      // Prevent accidental instant restart if player was mashing jump at crash
+      if (this.gameOverLockTimer <= 0) this.startRun();
       return;
     }
     if (this.mode !== 'playing') return;
@@ -524,8 +529,9 @@ export class GameEngine {
 
   public duck(): void {
     if (this.mode !== 'playing') return;
+    if (this.duckTimer > 0.1 || this.duckCooldown > 0) return; // prevent permanent infinite ducking loophole
     this.audio.unlock();
-    if (this.tutorialActive && this.tutorialStep === 'duck' && !this.tutorialDuckDone) {
+    if (this.tutorialActive && this.tutorialStep === 'duck' && this.distance > 140 && !this.tutorialDuckDone) {
       this.tutorialDuckDone = true;
       this.audio.playShard(7);
       this.pushToast('SMOOTH SLIDE!', undefined, 'powerup');
@@ -533,9 +539,11 @@ export class GameEngine {
     if (!this.isGrounded) {
       this.velY = Math.min(this.velY, CONFIG.FAST_DROP_VELOCITY);
       this.duckTimer = CONFIG.DUCK_DURATION * 0.65;
+      this.duckCooldown = CONFIG.DUCK_COOLDOWN;
       this.audio.playDuck();
     } else {
       this.duckTimer = CONFIG.DUCK_DURATION;
+      this.duckCooldown = CONFIG.DUCK_COOLDOWN;
       this.audio.playDuck();
       this.tmpVec.set(this.playerX, this.groundY + 0.15, this.playerZ + 0.8);
       this.particles.burst(this.tmpVec, 6, '#ffe5b8', 6, 8, 0.7, 0.3);
@@ -545,20 +553,25 @@ export class GameEngine {
   public activateBoost(): void {
     if (this.mode !== 'playing') return;
     this.audio.unlock();
-    if (this.overdriveTimer > 0) return;
-    if (this.boostEnergy < CONFIG.BOOST_MIN_ACTIVATE) return;
+    // Strict guards: no double-stacking, no dumping 100% bar at once, enforce cooldown
+    if (this.overdriveTimer > 0 || this.boostCooldown > 0) return;
+    if (this.boostEnergy < CONFIG.BOOST_CHARGE_COST) return;
 
-    const scale = Math.max(0.55, this.boostEnergy);
-    this.boostEnergy = 0;
-    this.overdriveTimer = (CONFIG.OVERDRIVE_DURATION + this.save.upgrades.boost * 0.45) * scale;
-    this.camShake = Math.max(this.camShake, 0.38);
-    this.triggerFlash('#ff85c0', 0.28);
+    // Spend only ONE controlled 50% charge per activation (leaves remaining charge saved!)
+    this.boostEnergy = Math.max(0, this.boostEnergy - CONFIG.BOOST_CHARGE_COST);
+    this.boostCooldown = CONFIG.BOOST_COOLDOWN;
+    this.overdriveTimer = Math.min(
+      CONFIG.MAX_OVERDRIVE_DURATION,
+      CONFIG.OVERDRIVE_DURATION + this.save.upgrades.boost * 0.32,
+    );
+    this.camShake = Math.max(this.camShake, 0.34);
+    this.triggerFlash('#ff85c0', 0.26);
     this.audio.playOverdriveStart();
-    this.pushToast('OVERDRIVE!', 'SMASH THROUGH BARRIERS', 'boost');
+    this.pushToast('OVERDRIVE!', '1 CHARGE USED', 'boost');
     this.tmpVec.set(this.playerX, this.playerY, this.playerZ);
-    this.particles.burst(this.tmpVec, 24, '#ff6ec7', 16, 4, 1.15, 0.52);
-    this.effects.spawnShockwave(this.tmpVec, '#ff5eb5', 9.5, 0.52);
-    if (this.tutorialActive && !this.tutorialBoostDone) {
+    this.particles.burst(this.tmpVec, 22, '#ff6ec7', 16, 4, 1.1, 0.5);
+    this.effects.spawnShockwave(this.tmpVec, '#ff5eb5', 9.0, 0.48);
+    if (this.tutorialActive && this.tutorialStep === 'boost' && !this.tutorialBoostDone) {
       this.tutorialBoostDone = true;
       this.completeTutorial();
     }
@@ -610,6 +623,10 @@ export class GameEngine {
     this.laneBufferDir = 0;
     this.laneBufferTimer = 0;
     this.duckTimer = 0;
+    this.duckCooldown = 0;
+    this.boostCooldown = 0;
+    this.gameOverLockTimer = 0;
+    this.lastNearMissZ = 9999;
     this.currentSpeed = targetMode === 'menu' ? 28 : modeDef.baseSpeed;
     this.padBoostTimer = 0;
     this.latVelSmooth = 0;
@@ -784,7 +801,12 @@ export class GameEngine {
     if (this.overdriveTimer > 0) this.overdriveTimer = Math.max(0, this.overdriveTimer - dt);
     if (this.magnetTimer > 0) this.magnetTimer = Math.max(0, this.magnetTimer - dt);
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
-    if (this.duckTimer > 0) this.duckTimer = Math.max(0, this.duckTimer - dt);
+    if (this.duckTimer > 0) {
+      this.duckTimer = Math.max(0, this.duckTimer - dt);
+    } else if (this.duckCooldown > 0) {
+      this.duckCooldown = Math.max(0, this.duckCooldown - dt);
+    }
+    if (this.boostCooldown > 0) this.boostCooldown = Math.max(0, this.boostCooldown - dt);
     if (this.launchSwoopTimer > 0) this.launchSwoopTimer = Math.max(0, this.launchSwoopTimer - dt);
 
     if (modeDef.autoShield) {
@@ -1050,7 +1072,7 @@ export class GameEngine {
     let best = 0;
     for (const chunk of this.track.chunks) {
       for (const r of chunk.ramps) {
-        if (Math.abs(x - r.worldX) > r.halfW + 0.55) continue;
+        if (Math.abs(x - r.worldX) > r.halfW + 0.25) continue;
         if (z <= r.zEntry + 0.5 && z >= r.zRampTop) {
           const t = (r.zEntry - z) / (r.zEntry - r.zRampTop);
           best = Math.max(best, THREE.MathUtils.clamp(t, 0, 1) * r.height);
@@ -1088,8 +1110,11 @@ export class GameEngine {
           this.playerY - this.groundY < 2.2
         ) {
           pad.triggered = true;
-          this.padBoostTimer = 1.45;
-          this.boostEnergy = Math.min(1, this.boostEnergy + CONFIG.BOOST_GAIN_PAD * boostMul);
+          this.padBoostTimer = Math.max(this.padBoostTimer, 1.35);
+          // Do not grant free boost meter while Overdrive is already active
+          if (this.overdriveTimer <= 0) {
+            this.boostEnergy = Math.min(1, this.boostEnergy + CONFIG.BOOST_GAIN_PAD * boostMul);
+          }
           this.perfMomentum = Math.min(1, this.perfMomentum + 0.012);
           const pts = Math.round(100 * this.combo * modeDef.scoreMul);
           this.score += pts;
@@ -1125,7 +1150,9 @@ export class GameEngine {
           this.perfMomentum = Math.min(1, this.perfMomentum + 0.0035);
           this.score += CONFIG.SHARD_SCORE * this.combo * modeDef.scoreMul;
           this.comboTimer = Math.min(CONFIG.COMBO_DURATION, this.comboTimer + 0.58);
-          this.boostEnergy = Math.min(1, this.boostEnergy + CONFIG.BOOST_GAIN_SHARD * boostMul);
+          if (this.overdriveTimer <= 0) {
+            this.boostEnergy = Math.min(1, this.boostEnergy + CONFIG.BOOST_GAIN_SHARD * boostMul);
+          }
           this.audio.playShard(this.shards % 9);
           this.tmpVec.set(s.worldX, s.worldY, s.worldZ);
           this.particles.burst(this.tmpVec, 7, '#ffe052', 7.5, 5, 0.62, 0.3);
@@ -1158,9 +1185,9 @@ export class GameEngine {
             this.triggerFlash('#ffba42', 0.2);
             this.pushToast('SOLAR MAGNET', 'ATTRACT SHARDS', 'powerup');
           } else {
-            this.overdriveTimer = Math.max(
-              this.overdriveTimer,
-              CONFIG.OVERDRIVE_DURATION + this.save.upgrades.boost * 0.45,
+            this.overdriveTimer = Math.min(
+              CONFIG.MAX_OVERDRIVE_DURATION,
+              Math.max(this.overdriveTimer, CONFIG.OVERDRIVE_DURATION + this.save.upgrades.boost * 0.35),
             );
             this.particles.burst(this.tmpVec, 24, '#ff5eb5', 14, 2, 1.1, 0.55);
             this.effects.spawnShockwave(this.tmpVec, '#ff5eb5', 10, 0.52);
@@ -1188,11 +1215,11 @@ export class GameEngine {
 
           if (this.invulnTimer > 0) continue;
 
-          // Training safety net: never fail a new pilot during first-time tutorial!
+          // Training safety net: clear barrier cleanly with NO free score/combo/challenge exploit!
           if (this.tutorialActive) {
             this.invulnTimer = 1.1;
             this.perfMomentum = Math.max(0, this.perfMomentum - 0.15);
-            this.destroyObstacle(o, '#38e8f5');
+            this.clearObstacleNoReward(o, '#38e8f5');
             const cue =
               o.kind === 'barrierLow'
                 ? 'TRY JUMPING (SPACE / ▲)'
@@ -1208,9 +1235,10 @@ export class GameEngine {
           if (this.shieldTimer > 0) {
             this.shieldTimer = 0;
             this.invulnTimer = 1.65;
-            this.perfMomentum = Math.max(0, this.perfMomentum - 0.26); // slow gently after a hit so player recovers flow!
+            this.perfMomentum = Math.max(0, this.perfMomentum - 0.26);
             if (modeDef.autoShield) this.autoShieldCooldown = 8.0;
-            this.destroyObstacle(o, '#4ef2ff');
+            // Crashing into a wall with a shield saves your life — no bonus smash points/combo!
+            this.clearObstacleNoReward(o, '#4ef2ff');
             this.hitstopTimer = 0.05;
             this.camShake = 0.55;
             this.triggerFlash('#4ef2ff', 0.42);
@@ -1223,8 +1251,20 @@ export class GameEngine {
           return;
         }
 
-        if (!o.nearMissed && pz < o.worldZ - 0.8 && pz > o.worldZ - 5.2 && dxAbs < o.halfW + 3.2 && hitY) {
+        // Fair Close Call: tight proximity, once per row Z, never during Overdrive/invuln/tutorial
+        if (
+          !o.nearMissed &&
+          !this.tutorialActive &&
+          this.overdriveTimer <= 0 &&
+          this.invulnTimer <= 0 &&
+          pz < o.worldZ - 0.8 &&
+          pz > o.worldZ - 4.6 &&
+          dxAbs < o.halfW + 2.45 &&
+          hitY &&
+          Math.abs(o.worldZ - this.lastNearMissZ) > 6.5
+        ) {
           o.nearMissed = true;
+          this.lastNearMissZ = o.worldZ;
           this.nearMisses++;
           this.perfMomentum = Math.min(1, this.perfMomentum + 0.02);
           this.bumpCombo();
@@ -1237,6 +1277,17 @@ export class GameEngine {
         }
       }
     }
+  }
+
+  private clearObstacleNoReward(
+    o: { destroyed: boolean; mesh: THREE.Group; worldX: number; worldZ: number },
+    tintColor: string,
+  ): void {
+    o.destroyed = true;
+    o.mesh.visible = false;
+    this.tmpVec.set(o.worldX, 1.35, o.worldZ);
+    this.particles.burst(this.tmpVec, 18, tintColor, 14, 16, 0.9, 0.46);
+    this.effects.spawnShockwave(this.tmpVec, tintColor, 7.2, 0.44);
   }
 
   private destroyObstacle(
@@ -1277,6 +1328,7 @@ export class GameEngine {
 
   private triggerCrash(): void {
     this.mode = 'gameover';
+    this.gameOverLockTimer = 0.55;
     this.hitstopTimer = 0.075;
     this.camShake = 0.85;
     this.crashSpin = 1;
@@ -1346,6 +1398,7 @@ export class GameEngine {
   }
 
   private stepGameOver(dt: number): void {
+    if (this.gameOverLockTimer > 0) this.gameOverLockTimer = Math.max(0, this.gameOverLockTimer - dt);
     this.currentSpeed = THREE.MathUtils.lerp(this.currentSpeed, 0, Math.min(1, dt * 4.5));
     if (this.crashSpin > 0) {
       this.glider.body.rotation.z += dt * 4.2 * this.crashSpin;
@@ -1432,24 +1485,25 @@ export class GameEngine {
     const isUltrawide = aspect > 2.2;
     const isShortLandscape = h <= 520 && aspect >= 1.2;
 
-    let baseFov = 58;
+    let baseFov = 56;
     let camPull = 0;
     if (aspect < 1.35) {
-      const targetHfovRad = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(56 + aspect * 22, 62, 86));
+      // Closer, bolder mobile framing: keep 3 lanes crisp without making the glider tiny!
+      const targetHfovRad = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(42 + aspect * 22, 46, 72));
       const idealVfovDeg = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(targetHfovRad / 2) / Math.max(0.36, aspect)));
-      baseFov = THREE.MathUtils.clamp(idealVfovDeg, 58, 90);
-      camPull = Math.min(5.6, (1.35 - aspect) * 6.4);
+      baseFov = THREE.MathUtils.clamp(idealVfovDeg, 56, 72);
+      camPull = Math.min(1.6, Math.max(0, 1.0 - aspect) * 2.5);
     } else if (isUltrawide) {
-      baseFov = THREE.MathUtils.clamp(58 - (aspect - 2.2) * 5.0, 48, 58);
+      baseFov = THREE.MathUtils.clamp(56 - (aspect - 2.2) * 5.0, 48, 56);
     }
 
     const useDynamicFov = this.save.settings.dynamicFov;
     const targetFov =
       this.mode === 'menu'
         ? this.page === 'hangar'
-          ? THREE.MathUtils.clamp(isPortrait ? 54 : 46, 44, 62)
+          ? THREE.MathUtils.clamp(isPortrait ? 48 : 44, 42, 54)
           : baseFov
-        : Math.min(94, baseFov + (useDynamicFov ? speedIntensity * (isPortrait ? 9.5 : 11.5) : 0));
+        : Math.min(82, baseFov + (useDynamicFov ? speedIntensity * (isPortrait ? 6.5 : 10.5) : 0));
     const nextFov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 3.8));
     if (Math.abs(nextFov - this.camera.fov) > 0.025) {
       this.camera.fov = nextFov;
@@ -1479,9 +1533,9 @@ export class GameEngine {
         this.camPos.lerp(this.tmpTargetPos, Math.min(1, dt * 6));
         this.camLook.lerp(this.tmpLook, Math.min(1, dt * 7));
       } else {
-        const orbitX = Math.sin(this.elapsed * 0.28) * (isPortrait ? 3.0 : 5.2) + this.playerX * 0.4;
-        const orbitY = 4.55 + (isPortrait ? 0.9 : 0) + Math.cos(this.elapsed * 0.22) * 0.65;
-        const orbitZ = this.playerZ + 11.4 + camPull * 0.55 + Math.sin(this.elapsed * 0.18) * 1.4;
+      const orbitX = Math.sin(this.elapsed * 0.28) * (isPortrait ? 2.4 : 5.2) + this.playerX * 0.4;
+      const orbitY = (isPortrait ? 4.1 : 4.55) + Math.cos(this.elapsed * 0.22) * 0.55;
+      const orbitZ = this.playerZ + (isPortrait ? 9.0 : 11.4) + camPull * 0.4 + Math.sin(this.elapsed * 0.18) * 1.1;
         this.tmpTargetPos.set(orbitX, orbitY, orbitZ);
         this.tmpLook.set(this.playerX * 0.5, isPortrait ? 3.5 : isShortLandscape ? 3.1 : 4.1, this.playerZ - 22);
         this.camPos.lerp(this.tmpTargetPos, Math.min(1, dt * 4));
@@ -1499,21 +1553,22 @@ export class GameEngine {
       const startX = this.playerX + 5.2;
       const startY = this.playerY + 3.1;
       const startZ = this.playerZ - 4.5;
-      const endX = this.playerX * (isPortrait ? 0.52 : 0.68);
-      const endY = 5.4 + camPull * 0.32 + this.playerY * 0.42;
-      const endZ = this.playerZ + 10.6 + camPull * 0.92;
+      const endX = this.playerX * (isPortrait ? 0.56 : 0.68);
+      const endY = (isPortrait ? 4.35 : 5.25) + camPull * 0.2 + this.playerY * 0.42;
+      const endZ = this.playerZ + (isPortrait ? 8.35 : 10.4) + camPull * 0.6;
       this.camPos.set(
         THREE.MathUtils.lerp(startX, endX, ease),
         THREE.MathUtils.lerp(startY, endY, ease),
         THREE.MathUtils.lerp(startZ, endZ, ease),
       );
-      this.camLook.set(this.playerX * 0.45, this.playerY * 0.35 + 1.5, this.playerZ - 20 * ease);
+      this.camLook.set(this.playerX * 0.45, this.playerY * 0.35 + (isPortrait ? 1.45 : 1.65), this.playerZ - 18 * ease);
     } else {
-      const camX = this.playerX * (isPortrait ? 0.52 : 0.68);
-      const camY = 5.4 + camPull * 0.32 + this.playerY * 0.42 + (this.duckTimer > 0 ? -0.45 : 0);
-      const camZ = this.playerZ + 10.6 + camPull * 0.92 - speedIntensity * 0.9;
+      // Closer mobile chase camera (~40% larger ship & clearer upcoming obstacles!)
+      const camX = this.playerX * (isPortrait ? 0.56 : 0.68);
+      const camY = (isPortrait ? 4.35 : 5.25) + camPull * 0.2 + this.playerY * 0.42 + (this.duckTimer > 0 ? -0.45 : 0);
+      const camZ = this.playerZ + (isPortrait ? 8.35 : 10.4) + camPull * 0.6 - speedIntensity * 0.7;
       this.tmpTargetPos.set(camX, camY, camZ);
-      this.tmpLook.set(this.playerX * 0.45, this.playerY * 0.35 + 1.65, this.playerZ - 20);
+      this.tmpLook.set(this.playerX * 0.45, this.playerY * 0.35 + (isPortrait ? 1.45 : 1.65), this.playerZ - 18);
       this.camPos.lerp(this.tmpTargetPos, Math.min(1, dt * 10.5));
       this.camLook.lerp(this.tmpLook, Math.min(1, dt * 12));
     }

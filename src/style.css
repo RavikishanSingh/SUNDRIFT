@@ -1208,6 +1208,18 @@ body,
   cursor: pointer;
   box-shadow: 0 8px 24px rgba(4, 9, 20, 0.36);
 }
+.boost-track::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.52);
+  z-index: 1;
+  pointer-events: none;
+}
 .boost-track.ready {
   box-shadow: 0 0 24px rgba(255, 196, 66, 0.85), 0 8px 24px rgba(4, 9, 20, 0.36);
   animation: boostPulse 1.05s ease-in-out infinite;

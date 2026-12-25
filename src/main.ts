@@ -401,19 +401,20 @@ function renderHud(snap: HudSnapshot): void {
     }
 
     const fillPct = snap.overdriveActive
-      ? Math.min(100, (snap.overdriveTimeLeft / 5.2) * 100)
+      ? Math.min(100, (snap.overdriveTimeLeft / 6.2) * 100)
       : Math.round(snap.boostEnergy01 * 100);
     boostFillEl.style.width = `${fillPct}%`;
     boostBtn.classList.toggle('ready', snap.boostReady);
     boostBtn.classList.toggle('active', snap.overdriveActive);
-    const isTouchUI = window.matchMedia('(pointer: coarse), (max-width: 860px)').matches;
+    const charges = Math.floor(snap.boostEnergy01 / 0.5);
+    const isTouchUI = window.matchMedia('(hover: none) and (pointer: coarse), (max-width: 860px)').matches;
     boostLabelEl.textContent = snap.overdriveActive
       ? 'OVERDRIVE ACTIVE'
       : snap.boostReady
         ? isTouchUI
-          ? 'TAP · OVERDRIVE READY'
-          : 'SHIFT · OVERDRIVE READY'
-        : 'SOLAR BOOST';
+          ? `TAP · BOOST ×${charges}`
+          : `SHIFT · BOOST ×${charges}`
+        : `SOLAR BOOST ${Math.round(snap.boostEnergy01 * 100)}%`;
   }
 
   if (inOver) {
