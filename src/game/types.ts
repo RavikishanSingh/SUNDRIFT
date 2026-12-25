@@ -12,6 +12,8 @@ export type LiveryId = 'coral' | 'cerulean' | 'gold' | 'obsidian';
 
 export type GraphicsQuality = 'ultra' | 'high' | 'balanced';
 
+export type TouchLayoutMode = 'split' | 'swap' | 'compact';
+
 export type PowerUpType = 'shield' | 'magnet' | 'overdrive';
 
 export type BiomeId = 'canyon' | 'coast' | 'sunset' | 'dusk';
@@ -127,6 +129,12 @@ export interface PlayerSave {
     graphics: GraphicsQuality;
     dynamicFov: boolean;
     curvedHorizon: boolean;
+    touchSize: number;
+    touchGap: number;
+    touchBottom: number;
+    touchEdge: number;
+    touchOpacity: number;
+    touchLayout: TouchLayoutMode;
   };
   stats: {
     totalRuns: number;

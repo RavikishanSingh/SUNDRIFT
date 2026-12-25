@@ -626,7 +626,52 @@
                   <span>Dynamic Speed FOV</span>
                   <input type="checkbox" id="set-fov" checked />
                 </label>
-                <button id="btn-reset-save" class="danger-ghost-btn" type="button">Reset Local Save Data</button>
+
+                <h3 class="sub-h3">MOBILE TOUCH CONTROLS</h3>
+                <div class="tc-preview-stage" aria-label="Live touch button preview">
+                  <div id="tc-preview-bar" class="tc-preview-bar">
+                    <div class="tc-prev-cluster">
+                      <span class="tc-prev-btn">◀</span>
+                      <span class="tc-prev-btn">▶</span>
+                    </div>
+                    <div class="tc-prev-cluster">
+                      <span class="tc-prev-btn">▼</span>
+                      <span class="tc-prev-btn accent">▲</span>
+                    </div>
+                  </div>
+                </div>
+                <label class="setting-row">
+                  <span>Alignment</span>
+                  <select id="set-tc-layout">
+                    <option value="split">Split (◀▶ | ▼▲)</option>
+                    <option value="swap">Swapped (▼▲ | ◀▶)</option>
+                    <option value="compact">Compact Center</option>
+                  </select>
+                </label>
+                <label class="setting-row">
+                  <span>Button Size <em id="val-tc-size">100%</em></span>
+                  <input type="range" id="set-tc-size" min="75" max="145" value="100" />
+                </label>
+                <label class="setting-row">
+                  <span>Button Spacing <em id="val-tc-gap">10px</em></span>
+                  <input type="range" id="set-tc-gap" min="4" max="24" value="10" />
+                </label>
+                <label class="setting-row">
+                  <span>Bottom Height <em id="val-tc-bottom">16px</em></span>
+                  <input type="range" id="set-tc-bottom" min="8" max="110" value="16" />
+                </label>
+                <label class="setting-row">
+                  <span>Edge Margin <em id="val-tc-edge">16px</em></span>
+                  <input type="range" id="set-tc-edge" min="6" max="40" value="16" />
+                </label>
+                <label class="setting-row">
+                  <span>Opacity <em id="val-tc-opacity">85%</em></span>
+                  <input type="range" id="set-tc-opacity" min="40" max="100" value="85" />
+                </label>
+                <div class="settings-btn-row">
+                  <button id="btn-reset-touch" class="secondary-ghost-btn" type="button">Reset Touch Layout</button>
+                  <button id="btn-reset-save" class="danger-ghost-btn" type="button">Reset Save Data</button>
+                </div>
               </div>
               <div class="settings-col">
                 <h3>CAREER &amp; TOP RUNS</h3>

@@ -101,6 +101,12 @@ export function createDefaultSave(): PlayerSave {
       graphics: 'ultra',
       dynamicFov: true,
       curvedHorizon: true,
+      touchSize: 1.0,
+      touchGap: 10,
+      touchBottom: 16,
+      touchEdge: 16,
+      touchOpacity: 0.85,
+      touchLayout: 'split',
     },
     stats: {
       totalRuns: 0,

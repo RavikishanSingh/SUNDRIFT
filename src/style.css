@@ -1109,8 +1109,30 @@ body,
   width: 108px;
   accent-color: var(--coral);
 }
-.danger-ghost-btn {
+.setting-row em {
+  font-style: normal;
+  font-size: 0.68rem;
+  color: var(--cyan);
+  margin-left: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.settings-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 8px;
+}
+.secondary-ghost-btn {
+  border: 1px solid rgba(56, 232, 245, 0.42);
+  background: rgba(56, 232, 245, 0.12);
+  color: #7efcff;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.danger-ghost-btn {
   border: 1px solid rgba(255, 95, 69, 0.45);
   background: rgba(255, 95, 69, 0.14);
   color: #ff9c8a;
@@ -1452,22 +1474,78 @@ body,
   text-shadow: 0 1px 4px rgba(4, 9, 20, 0.7);
 }
 
+.tc-preview-stage {
+  position: relative;
+  height: 92px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.68), rgba(8, 14, 28, 0.9));
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+.tc-preview-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--tc-bottom, 16px) * 0.42);
+  padding: 0 calc(var(--tc-edge, 16px) * 0.7);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  opacity: var(--tc-opacity, 0.85);
+}
+.tc-preview-bar.layout-swap {
+  flex-direction: row-reverse;
+}
+.tc-preview-bar.layout-compact {
+  justify-content: center;
+  gap: calc(var(--tc-edge, 16px) * 0.9 + 8px);
+}
+.tc-prev-cluster {
+  display: flex;
+  gap: calc(var(--tc-gap, 10px) * 0.58);
+}
+.tc-prev-btn {
+  width: calc(var(--tc-size, 56px) * 0.54);
+  height: calc(var(--tc-size, 56px) * 0.54);
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  background: rgba(13, 21, 38, 0.72);
+  color: #fff;
+  font-size: 0.58rem;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+}
+.tc-prev-btn.accent {
+  background: rgba(255, 95, 69, 0.85);
+  border-color: rgba(255, 240, 210, 0.85);
+}
+
 .touch-controls {
   display: none;
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  padding: 0 calc(16px + env(safe-area-inset-right, 0px)) 0 calc(16px + env(safe-area-inset-left, 0px));
+  bottom: calc(var(--tc-bottom, 16px) + env(safe-area-inset-bottom, 0px));
+  padding: 0 calc(var(--tc-edge, 16px) + env(safe-area-inset-right, 0px)) 0 calc(var(--tc-edge, 16px) + env(safe-area-inset-left, 0px));
   justify-content: space-between;
   align-items: flex-end;
+  opacity: var(--tc-opacity, 0.85);
   pointer-events: none;
   z-index: 15;
 }
-.touch-cluster { display: flex; gap: 10px; pointer-events: auto; }
+.touch-controls.layout-swap {
+  flex-direction: row-reverse;
+}
+.touch-controls.layout-compact {
+  justify-content: center;
+  gap: calc(var(--tc-edge, 16px) * 1.4 + 12px);
+}
+.touch-cluster { display: flex; gap: var(--tc-gap, 10px); pointer-events: auto; }
 .touch-btn {
-  width: 56px;
-  height: 56px;
+  width: var(--tc-size, 56px);
+  height: var(--tc-size, 56px);
   border-radius: 50%;
   border: 1.5px solid rgba(255, 255, 255, 0.42);
   background: rgba(13, 21, 38, 0.56);
@@ -1479,7 +1557,10 @@ body,
   touch-action: manipulation;
   transition: transform 0.08s ease, background 0.08s ease;
 }
-.touch-btn svg { width: 28px; height: 28px; }
+.touch-btn svg {
+  width: calc(var(--tc-size, 56px) * 0.5);
+  height: calc(var(--tc-size, 56px) * 0.5);
+}
 .touch-btn.accent {
   background: rgba(255, 95, 69, 0.8);
   border-color: rgba(255, 240, 210, 0.85);
@@ -1496,7 +1577,7 @@ body,
   .desktop-controls { display: none; }
   .mobile-controls-hint { display: flex; }
   .touch-controls { display: flex; }
-  .boost-wrap { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
+  .boost-wrap { bottom: calc(var(--tc-bottom, 16px) + var(--tc-size, 56px) + 12px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* Shared Buttons & Footer Meta */
@@ -1805,7 +1886,7 @@ kbd {
     width: 92vw;
   }
   .touch-controls { display: flex; }
-  .boost-wrap { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
+  .boost-wrap { bottom: calc(var(--tc-bottom, 16px) + var(--tc-size, 56px) + 12px + env(safe-area-inset-bottom, 0px)); }
   .boost-track { width: min(230px, 60vw); height: 28px; }
 }
 

@@ -15,6 +15,7 @@ import {
   LIVERIES,
   PlayerSave,
   ToastEvent,
+  TouchLayoutMode,
   TRACK_MODES,
   UPGRADE_COSTS,
   WorldPopupEvent,
@@ -66,6 +67,38 @@ const setVolumeRange = byId<HTMLInputElement>('set-volume');
 const setGraphicsSel = byId<HTMLSelectElement>('set-graphics');
 const setCurveChk = byId<HTMLInputElement>('set-curve');
 const setFovChk = byId<HTMLInputElement>('set-fov');
+const setTcLayoutSel = byId<HTMLSelectElement>('set-tc-layout');
+const setTcSizeRange = byId<HTMLInputElement>('set-tc-size');
+const setTcGapRange = byId<HTMLInputElement>('set-tc-gap');
+const setTcBottomRange = byId<HTMLInputElement>('set-tc-bottom');
+const setTcEdgeRange = byId<HTMLInputElement>('set-tc-edge');
+const setTcOpacityRange = byId<HTMLInputElement>('set-tc-opacity');
+const valTcSizeEl = byId<HTMLElement>('val-tc-size');
+const valTcGapEl = byId<HTMLElement>('val-tc-gap');
+const valTcBottomEl = byId<HTMLElement>('val-tc-bottom');
+const valTcEdgeEl = byId<HTMLElement>('val-tc-edge');
+const valTcOpacityEl = byId<HTMLElement>('val-tc-opacity');
+const tcPreviewBarEl = byId<HTMLDivElement>('tc-preview-bar');
+
+function applyTouchSettings(s: PlayerSave['settings']): void {
+  const pxSize = Math.round(56 * s.touchSize);
+  for (const el of [rootEl, tcPreviewBarEl]) {
+    el.style.setProperty('--tc-size', `${pxSize}px`);
+    el.style.setProperty('--tc-gap', `${s.touchGap}px`);
+    el.style.setProperty('--tc-bottom', `${s.touchBottom}px`);
+    el.style.setProperty('--tc-edge', `${s.touchEdge}px`);
+    el.style.setProperty('--tc-opacity', String(s.touchOpacity));
+  }
+  for (const el of [touchControlsEl, tcPreviewBarEl]) {
+    el.classList.toggle('layout-swap', s.touchLayout === 'swap');
+    el.classList.toggle('layout-compact', s.touchLayout === 'compact');
+  }
+  valTcSizeEl.textContent = `${Math.round(s.touchSize * 100)}%`;
+  valTcGapEl.textContent = `${s.touchGap}px`;
+  valTcBottomEl.textContent = `${s.touchBottom}px`;
+  valTcEdgeEl.textContent = `${s.touchEdge}px`;
+  valTcOpacityEl.textContent = `${Math.round(s.touchOpacity * 100)}%`;
+}
 
 const hudEl = byId<HTMLElement>('hud');
 const boostWrapEl = byId<HTMLDivElement>('boost-bar-wrap');
@@ -311,6 +344,13 @@ function renderSaveUI(save: PlayerSave): void {
   setGraphicsSel.value = save.settings.graphics;
   setCurveChk.checked = save.settings.curvedHorizon;
   setFovChk.checked = save.settings.dynamicFov;
+  setTcLayoutSel.value = save.settings.touchLayout;
+  setTcSizeRange.value = String(Math.round(save.settings.touchSize * 100));
+  setTcGapRange.value = String(save.settings.touchGap);
+  setTcBottomRange.value = String(save.settings.touchBottom);
+  setTcEdgeRange.value = String(save.settings.touchEdge);
+  setTcOpacityRange.value = String(Math.round(save.settings.touchOpacity * 100));
+  applyTouchSettings(save.settings);
 
   careerStatsGrid.innerHTML = `
     <div class="stat-cell"><span class="stat-label">RUNS</span><span class="stat-val">${save.stats.totalRuns}</span></div>
@@ -642,6 +682,35 @@ setCurveChk.addEventListener('change', () => {
 });
 setFovChk.addEventListener('change', () => {
   engine.updateSettings({ dynamicFov: setFovChk.checked });
+});
+setTcLayoutSel.addEventListener('change', () => {
+  engine.updateSettings({ touchLayout: setTcLayoutSel.value as TouchLayoutMode });
+});
+setTcSizeRange.addEventListener('input', () => {
+  engine.updateSettings({ touchSize: Number(setTcSizeRange.value) / 100 });
+});
+setTcGapRange.addEventListener('input', () => {
+  engine.updateSettings({ touchGap: Number(setTcGapRange.value) });
+});
+setTcBottomRange.addEventListener('input', () => {
+  engine.updateSettings({ touchBottom: Number(setTcBottomRange.value) });
+});
+setTcEdgeRange.addEventListener('input', () => {
+  engine.updateSettings({ touchEdge: Number(setTcEdgeRange.value) });
+});
+setTcOpacityRange.addEventListener('input', () => {
+  engine.updateSettings({ touchOpacity: Number(setTcOpacityRange.value) / 100 });
+});
+byId('btn-reset-touch').addEventListener('click', () => {
+  engine.updateSettings({
+    touchSize: 1.0,
+    touchGap: 10,
+    touchBottom: 16,
+    touchEdge: 16,
+    touchOpacity: 0.85,
+    touchLayout: 'split',
+  });
+  renderToast({ id: Date.now(), text: 'TOUCH LAYOUT RESET', kind: 'biome' });
 });
 byId('btn-reset-save').addEventListener('click', () => {
   if (window.confirm('Reset all saved scores, shards, crafts, records, and upgrades?')) {
