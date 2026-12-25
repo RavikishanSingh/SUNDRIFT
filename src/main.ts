@@ -1,5 +1,5 @@
 import './style.css';
-import { ACHIEVEMENTS, getDailyChallenge } from './game/achievements';
+import { ACHIEVEMENTS, FLIGHT_CONTRACTS, getDailyChallenge } from './game/achievements';
 import { SoundEngine } from './game/audio';
 import { GameEngine } from './game/gameEngine';
 import { InputController } from './game/input';
@@ -20,6 +20,7 @@ import {
   HudSnapshot,
   LIVERIES,
   PlayerSave,
+  ReplayCameraMode,
   TimeOfDayMode,
   ToastEvent,
   TouchLayoutMode,
@@ -70,6 +71,8 @@ const tracksGrid = byId<HTMLDivElement>('tracks-grid');
 const challengesList = byId<HTMLDivElement>('challenges-list');
 const careerStatsGrid = byId<HTMLDivElement>('career-stats-grid');
 const dailyChallengeBox = byId<HTMLDivElement>('daily-challenge-box');
+const contractsList = byId<HTMLDivElement>('contracts-list');
+const contractsCountEl = byId<HTMLElement>('contracts-count');
 const topRunsList = byId<HTMLDivElement>('top-runs-list');
 const achievementsList = byId<HTMLDivElement>('achievements-list');
 const achCountEl = byId<HTMLElement>('ach-count');
@@ -139,6 +142,22 @@ const biomeChipEl = byId<HTMLSpanElement>('hud-biome-chip');
 const biomeNextEl = byId<HTMLSpanElement>('hud-biome-next');
 const biomeFillEl = byId<HTMLDivElement>('hud-biome-fill');
 const mobileTrackPillEl = byId<HTMLDivElement>('mobile-track-pill');
+const weatherPillEl = byId<HTMLDivElement>('weather-pill');
+const camViewBtn = byId<HTMLButtonElement>('btn-cam-view');
+const cockpitHudEl = byId<HTMLDivElement>('cockpit-hud');
+const cockpitReticleEl = byId<HTMLDivElement>('cockpit-reticle');
+const cockpitAlertEl = byId<HTMLDivElement>('cockpit-alert');
+const cpSpeedEl = byId<HTMLElement>('cp-speed');
+const cpBoostEl = byId<HTMLElement>('cp-boost');
+const cpDistEl = byId<HTMLElement>('cp-dist');
+const cpComboEl = byId<HTMLElement>('cp-combo');
+const replayBarEl = byId<HTMLDivElement>('replay-bar');
+const replayScoreLiveEl = byId<HTMLElement>('replay-score-live');
+const replaySpeedLiveEl = byId<HTMLElement>('replay-speed-live');
+const replayProgressFillEl = byId<HTMLSpanElement>('replay-progress-fill');
+const replaySlowBtn = byId<HTMLButtonElement>('btn-replay-slow');
+const replayHighlightBtn = byId<HTMLButtonElement>('btn-replay-highlight');
+const watchReplayBtn = byId<HTMLButtonElement>('btn-watch-replay');
 const shardsEl = byId<HTMLSpanElement>('hud-shards');
 const comboEl = byId<HTMLDivElement>('hud-combo');
 const comboArcEl = document.getElementById('hud-combo-arc') as unknown as SVGCircleElement;
@@ -463,6 +482,21 @@ function renderSaveUI(save: PlayerSave): void {
     <span class="ch-reward">${dailyDone ? 'DONE' : `+◆${daily.reward}`}</span>
   `;
 
+  // Flight Contracts (zero-DB skill missions)
+  contractsCountEl.textContent = `${save.completedContracts.length}/${FLIGHT_CONTRACTS.length}`;
+  contractsList.innerHTML = FLIGHT_CONTRACTS.map((fc) => {
+    const done = save.completedContracts.includes(fc.id);
+    return `
+      <div class="ach-chip${done ? ' unlocked' : ''}">
+        <div class="ach-head">
+          <strong>${fc.title}</strong>
+          <span>${done ? '✓' : `+◆${fc.reward}`}</span>
+        </div>
+        <small>${fc.desc}</small>
+      </div>
+    `;
+  }).join('');
+
   // Achievements grid
   achCountEl.textContent = `${save.unlockedAchievements.length}/${ACHIEVEMENTS.length}`;
   achievementsList.innerHTML = ACHIEVEMENTS.map((ach) => {
@@ -511,6 +545,7 @@ function renderHud(snap: HudSnapshot): void {
   const inPlaying = snap.mode === 'playing';
   const inPaused = snap.mode === 'paused';
   const inOver = snap.mode === 'gameover';
+  const inReplay = snap.mode === 'replay';
 
   pregameShell.classList.toggle('hidden', !inMenu);
   pauseOverlay.classList.toggle('hidden', !inPaused);
@@ -519,6 +554,20 @@ function renderHud(snap: HudSnapshot): void {
   boostWrapEl.classList.toggle('hidden', !inPlaying);
   touchControlsEl.classList.toggle('hidden', !inPlaying);
   tutBannerEl.classList.toggle('hidden', !(inPlaying && snap.tutorialActive));
+  cockpitHudEl.classList.toggle('hidden', !(inPlaying && snap.viewMode === 'cockpit'));
+  replayBarEl.classList.toggle('hidden', !inReplay);
+  camViewBtn.classList.toggle('cam-active', snap.viewMode === 'cockpit');
+
+  if (inReplay) {
+    replayScoreLiveEl.textContent = snap.score.toLocaleString();
+    replaySpeedLiveEl.textContent = `${snap.speedKmh} KM/H`;
+    replayProgressFillEl.style.width = `${Math.round(snap.replayProgress01 * 100)}%`;
+    replaySlowBtn.classList.toggle('active', snap.replaySlowMo);
+    replayHighlightBtn.classList.toggle('hidden', !snap.replayHasHighlight);
+    document.querySelectorAll<HTMLButtonElement>('[data-rcam]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.rcam === snap.replayCamera);
+    });
+  }
 
   if (inPlaying && snap.tutorialActive) {
     tutHintEl.textContent = snap.tutorialHint;
@@ -554,6 +603,46 @@ function renderHud(snap: HudSnapshot): void {
     biomeFillEl.style.width = `${Math.round(snap.biomeProgress01 * 100)}%`;
     mobileTrackPillEl.textContent = snap.biomeName;
 
+    if (snap.weatherEvent !== 'clear') {
+      weatherPillEl.classList.remove('hidden');
+      weatherPillEl.className = `weather-pill ${snap.weatherEvent}`;
+      const label =
+        snap.weatherEvent === 'crosswind'
+          ? snap.weatherDir > 0
+            ? 'CROSSWIND →'
+            : '← CROSSWIND'
+          : snap.weatherEvent === 'storm'
+            ? 'STORM ⚡'
+            : snap.weatherEvent === 'sandstorm'
+              ? 'SANDSTORM 1.25×'
+              : 'METEORS 1.2×';
+      weatherPillEl.textContent = `${label} · ${Math.ceil(snap.weatherTimeLeft)}s`;
+    } else {
+      weatherPillEl.classList.add('hidden');
+    }
+
+    if (inPlaying && snap.viewMode === 'cockpit') {
+      cockpitReticleEl.style.transform = `translate(-50%, -50%) rotate(${-snap.playerBankDeg * 0.75}deg)`;
+      cpSpeedEl.textContent = String(snap.speedKmh);
+      cpBoostEl.textContent = `${Math.round(snap.boostEnergy01 * 100)}%`;
+      cpDistEl.textContent = `${snap.distance}m`;
+      cpComboEl.textContent = `×${snap.combo}`;
+      if (snap.hazardAlert !== 'none') {
+        cockpitAlertEl.classList.remove('hidden');
+        cockpitAlertEl.className = `cockpit-alert ${snap.hazardAlert}`;
+        cockpitAlertEl.textContent =
+          snap.hazardAlert === 'jump'
+            ? '▲ JUMP'
+            : snap.hazardAlert === 'duck'
+              ? '▼ DUCK'
+              : snap.hazardAlert === 'smash'
+                ? '⚡ SMASH'
+                : '◀ DODGE ▶';
+      } else {
+        cockpitAlertEl.classList.add('hidden');
+      }
+    }
+
     shardsEl.textContent = String(snap.shards);
 
     if (snap.combo > 1) {
@@ -572,6 +661,18 @@ function renderHud(snap: HudSnapshot): void {
     }
 
     const chips: string[] = [];
+    if (snap.sonicZoneActive) {
+      chips.push(`<div class="power-chip sonic">SONIC ZONE 2×</div>`);
+    }
+    if (snap.energyChain >= 2) {
+      chips.push(`<div class="power-chip chain">CHAIN ×${snap.energyChain}</div>`);
+    }
+    if (snap.perfectTier >= 1) {
+      chips.push(`<div class="power-chip perfect">PERFECT ×${snap.perfectTier}</div>`);
+    }
+    if (snap.ejectReady && !snap.tutorialActive) {
+      chips.push(`<div class="power-chip eject">EJECT READY</div>`);
+    }
     if (snap.shieldActive) {
       const label = snap.shieldTimeLeft >= 90 ? 'AEGIS READY' : `SHIELD ${snap.shieldTimeLeft.toFixed(0)}s`;
       chips.push(`<div class="power-chip shield">${label}</div>`);
@@ -607,6 +708,7 @@ function renderHud(snap: HudSnapshot): void {
 
   if (inOver) {
     lastOverSnap = snap;
+    watchReplayBtn.classList.toggle('hidden', !snap.replayAvailable);
     newBestBanner.classList.toggle('hidden', !snap.isNewBest);
     const hasMedal = snap.medal !== 'none';
     medalBanner.classList.toggle('hidden', !hasMedal);
@@ -709,6 +811,7 @@ const input = new InputController(rootEl, {
     engine.updateSettings({ muted });
   },
   onQuickRestart: () => engine.quickRestart(),
+  onToggleCamera: () => engine.toggleCameraView(),
 });
 
 document.querySelectorAll('[data-page]').forEach((el) => {
@@ -758,6 +861,16 @@ byId('btn-pause-menu').addEventListener('click', () => engine.enterMenu('home'))
 byId('btn-restart').addEventListener('click', () => engine.startRun());
 byId('btn-over-hangar').addEventListener('click', () => engine.enterMenu('hangar'));
 byId('btn-over-menu').addEventListener('click', () => engine.enterMenu('home'));
+camViewBtn.addEventListener('click', () => engine.toggleCameraView());
+watchReplayBtn.addEventListener('click', () => engine.startReplay());
+byId('btn-replay-exit').addEventListener('click', () => engine.exitReplay());
+replaySlowBtn.addEventListener('click', () => engine.toggleReplaySlowMo());
+replayHighlightBtn.addEventListener('click', () => engine.jumpToReplayHighlight());
+document.querySelectorAll<HTMLButtonElement>('[data-rcam]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    engine.setReplayCamera(btn.dataset.rcam as ReplayCameraMode);
+  });
+});
 boostBtn.addEventListener('click', () => engine.activateBoost());
 
 const bindTouchBtn = (id: string, action: () => void): void => {

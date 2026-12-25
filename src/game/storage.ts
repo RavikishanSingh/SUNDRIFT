@@ -157,6 +157,7 @@ export function createDefaultSave(): PlayerSave {
     topRuns: [],
     challenges: createStarterChallenges(),
     unlockedAchievements: [],
+    completedContracts: [],
     citiesPlayed: [],
     dailyClaimedDate: '',
     tutorialCompleted: false,
@@ -182,6 +183,7 @@ export function loadSave(): PlayerSave {
           ? Array.from(new Set(['cyan', ...parsed.unlockedTrails]))
           : def.unlockedTrails,
       unlockedAchievements: Array.isArray(parsed.unlockedAchievements) ? parsed.unlockedAchievements : [],
+      completedContracts: Array.isArray(parsed.completedContracts) ? parsed.completedContracts : [],
       citiesPlayed: Array.isArray(parsed.citiesPlayed) ? parsed.citiesPlayed : [],
       dailyClaimedDate: typeof parsed.dailyClaimedDate === 'string' ? parsed.dailyClaimedDate : '',
       callsign: typeof parsed.callsign === 'string' && parsed.callsign.trim() ? parsed.callsign.trim().slice(0, 12) : 'PILOT',

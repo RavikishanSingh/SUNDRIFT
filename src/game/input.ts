@@ -6,6 +6,7 @@ export interface InputHandlers {
   onPause: () => void;
   onMute: () => void;
   onQuickRestart: () => void;
+  onToggleCamera?: () => void;
 }
 
 export class InputController {
@@ -73,6 +74,9 @@ export class InputController {
         break;
       case 'KeyR':
         this.handlers.onQuickRestart();
+        break;
+      case 'KeyC':
+        this.handlers.onToggleCamera?.();
         break;
       default:
         break;

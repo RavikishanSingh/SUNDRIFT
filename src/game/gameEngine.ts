@@ -5,7 +5,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { SoundEngine } from './audio';
-import { ACHIEVEMENTS, getDailyChallenge } from './achievements';
+import { ACHIEVEMENTS, FLIGHT_CONTRACTS, getDailyChallenge } from './achievements';
 import { BIOMES, CITY_BIOMES, cloneBiome, copyBiome, sampleBiomePalette } from './biomes';
 import { ParticlePool } from './particles';
 import { IncomingChallenge } from './shareCard';
@@ -23,21 +23,25 @@ import {
 import { createGameTextures, GameTextures } from './textures';
 import {
   AppPage,
+  CameraViewMode,
   computeMedal,
   CONFIG,
   CraftId,
   GameMode,
   GraphicsQuality,
+  HazardAlertKind,
   HudSnapshot,
   LiveryId,
   MedalTier,
   PlayerSave,
+  ReplayCameraMode,
   ToastEvent,
   ToastKind,
   TrackModeId,
   TrailId,
   TutorialStep,
   UPGRADE_COSTS,
+  WeatherEventId,
   WorldPopupEvent,
 } from './types';
 import { CityMaterials, createCityMaterials } from './world/cityProps';
@@ -54,6 +58,20 @@ import {
 } from './world/props';
 import { SkyAndWater } from './world/skyAndWater';
 import { TrackManager } from './world/trackManager';
+
+interface ReplayFrame {
+  t: number;
+  x: number;
+  y: number;
+  z: number;
+  bank: number;
+  pitch: number;
+  duck: boolean;
+  speedKmh: number;
+  overdrive: boolean;
+  shield: boolean;
+  score: number;
+}
 
 export interface EngineCallbacks {
   onHudUpdate: (snap: HudSnapshot) => void;
@@ -186,6 +204,41 @@ export class GameEngine {
   private flashAlpha = 0;
   private flashColor = '#ffffff';
   private crashSpin = 0;
+
+  // Phase 1: First-Person Cockpit, Dynamic Weather Events & Cinematic Replay
+  private viewMode: CameraViewMode = 'chase';
+  private hazardAlert: HazardAlertKind = 'none';
+  private weatherEvent: WeatherEventId = 'clear';
+  private weatherDir: -1 | 0 | 1 = 0;
+  private weatherTimer = 0;
+  private nextWeatherCooldown = 16;
+  private weatherCycleIdx = 0;
+  private lightningCooldown = 2.8;
+  private readonly weatherMistColor = new THREE.Color();
+  private replayFrames: ReplayFrame[] = [];
+  private replaySampleAccum = 0;
+  private replayRunTime = 0;
+  private replayElapsed = 0;
+  private replayCamera: ReplayCameraMode = 'chase';
+  private replaySlowMo = false;
+  private replayHighlightTime: number | null = null;
+  private replaySpeedKmh = 0;
+  private replayScore = 0;
+
+  // Phase 2: Signature Mechanics (Energy Chain, Sonic Zones, Perfect Flight, Emergency Eject, Contracts)
+  private energyChain = 0;
+  private energyChainTimer = 0;
+  private maxEnergyChain = 0;
+  private sonicZoneActive = false;
+  private sonicZonesCleared = 0;
+  private perfectStreak = 0;
+  private perfectTier = 0;
+  private maxPerfectTier = 0;
+  private ejectReady = true;
+  private ejectUsed = false;
+  private shieldHitsThisRun = 0;
+  private ringsPassedThisRun = 0;
+  private contractsClearedThisRun = 0;
 
   // Interactive 360° 2-axis Hangar orbit controls (front-3/4 HERO facing camera!)
   private hangarYaw = 2.42;
@@ -726,9 +779,69 @@ export class GameEngine {
   }
 
   public quickRestart(): void {
-    if (this.mode === 'gameover' || this.mode === 'paused') {
+    if (this.mode === 'gameover' || this.mode === 'paused' || this.mode === 'replay') {
       this.startRun();
     }
+  }
+
+  public toggleCameraView(): void {
+    this.viewMode = this.viewMode === 'chase' ? 'cockpit' : 'chase';
+    this.glider.body.visible = !(this.mode === 'playing' && this.viewMode === 'cockpit');
+    if (this.mode === 'playing') {
+      this.pushToast(this.viewMode === 'cockpit' ? 'COCKPIT VIEW' : 'CHASE VIEW', 'PRESS C TO SWITCH', 'biome');
+    }
+    this.emitHud();
+  }
+
+  public startReplay(): void {
+    if (this.replayFrames.length < 10) return;
+    this.mode = 'replay';
+    this.replayElapsed = 0;
+    this.replaySlowMo = false;
+    this.replayCamera = 'orbit';
+    this.weatherEvent = 'clear';
+    this.weatherDir = 0;
+    this.glider.body.visible = true;
+    this.glider.root.visible = true;
+    const modeDef = getModeDef(this.save.selectedMode);
+    const first = this.replayFrames[0];
+    this.track.reset(true, false, modeDef.theme, first.z);
+    this.track.setObstaclesVisible(true);
+    this.effects.reset(first.x, first.y, first.z);
+    this.pushToast('CINEMATIC REPLAY', 'SWITCH CAMERAS BELOW', 'biome');
+    this.emitHud();
+  }
+
+  public exitReplay(): void {
+    if (this.mode !== 'replay') return;
+    this.mode = 'gameover';
+    this.glider.body.visible = true;
+    this.emitHud();
+  }
+
+  public setReplayCamera(cam: ReplayCameraMode): void {
+    this.replayCamera = cam;
+    this.emitHud();
+  }
+
+  public toggleReplaySlowMo(): void {
+    this.replaySlowMo = !this.replaySlowMo;
+    this.emitHud();
+  }
+
+  public jumpToReplayHighlight(): void {
+    if (this.mode !== 'replay' || this.replayHighlightTime === null) return;
+    const targetElapsed = Math.max(0, this.replayHighlightTime - 1.4);
+    const frame =
+      this.replayFrames.find((f) => f.t >= targetElapsed) ?? this.replayFrames[0];
+    if (frame) {
+      this.track.reset(true, false, getModeDef(this.save.selectedMode).theme, frame.z);
+      this.effects.reset(frame.x, frame.y, frame.z);
+    }
+    this.replayElapsed = targetElapsed;
+    this.replaySlowMo = true;
+    this.pushToast('CLOSE CALL HIGHLIGHT', '0.5× SLOW-MO', 'nearmiss');
+    this.emitHud();
   }
 
   public shiftLane(dir: -1 | 1): void {
@@ -883,6 +996,32 @@ export class GameEngine {
     this.hitstopTimer = 0;
     this.flashAlpha = 0;
     this.crashSpin = 0;
+    this.hazardAlert = 'none';
+    this.weatherEvent = 'clear';
+    this.weatherDir = 0;
+    this.weatherTimer = 0;
+    this.nextWeatherCooldown = targetMode === 'playing' ? 16 : 999;
+    this.lightningCooldown = 2.6;
+    if (targetMode === 'playing') {
+      this.replayFrames = [];
+      this.replaySampleAccum = 0;
+      this.replayRunTime = 0;
+      this.replayElapsed = 0;
+      this.replayHighlightTime = null;
+    }
+    this.energyChain = 0;
+    this.energyChainTimer = 0;
+    this.maxEnergyChain = 0;
+    this.sonicZoneActive = false;
+    this.sonicZonesCleared = 0;
+    this.perfectStreak = 0;
+    this.perfectTier = 0;
+    this.maxPerfectTier = 0;
+    this.ejectReady = targetMode === 'playing';
+    this.ejectUsed = false;
+    this.shieldHitsThisRun = 0;
+    this.ringsPassedThisRun = 0;
+    this.contractsClearedThisRun = 0;
 
     if (modeDef.theme !== 'nature') {
       copyBiome(CITY_BIOMES[modeDef.theme], this.currentBiome);
@@ -944,6 +1083,8 @@ export class GameEngine {
       this.stepMenuAutopilot(rawDt);
     } else if (this.mode === 'playing') {
       this.stepPlaying(rawDt);
+    } else if (this.mode === 'replay') {
+      this.stepReplay(rawDt);
     } else if (this.mode === 'gameover') {
       this.stepGameOver(rawDt);
     }
@@ -1066,11 +1207,98 @@ export class GameEngine {
       this.shieldTimer = Math.max(0, this.shieldTimer - dt);
     }
 
+    // Dynamic gameplay-affecting Weather Events (disabled during training or if Weather FX is off)
+    if (!this.tutorialActive && this.save.settings.weatherEnabled) {
+      if (this.weatherEvent === 'clear') {
+        this.nextWeatherCooldown -= dt;
+        if (this.nextWeatherCooldown <= 0) {
+          const order: WeatherEventId[] = ['crosswind', 'storm', 'sandstorm', 'meteors'];
+          this.weatherEvent = order[this.weatherCycleIdx % order.length];
+          this.weatherCycleIdx++;
+          this.weatherTimer = 11.5;
+          this.weatherDir = Math.random() > 0.5 ? 1 : -1;
+          this.lightningCooldown = 1.6;
+          if (this.weatherEvent === 'crosswind') {
+            this.pushToast('CROSSWIND GUST', this.weatherDir > 0 ? 'DRIFTING RIGHT →' : '← DRIFTING LEFT', 'biome');
+          } else if (this.weatherEvent === 'storm') {
+            this.pushToast('ELECTRICAL STORM', 'WATCH FOR LIGHTNING', 'powerup');
+          } else if (this.weatherEvent === 'sandstorm') {
+            this.pushToast('SANDSTORM', 'LOW VIS · 1.25× SCORE', 'smash');
+          } else {
+            this.pushToast('METEOR SHOWER', '1.2× SKY BONUS', 'medal');
+          }
+        }
+      } else {
+        this.weatherTimer -= dt;
+        if (this.weatherEvent === 'storm') {
+          this.lightningCooldown -= dt;
+          if (this.lightningCooldown <= 0) {
+            this.lightningCooldown = 2.6 + Math.random() * 2.2;
+            this.triggerFlash('#e0f2fe', 0.34);
+            this.audio.playThunder();
+          }
+        }
+        if (this.weatherTimer <= 0) {
+          this.weatherEvent = 'clear';
+          this.weatherDir = 0;
+          this.nextWeatherCooldown = 15 + Math.random() * 6;
+        }
+      }
+    } else if (this.weatherEvent !== 'clear') {
+      this.weatherEvent = 'clear';
+      this.weatherDir = 0;
+    }
+
+    const weatherMul =
+      this.weatherEvent === 'sandstorm' ? 1.25 : this.weatherEvent === 'meteors' ? 1.2 : 1.0;
+
+    // Energy Chain decay timer (1.65s window between consecutive shards)
+    if (this.energyChain > 0) {
+      this.energyChainTimer -= dt;
+      if (this.energyChainTimer <= 0) {
+        this.energyChain = 0;
+        this.energyChainTimer = 0;
+      }
+    }
+
+    // Sonic Boom Zone speed & 2× score surge detection
+    let inSonic = false;
+    for (const chunk of this.track.chunks) {
+      for (const zone of chunk.sonicZones) {
+        const insideX = Math.abs(this.playerX - zone.worldX) < zone.halfW;
+        const insideZ = Math.abs(this.playerZ - zone.worldZ) < zone.halfD;
+        const insideY = Math.abs(this.playerY - (zone.mesh.position.y + CONFIG.HOVER_HEIGHT)) < 2.6;
+        if (insideX && insideZ && insideY) {
+          inSonic = true;
+          if (!zone.entered) {
+            zone.entered = true;
+            this.audio.playSonicBoom();
+            this.triggerFlash('#ff4ca6', 0.16);
+            this.tmpVec.set(this.playerX, this.playerY, this.playerZ);
+            this.effects.spawnShockwave(this.tmpVec, '#ff4ca6', 8.5, 0.42);
+            this.spawnWorldPopup(this.tmpVec, 'SONIC ZONE 2×', '#ff80c8');
+          }
+        } else if (zone.entered && !zone.cleared && this.playerZ < zone.worldZ - zone.halfD) {
+          zone.cleared = true;
+          this.sonicZonesCleared++;
+          this.recordPerfectAction();
+          const clearPts = Math.round(220 * this.combo * modeDef.scoreMul);
+          this.score += clearPts;
+          this.tmpVec.set(this.playerX, this.playerY + 1.0, this.playerZ);
+          this.spawnWorldPopup(this.tmpVec, `ZONE CLEAR +${clearPts}`, '#ffbe3b');
+        }
+      }
+    }
+    this.sonicZoneActive = inSonic;
+    const sonicSpeedBonus = inSonic ? 9.0 : 0;
+    const sonicScoreMul = inSonic ? 2.0 : 1.0;
+    const perfectMul = 1 + Math.min(3, this.perfectTier) * 0.15;
+
     // Cap combined boost stacking so speed always stays exhilarating yet fair & readable
     const padBonus = this.padBoostTimer > 0 ? CONFIG.BOOST_PAD_BONUS * Math.min(1, this.padBoostTimer / 0.65) : 0;
     const odBonus = this.overdriveTimer > 0 ? CONFIG.OVERDRIVE_BONUS * Math.min(1, this.overdriveTimer / 0.9) : 0;
-    const hardCap = modeDef.maxSpeed + 14;
-    const targetSpeed = Math.min(hardCap, baseCruise + padBonus + odBonus);
+    const hardCap = modeDef.maxSpeed + 18;
+    const targetSpeed = Math.min(hardCap, baseCruise + padBonus + odBonus + sonicSpeedBonus);
 
     // Velvety asymmetric blending: slow effortless acceleration, gentle coast-down after boosts
     const blendRate = targetSpeed > this.currentSpeed ? 1.25 : 1.0;
@@ -1081,12 +1309,15 @@ export class GameEngine {
     this.score +=
       moveZ *
       modeDef.scoreMul *
+      weatherMul *
+      sonicScoreMul *
+      perfectMul *
       (this.overdriveTimer > 0 ? 1.85 : 1.0) *
       (1 + (this.combo - 1) * 0.16);
 
     const boostMul = craftDef.boostRateMul * (1 + this.save.upgrades.boost * 0.14);
     if (this.overdriveTimer <= 0) {
-      this.boostEnergy = Math.min(1, this.boostEnergy + dt * 0.012 * boostMul);
+      this.boostEnergy = Math.min(1, this.boostEnergy + dt * (inSonic ? 0.026 : 0.012) * boostMul);
     }
 
     if (this.combo > 1) {
@@ -1114,6 +1345,50 @@ export class GameEngine {
     this.stepLateralAndHover(dt, false);
     this.track.update(this.playerZ, this.elapsed, false);
     this.checkCollisions(dt, boostMul);
+
+    // Forward hazard proximity scan for First-Person Cockpit HUD warnings
+    let alertKind: HazardAlertKind = 'none';
+    let nearestDz = 999;
+    for (const chunk of this.track.chunks) {
+      for (const o of chunk.obstacles) {
+        if (o.destroyed) continue;
+        const dz = this.playerZ - o.worldZ;
+        if (dz > 5 && dz < 34 && Math.abs(o.worldX - this.playerX) < o.halfW + 1.15 && dz < nearestDz) {
+          nearestDz = dz;
+          alertKind =
+            o.kind === 'barrierLow'
+              ? 'jump'
+              : o.kind === 'archHigh'
+                ? 'duck'
+                : o.kind === 'crate'
+                  ? this.overdriveTimer > 0 || this.padBoostTimer > 0
+                    ? 'smash'
+                    : 'dodge'
+                  : 'dodge';
+        }
+      }
+    }
+    this.hazardAlert = alertKind;
+
+    // Record compact Cinematic Replay frame every ~0.075s (up to ~71s per run)
+    this.replayRunTime += dt;
+    this.replaySampleAccum += dt;
+    if (this.replaySampleAccum >= 0.075 && this.replayFrames.length < 950) {
+      this.replaySampleAccum = 0;
+      this.replayFrames.push({
+        t: this.replayRunTime,
+        x: this.playerX,
+        y: this.playerY,
+        z: this.playerZ,
+        bank: this.glider.body.rotation.z,
+        pitch: this.glider.body.rotation.x,
+        duck: this.duckTimer > 0,
+        speedKmh: Math.round(this.currentSpeed * 3.6),
+        overdrive: this.overdriveTimer > 0,
+        shield: this.shieldTimer > 0,
+        score: Math.round(this.score),
+      });
+    }
 
     // Sonic Boom barrier break at 200+ km/h
     const speedKmh = this.currentSpeed * 3.6;
@@ -1224,7 +1499,11 @@ export class GameEngine {
 
   private stepLateralAndHover(dt: number, isMenu: boolean): void {
     const craftDef = getCraftDef(this.save.selectedCraft);
-    const targetX = CONFIG.LANE_OFFSETS[this.lane];
+    const windOffset =
+      !isMenu && this.weatherEvent === 'crosswind'
+        ? this.weatherDir * (0.48 + Math.sin(this.elapsed * 2.1) * 0.16)
+        : 0;
+    const targetX = THREE.MathUtils.clamp(CONFIG.LANE_OFFSETS[this.lane] + windOffset, -4.15, 4.15);
     const prevX = this.playerX;
     this.playerX = THREE.MathUtils.lerp(
       this.playerX,
@@ -1349,7 +1628,8 @@ export class GameEngine {
       this.glider.overdriveRing.scale.setScalar(1.0 + Math.sin(this.elapsed * 16) * 0.14);
     }
 
-    this.glider.body.visible = this.invulnTimer <= 0 || Math.floor(this.invulnTimer * 18) % 2 === 0;
+    const hideForCockpit = this.mode === 'playing' && this.viewMode === 'cockpit';
+    this.glider.body.visible = !hideForCockpit && (this.invulnTimer <= 0 || Math.floor(this.invulnTimer * 18) % 2 === 0);
 
     // Grounded contact shadow + rotating circular Hangar pad
     const heightAboveDeck = Math.max(0, this.playerY - this.groundY);
@@ -1490,6 +1770,9 @@ export class GameEngine {
           s.collected = true;
           s.mesh.visible = false;
           this.shards++;
+          this.energyChain++;
+          this.energyChainTimer = 1.65;
+          if (this.energyChain > this.maxEnergyChain) this.maxEnergyChain = this.energyChain;
           this.perfMomentum = Math.min(1, this.perfMomentum + 0.0035);
           this.score += CONFIG.SHARD_SCORE * this.combo * modeDef.scoreMul;
           this.comboTimer = Math.min(CONFIG.COMBO_DURATION, this.comboTimer + 0.58);
@@ -1499,6 +1782,19 @@ export class GameEngine {
           this.audio.playShard(this.shards % 9);
           this.tmpVec.set(s.worldX, s.worldY, s.worldZ);
           this.particles.burst(this.tmpVec, 7, '#ffe052', 7.5, 5, 0.62, 0.3);
+
+          // Every 5th consecutive shard triggers an Energy Chain surge!
+          if (this.energyChain % 5 === 0) {
+            const chainPts = Math.round(60 * this.energyChain * modeDef.scoreMul);
+            this.score += chainPts;
+            if (this.overdriveTimer <= 0) {
+              this.boostEnergy = Math.min(1, this.boostEnergy + 0.08 * boostMul);
+            }
+            this.recordPerfectAction();
+            this.audio.playChainMilestone(Math.floor(this.energyChain / 5));
+            this.effects.spawnShockwave(this.tmpVec, '#6cf4ff', 6.2, 0.38);
+            this.spawnWorldPopup(this.tmpVec, `CHAIN ×${this.energyChain}! +${chainPts}`, '#6cf4ff');
+          }
         }
       }
 
@@ -1511,6 +1807,8 @@ export class GameEngine {
         ) {
           ring.passed = true;
           ring.mesh.visible = false;
+          this.ringsPassedThisRun++;
+          this.recordPerfectAction();
           this.bumpCombo();
           const pts = Math.round(180 * this.combo * modeDef.scoreMul);
           this.score += pts;
@@ -1523,6 +1821,22 @@ export class GameEngine {
           this.particles.burst(this.tmpVec, 16, '#ffe066', 12, 3, 0.95, 0.45);
           this.effects.spawnShockwave(this.tmpVec, '#ffe066', 7.4, 0.46);
           this.spawnWorldPopup(this.tmpVec, `SKY RING +${pts}`, '#ffe066');
+        }
+      }
+
+      for (const gate of chunk.routeGates) {
+        if (gate.passed) continue;
+        if (Math.abs(pz - gate.worldZ) < 2.2 && Math.abs(px - gate.worldX) < gate.halfW) {
+          gate.passed = true;
+          this.tmpVec.set(gate.worldX, 2.2, gate.worldZ);
+          if (gate.kind === 'fast') {
+            this.spawnWorldPopup(this.tmpVec, 'FAST SKYWAY!', '#ff4ca6');
+            this.audio.playBoostPad();
+          } else if (gate.kind === 'shards') {
+            this.spawnWorldPopup(this.tmpVec, 'SHARD ROUTE!', '#ffcb42');
+          } else {
+            this.spawnWorldPopup(this.tmpVec, 'SAFE LANE', '#2be69a');
+          }
         }
       }
 
@@ -1601,6 +1915,9 @@ export class GameEngine {
 
           if (this.shieldTimer > 0) {
             this.shieldTimer = 0;
+            this.shieldHitsThisRun++;
+            this.perfectStreak = 0;
+            this.perfectTier = 0;
             this.invulnTimer = 1.65;
             this.perfMomentum = Math.max(0, this.perfMomentum - 0.26);
             if (modeDef.autoShield) this.autoShieldCooldown = 8.0;
@@ -1611,6 +1928,35 @@ export class GameEngine {
             this.triggerFlash('#4ef2ff', 0.42);
             this.audio.playShieldBreak();
             this.pushToast('SHIELD SAVED!', undefined, 'powerup');
+            continue;
+          }
+
+          // Emergency Eject: 1 dramatic recovery launch per run before Game Over!
+          if (!this.tutorialActive && this.ejectReady) {
+            this.ejectReady = false;
+            this.ejectUsed = true;
+            this.invulnTimer = 2.4;
+            this.velY = 17.5;
+            this.isGrounded = false;
+            this.combo = 1;
+            this.comboTimer = 0;
+            this.perfectStreak = 0;
+            this.perfectTier = 0;
+            this.energyChain = 0;
+            this.energyChainTimer = 0;
+            this.perfMomentum = Math.max(0, this.perfMomentum - 0.35);
+            this.hitstopTimer = 0.07;
+            this.camShake = 0.72;
+            this.triggerFlash('#ffbe3b', 0.52);
+            this.audio.playEject();
+            for (const c of this.track.chunks) {
+              for (const nearObs of c.obstacles) {
+                if (!nearObs.destroyed && Math.abs(nearObs.worldZ - pz) < 18) {
+                  this.clearObstacleNoReward(nearObs, '#ffbe3b');
+                }
+              }
+            }
+            this.pushToast('EMERGENCY EJECT!', '1/1 SAVE USED', 'boost');
             continue;
           }
 
@@ -1633,6 +1979,8 @@ export class GameEngine {
           o.nearMissed = true;
           this.lastNearMissZ = o.worldZ;
           this.nearMisses++;
+          this.replayHighlightTime = this.replayRunTime;
+          this.recordPerfectAction();
           this.perfMomentum = Math.min(1, this.perfMomentum + 0.02);
           this.bumpCombo();
           const bonus = Math.round(CONFIG.NEARMISS_SCORE * this.combo * modeDef.scoreMul);
@@ -1691,6 +2039,20 @@ export class GameEngine {
     this.combo = Math.min(CONFIG.MAX_COMBO, this.combo + 1);
     this.maxCombo = Math.max(this.maxCombo, this.combo);
     this.comboTimer = CONFIG.COMBO_DURATION;
+  }
+
+  private recordPerfectAction(): void {
+    if (this.tutorialActive) return;
+    this.perfectStreak++;
+    const nextTier = Math.floor(this.perfectStreak / 3);
+    if (nextTier > this.perfectTier) {
+      this.perfectTier = Math.min(4, nextTier);
+      this.maxPerfectTier = Math.max(this.maxPerfectTier, this.perfectTier);
+      this.audio.playPerfectTier();
+      this.tmpVec.set(this.playerX, this.playerY + 1.1, this.playerZ);
+      this.effects.spawnShockwave(this.tmpVec, '#2be69a', 7.2, 0.44);
+      this.pushToast(`PERFECT FLIGHT ×${this.perfectTier}`, `+${Math.min(3, this.perfectTier) * 15}% SCORE`, 'medal');
+    }
   }
 
   private triggerCrash(): void {
@@ -1789,6 +2151,31 @@ export class GameEngine {
       this.save.stats.totalShards += achBonus;
     }
 
+    // Evaluate newly completed Flight Contracts (zero-DB skill missions)
+    const runContractStats = {
+      distance: dist,
+      shieldHits: this.shieldHitsThisRun,
+      ejectUsed: this.ejectUsed,
+      maxEnergyChain: this.maxEnergyChain,
+      sonicZonesCleared: this.sonicZonesCleared,
+      maxPerfectTier: this.maxPerfectTier,
+      ringsPassed: this.ringsPassedThisRun,
+    };
+    let contractBonus = 0;
+    for (const fc of FLIGHT_CONTRACTS) {
+      if (this.save.completedContracts.includes(fc.id)) continue;
+      if (fc.check(runContractStats)) {
+        this.save.completedContracts = [...this.save.completedContracts, fc.id];
+        contractBonus += fc.reward;
+        this.contractsClearedThisRun++;
+        this.pushToast('CONTRACT CLEAR!', `${fc.title} +◆${fc.reward}`, 'medal');
+      }
+    }
+    if (contractBonus > 0) {
+      this.save.shardBank += contractBonus;
+      this.save.stats.totalShards += contractBonus;
+    }
+
     persistSave(this.save);
     this.callbacks.onSaveChanged(this.save);
 
@@ -1797,6 +2184,53 @@ export class GameEngine {
     this.particles.burst(this.tmpVec, 20, '#fff2c2', 14, 10, 0.9, 0.6);
     this.effects.spawnShockwave(this.tmpVec, '#ff5e5b', 11, 0.65);
     this.emitHud();
+  }
+
+  private stepReplay(dt: number): void {
+    const frames = this.replayFrames;
+    if (frames.length < 2) {
+      this.exitReplay();
+      return;
+    }
+    const maxT = frames[frames.length - 1].t;
+    this.replayElapsed += dt * (this.replaySlowMo ? 0.45 : 1.0);
+    if (this.replayElapsed >= maxT) {
+      this.replayElapsed = 0;
+      this.effects.reset(frames[0].x, frames[0].y, frames[0].z);
+      this.track.reset(true, false, getModeDef(this.save.selectedMode).theme, frames[0].z);
+    }
+
+    let idx = 0;
+    while (idx < frames.length - 2 && frames[idx + 1].t < this.replayElapsed) idx++;
+    const f0 = frames[idx];
+    const f1 = frames[idx + 1];
+    const span = Math.max(0.001, f1.t - f0.t);
+    const a = THREE.MathUtils.clamp((this.replayElapsed - f0.t) / span, 0, 1);
+
+    this.playerX = THREE.MathUtils.lerp(f0.x, f1.x, a);
+    this.playerY = THREE.MathUtils.lerp(f0.y, f1.y, a);
+    this.playerZ = THREE.MathUtils.lerp(f0.z, f1.z, a);
+    this.replaySpeedKmh = Math.round(THREE.MathUtils.lerp(f0.speedKmh, f1.speedKmh, a));
+    this.replayScore = Math.round(THREE.MathUtils.lerp(f0.score, f1.score, a));
+
+    this.glider.root.position.set(this.playerX, this.playerY, this.playerZ);
+    this.glider.body.visible = true;
+    this.glider.body.rotation.z = THREE.MathUtils.lerp(f0.bank, f1.bank, a);
+    this.glider.body.rotation.x = THREE.MathUtils.lerp(f0.pitch, f1.pitch, a);
+    this.glider.body.rotation.y = this.glider.body.rotation.z * 0.25;
+    const sqY = f0.duck ? 0.54 : 1.0;
+    this.glider.body.scale.set(f0.duck ? 1.18 : 1.0, sqY, 1.0);
+    this.glider.shadowBlob.position.set(this.playerX, 0.06, this.playerZ);
+    this.glider.shieldAura.visible = f0.shield;
+    this.glider.overdriveRing.visible = f0.overdrive;
+
+    this.glider.body.updateWorldMatrix(true, false);
+    this.tmpLeftTip.copy(this.glider.wingtipLeftLocal).applyMatrix4(this.glider.body.matrixWorld);
+    this.tmpRightTip.copy(this.glider.wingtipRightLocal).applyMatrix4(this.glider.body.matrixWorld);
+    this.effects.update(dt, this.tmpLeftTip, this.tmpRightTip, f0.overdrive ? 1.0 : 0.45, this.resolveTrailHex(dt));
+
+    this.track.update(this.playerZ, this.elapsed, true);
+    this.audio.updateAmbient(dt, true, 0.45, f0.overdrive, 1);
   }
 
   private stepGameOver(dt: number): void {
@@ -1864,6 +2298,18 @@ export class GameEngine {
       this.currentBiome.hemiSky.lerp(this.todTargetHemi.set('#3b5b9e'), 0.7);
     }
 
+    // Dynamic Weather lighting tint (storm darkening & sandstorm warm haze)
+    if (this.weatherEvent === 'storm') {
+      this.currentBiome.skyTop.lerp(this.weatherMistColor.set('#0f1b33'), 0.55);
+      this.currentBiome.skyMid.lerp(this.weatherMistColor.set('#22324d'), 0.5);
+      this.currentBiome.fogColor.lerp(this.weatherMistColor.set('#2d4059'), 0.5);
+      this.currentBiome.fogDensity = Math.max(this.currentBiome.fogDensity, 0.0048);
+    } else if (this.weatherEvent === 'sandstorm') {
+      this.currentBiome.fogColor.lerp(this.weatherMistColor.set('#e0a96a'), 0.62);
+      this.currentBiome.skyHorizon.lerp(this.weatherMistColor.set('#d99b59'), 0.58);
+      this.currentBiome.fogDensity = Math.max(this.currentBiome.fogDensity * 1.48, 0.0056);
+    }
+
     // Drive curved-world shader uniforms smoothly
     const curveOn = this.save.settings.curvedHorizon && this.save.settings.graphics !== 'balanced';
     const curveTarget = this.mode === 'menu' && this.page === 'hangar' ? 0 : curveOn ? 0.00054 : 0;
@@ -1874,7 +2320,8 @@ export class GameEngine {
     );
     worldCurveUniforms.uCurveOriginZ.value = this.playerZ;
     worldCurveUniforms.uMistColor.value.copy(this.currentBiome.fogColor);
-    worldCurveUniforms.uMistStrength.value = this.currentBiome.id === 'dusk' ? 0.38 : this.currentBiome.id === 'sunset' ? 0.32 : 0.26;
+    const baseMist = this.currentBiome.id === 'dusk' ? 0.38 : this.currentBiome.id === 'sunset' ? 0.32 : 0.26;
+    worldCurveUniforms.uMistStrength.value = this.weatherEvent === 'sandstorm' ? 0.55 : baseMist;
     worldCurveUniforms.uSunScatterColor.value.copy(this.currentBiome.sunColor);
     worldCurveUniforms.uSunDir.value.copy(this.skyAndWater.sunDirection);
     worldCurveUniforms.uWindTime.value = this.elapsed;
@@ -1889,7 +2336,7 @@ export class GameEngine {
     if (nextEnv) this.scene.environment = nextEnv;
 
     this.applyBiomeMaterials();
-    this.skyAndWater.update(dt, this.elapsed, this.playerZ, this.currentBiome, modeDef.theme);
+    this.skyAndWater.update(dt, this.elapsed, this.playerZ, this.currentBiome, modeDef.theme, this.weatherEvent, this.weatherDir);
 
     const sunDir = this.skyAndWater.sunDirection;
     this.sunLight.position.set(
@@ -2007,11 +2454,37 @@ export class GameEngine {
         this.camPos.lerp(this.tmpTargetPos, Math.min(1, dt * 4));
         this.camLook.lerp(this.tmpLook, Math.min(1, dt * 5));
       }
+    } else if (this.mode === 'replay') {
+      if (this.replayCamera === 'side') {
+        this.tmpTargetPos.set(this.playerX + 9.2, this.playerY + 2.6, this.playerZ + 1.8);
+        this.tmpLook.set(this.playerX, this.playerY + 0.4, this.playerZ - 1.5);
+      } else if (this.replayCamera === 'top') {
+        this.tmpTargetPos.set(this.playerX, this.playerY + 18.5, this.playerZ + 6.5);
+        this.tmpLook.set(this.playerX, this.playerY, this.playerZ - 4.0);
+      } else if (this.replayCamera === 'orbit') {
+        const ang = this.elapsed * 0.65;
+        this.tmpTargetPos.set(this.playerX + Math.sin(ang) * 11.2, this.playerY + 4.4, this.playerZ + Math.cos(ang) * 11.2);
+        this.tmpLook.set(this.playerX, this.playerY + 0.4, this.playerZ - 1.5);
+      } else {
+        this.tmpTargetPos.set(this.playerX * 0.72, this.playerY + 4.4, this.playerZ + 10.2);
+        this.tmpLook.set(this.playerX * 0.5, this.playerY + 1.1, this.playerZ - 16);
+      }
+      this.camPos.lerp(this.tmpTargetPos, Math.min(1, dt * 6));
+      this.camLook.lerp(this.tmpLook, Math.min(1, dt * 7));
     } else if (this.mode === 'gameover') {
       this.tmpTargetPos.set(this.playerX + 4.8, this.playerY + 5.6, this.playerZ + 13.5 + camPull * 0.45);
       this.tmpLook.set(this.playerX, this.playerY + 0.5, this.playerZ - 2);
       this.camPos.lerp(this.tmpTargetPos, Math.min(1, dt * 3.5));
       this.camLook.lerp(this.tmpLook, Math.min(1, dt * 4));
+    } else if (this.mode === 'playing' && this.viewMode === 'cockpit') {
+      // Exhilarating nose-mounted First-Person Cockpit camera right inside the canopy!
+      const eyeY = this.playerY + (this.duckTimer > 0 ? 0.14 : 0.52);
+      this.camPos.set(this.playerX, eyeY, this.playerZ - 0.55);
+      this.camLook.set(
+        this.playerX + this.latVelSmooth * 0.08,
+        eyeY - 0.12 + THREE.MathUtils.clamp(this.velY * 0.04, -0.5, 0.5),
+        this.playerZ - 28,
+      );
     } else if (this.launchSwoopTimer > 0) {
       // Exciting swooping front-3/4 launch camera pulling smoothly behind thrusters
       const swoopT = 1 - this.launchSwoopTimer / 0.78;
@@ -2051,7 +2524,9 @@ export class GameEngine {
 
     // Subtle cinematic Dutch horizon bank when carving lanes at high speed
     const targetRoll =
-      this.mode === 'playing' ? THREE.MathUtils.clamp(-this.latVelSmooth * 0.0022, -0.052, 0.052) : 0;
+      this.mode === 'playing'
+        ? THREE.MathUtils.clamp(-this.latVelSmooth * (this.viewMode === 'cockpit' ? 0.0045 : 0.0022), -0.1, 0.1)
+        : 0;
     this.camRoll = THREE.MathUtils.lerp(this.camRoll, targetRoll, Math.min(1, dt * 9));
     this.camera.up.set(Math.sin(this.camRoll), Math.cos(this.camRoll), 0);
 
@@ -2171,12 +2646,12 @@ export class GameEngine {
       mode: this.mode,
       page: this.page,
       trackMode: this.save.selectedMode,
-      score: Math.round(this.score),
+      score: this.mode === 'replay' ? this.replayScore : Math.round(this.score),
       bestScore: Math.max(this.save.bestScores[this.save.selectedMode], Math.round(this.score)),
       isNewBest: this.isNewBest,
       medal: this.lastMedal,
       distance: Math.floor(this.distance),
-      speedKmh: Math.round(this.currentSpeed * 3.6),
+      speedKmh: this.mode === 'replay' ? this.replaySpeedKmh : Math.round(this.currentSpeed * 3.6),
       speedRatio01,
       flowLabel,
       perfMomentum01: this.perfMomentum,
@@ -2207,6 +2682,27 @@ export class GameEngine {
       flashColor: this.flashColor,
       speedIntensity,
       autoShieldCooldown: this.autoShieldCooldown,
+      viewMode: this.viewMode,
+      hazardAlert: this.hazardAlert,
+      playerBankDeg: Math.round(THREE.MathUtils.radToDeg(this.glider.body.rotation.z)),
+      weatherEvent: this.weatherEvent,
+      weatherDir: this.weatherDir,
+      weatherTimeLeft: this.weatherTimer,
+      replayAvailable: this.replayFrames.length >= 10,
+      replayProgress01:
+        this.replayFrames.length > 1
+          ? THREE.MathUtils.clamp(this.replayElapsed / Math.max(0.001, this.replayFrames[this.replayFrames.length - 1].t), 0, 1)
+          : 0,
+      replayCamera: this.replayCamera,
+      replaySlowMo: this.replaySlowMo,
+      replayHasHighlight: this.replayHighlightTime !== null,
+      energyChain: this.energyChain,
+      energyChainTimer01: this.energyChain > 0 ? THREE.MathUtils.clamp(this.energyChainTimer / 1.65, 0, 1) : 0,
+      sonicZoneActive: this.sonicZoneActive,
+      perfectStreak: this.perfectStreak,
+      perfectTier: this.perfectTier,
+      ejectReady: this.ejectReady,
+      contractsClearedThisRun: this.contractsClearedThisRun,
     });
   }
 

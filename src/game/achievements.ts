@@ -94,3 +94,66 @@ export function getDailyChallenge(): DailyChallengeDef {
     reward: 120,
   };
 }
+
+export interface ContractRunStats {
+  distance: number;
+  shieldHits: number;
+  ejectUsed: boolean;
+  maxEnergyChain: number;
+  sonicZonesCleared: number;
+  maxPerfectTier: number;
+  ringsPassed: number;
+}
+
+export interface FlightContractDef {
+  id: string;
+  title: string;
+  desc: string;
+  reward: number;
+  check: (run: ContractRunStats) => boolean;
+}
+
+export const FLIGHT_CONTRACTS: readonly FlightContractDef[] = [
+  {
+    id: 'no_shield_600',
+    title: 'Clean Airspace',
+    desc: 'Fly 600m with 0 shield hits',
+    reward: 140,
+    check: (r) => r.distance >= 600 && r.shieldHits === 0,
+  },
+  {
+    id: 'chain_10',
+    title: 'Energy Conductor',
+    desc: 'Hit Energy Chain ×10',
+    reward: 110,
+    check: (r) => r.maxEnergyChain >= 10,
+  },
+  {
+    id: 'sonic_2',
+    title: 'Mach Runner',
+    desc: 'Clear 2 Sonic Boom Zones',
+    reward: 120,
+    check: (r) => r.sonicZonesCleared >= 2,
+  },
+  {
+    id: 'perfect_3',
+    title: 'Flawless Rhythm',
+    desc: 'Reach Perfect Flight ×3',
+    reward: 130,
+    check: (r) => r.maxPerfectTier >= 3,
+  },
+  {
+    id: 'rings_3',
+    title: 'Sky Ring Ace',
+    desc: 'Pass 3 Sky Rings in one run',
+    reward: 100,
+    check: (r) => r.ringsPassed >= 3,
+  },
+  {
+    id: 'no_eject_900',
+    title: 'Iron Pilot',
+    desc: 'Fly 900m without Ejecting',
+    reward: 180,
+    check: (r) => r.distance >= 900 && !r.ejectUsed,
+  },
+];

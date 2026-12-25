@@ -406,6 +406,89 @@ export class SoundEngine {
     osc.stop(now + 0.34);
   }
 
+  public playThunder(): void {
+    if (!this.unlocked || !this.ctx || !this.masterGain || this.muted || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    src.loop = true;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(240, now);
+    filter.frequency.exponentialRampToValueAtTime(68, now + 0.95);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.24, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.05);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+    src.start(now);
+    src.stop(now + 1.08);
+  }
+
+  public playChainMilestone(step: number): void {
+    if (!this.unlocked || !this.ctx || !this.masterGain || this.muted) return;
+    const now = this.ctx.currentTime;
+    const root = Math.min(2.0, 1 + step * 0.14);
+    const freqs = [this.pentatonic[1] * root, this.pentatonic[3] * root, this.pentatonic[5] * root];
+    freqs.forEach((f, i) => {
+      if (!this.ctx || !this.masterGain) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + i * 0.045);
+      gain.gain.setValueAtTime(0.001, now + i * 0.045);
+      gain.gain.linearRampToValueAtTime(0.14, now + i * 0.045 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.24);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now + i * 0.045);
+      osc.stop(now + i * 0.045 + 0.26);
+    });
+  }
+
+  public playEject(): void {
+    if (!this.unlocked || !this.ctx || !this.masterGain || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(620, now + 0.18);
+    osc.frequency.exponentialRampToValueAtTime(90, now + 0.45);
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1800, now);
+    gain.gain.setValueAtTime(0.24, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.5);
+  }
+
+  public playPerfectTier(): void {
+    if (!this.unlocked || !this.ctx || !this.masterGain || this.muted) return;
+    const now = this.ctx.currentTime;
+    const chord = [this.pentatonic[0] * 2, this.pentatonic[2] * 2, this.pentatonic[4] * 2];
+    chord.forEach((f) => {
+      if (!this.ctx || !this.masterGain) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.09, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.45);
+    });
+  }
+
   public playNearMiss(): void {
     if (!this.unlocked || !this.ctx || !this.masterGain || this.muted) return;
     const now = this.ctx.currentTime;

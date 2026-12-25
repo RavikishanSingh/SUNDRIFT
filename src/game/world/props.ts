@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GameTextures } from '../textures';
-import { CONFIG, CraftId, LiveryDef, ObstacleKind, PowerUpType } from '../types';
+import { CONFIG, CraftId, LiveryDef, ObstacleKind, PowerUpType, RouteKind } from '../types';
 import { applyFoliageWind, applyWorldCurve } from './curveShader';
 
 export interface SharedMaterials {
@@ -47,6 +47,10 @@ export interface SharedMaterials {
   foamMat: THREE.MeshBasicMaterial;
   lampGlow: THREE.MeshBasicMaterial;
   guideStrip: THREE.MeshBasicMaterial;
+  sonicLaneMat: THREE.MeshBasicMaterial;
+  routeSafeMat: THREE.MeshBasicMaterial;
+  routeShardMat: THREE.MeshBasicMaterial;
+  routeFastMat: THREE.MeshBasicMaterial;
   bridgeApron: THREE.MeshStandardMaterial;
   barkMat: THREE.MeshStandardMaterial;
   cableMat: THREE.LineBasicMaterial;
@@ -321,6 +325,28 @@ export function createSharedMaterials(tex: GameTextures): SharedMaterials {
     transparent: true,
     opacity: 0.78,
   });
+  const sonicLaneMat = new THREE.MeshBasicMaterial({
+    color: '#ff4ca6',
+    transparent: true,
+    opacity: 0.34,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const routeSafeMat = new THREE.MeshBasicMaterial({
+    color: '#2be69a',
+    transparent: true,
+    opacity: 0.9,
+  });
+  const routeShardMat = new THREE.MeshBasicMaterial({
+    color: '#ffcb42',
+    transparent: true,
+    opacity: 0.92,
+  });
+  const routeFastMat = new THREE.MeshBasicMaterial({
+    color: '#ff4ca6',
+    transparent: true,
+    opacity: 0.92,
+  });
   const bridgeApron = new THREE.MeshStandardMaterial({
     color: '#344154',
     map: tex.hullMetal,
@@ -349,6 +375,7 @@ export function createSharedMaterials(tex: GameTextures): SharedMaterials {
     shard, shardRing, shieldOrb, magnetCore, overdriveCore, whiteTrim,
     droneCore, strobeAmber, laserBeam, laserCore, warnEdgeJump, warnEdgeDodge,
     warnEdgeLaser, scannerCone, archBeam, foamMat, lampGlow, guideStrip,
+    sonicLaneMat, routeSafeMat, routeShardMat, routeFastMat,
     bridgeApron, barkMat, cableMat,
   ];
   for (const m of curvedList) applyWorldCurve(m);
@@ -366,6 +393,7 @@ export function createSharedMaterials(tex: GameTextures): SharedMaterials {
     shard, shardRing, shieldOrb, magnetCore, overdriveCore, whiteTrim,
     droneCore, strobeAmber, laserBeam, laserCore, warnEdgeJump, warnEdgeDodge,
     warnEdgeLaser, scannerCone, archBeam, foamMat, lampGlow, guideStrip,
+    sonicLaneMat, routeSafeMat, routeShardMat, routeFastMat,
     bridgeApron, barkMat, cableMat,
     hullTex: tex.hullMetal,
     hullBump: tex.hullBump,
@@ -1772,6 +1800,11 @@ const SHARED_GEO = {
   skyRingOuter: markShared(new THREE.TorusGeometry(2.15, 0.14, 10, 32)),
   skyRingInner: markShared(new THREE.TorusGeometry(1.78, 0.055, 8, 28)),
   boostPad: markShared(new THREE.PlaneGeometry(3.05, 8.8)),
+  sonicFloor: markShared(new THREE.PlaneGeometry(3.15, 22)),
+  sonicRail: markShared(new THREE.BoxGeometry(0.14, 0.95, 22)),
+  sonicChevron: markShared(new THREE.BoxGeometry(2.35, 0.08, 0.34)),
+  routePillar: markShared(new THREE.BoxGeometry(0.18, 4.35, 0.18)),
+  routeBar: markShared(new THREE.BoxGeometry(3.18, 0.34, 0.24)),
   crateMain: markShared(new THREE.BoxGeometry(2.1, 1.92, 2.1)),
   crateCollar: markShared(new THREE.BoxGeometry(2.22, 0.22, 2.22)),
   crateTop: markShared(new THREE.BoxGeometry(1.26, 1.12, 1.26)),
@@ -1937,6 +1970,45 @@ export function buildBoostPadMesh(mats: SharedMaterials): THREE.Mesh {
   pad.rotation.x = -Math.PI / 2;
   pad.position.y = 0.055;
   return pad;
+}
+
+/** High-energy Sonic Boom speed-lane tunnel strip granting 2× score & speed burst! */
+export function buildSonicZoneMesh(mats: SharedMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const floor = new THREE.Mesh(SHARED_GEO.sonicFloor, mats.sonicLaneMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.08;
+  g.add(floor);
+
+  for (const side of [-1, 1]) {
+    const rail = new THREE.Mesh(SHARED_GEO.sonicRail, mats.guideStrip);
+    rail.position.set(side * 1.62, 0.48, 0);
+    g.add(rail);
+  }
+  const bars: THREE.Mesh[] = [];
+  for (let i = 0; i < 4; i++) {
+    const bar = new THREE.Mesh(SHARED_GEO.sonicChevron, i % 2 === 0 ? mats.routeFastMat : mats.guideStrip);
+    bar.position.set(0, 0.12, 7.5 - i * 5.0);
+    g.add(bar);
+    bars.push(bar);
+  }
+  g.userData.chevrons = bars;
+  return g;
+}
+
+/** Overhead color-coded Branching Skyway lane header (SAFE emerald / SHARDS gold / FAST magenta). */
+export function buildRouteGateMesh(kind: RouteKind, mats: SharedMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const barMat = kind === 'safe' ? mats.routeSafeMat : kind === 'shards' ? mats.routeShardMat : mats.routeFastMat;
+  for (const side of [-1, 1]) {
+    const post = new THREE.Mesh(SHARED_GEO.routePillar, mats.steelTrim);
+    post.position.set(side * 1.56, 2.18, 0);
+    g.add(post);
+  }
+  const topBar = new THREE.Mesh(SHARED_GEO.routeBar, barMat);
+  topBar.position.set(0, 4.35, 0);
+  g.add(topBar);
+  return g;
 }
 
 export function buildRampWithDeck(deckLength: number, mats: SharedMaterials): THREE.Group {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CONFIG, ObstacleKind, PowerUpType, TrackTheme } from '../types';
+import { CONFIG, ObstacleKind, PowerUpType, RouteKind, TrackTheme } from '../types';
 import {
   buildArcDeTriomphe,
   buildBambooGrove,
@@ -65,9 +65,11 @@ import {
   buildRampWithDeck,
   buildRoadsideTree,
   buildRockArch,
+  buildRouteGateMesh,
   buildShardMesh,
   buildSkyRingMesh,
   buildSolarArray,
+  buildSonicZoneMesh,
   buildTrackSegmentMesh,
   buildWindTurbine,
   SharedMaterials,
@@ -140,6 +142,25 @@ export interface ActiveSkyRing {
   passed: boolean;
 }
 
+export interface ActiveSonicZone {
+  mesh: THREE.Group;
+  worldX: number;
+  worldZ: number;
+  halfW: number;
+  halfD: number;
+  entered: boolean;
+  cleared: boolean;
+}
+
+export interface ActiveRouteGate {
+  mesh: THREE.Group;
+  kind: RouteKind;
+  worldX: number;
+  worldZ: number;
+  halfW: number;
+  passed: boolean;
+}
+
 export interface TrackChunk {
   index: number;
   group: THREE.Group;
@@ -154,6 +175,8 @@ export interface TrackChunk {
   boostPads: ActiveBoostPad[];
   ramps: ActiveRamp[];
   skyRings: ActiveSkyRing[];
+  sonicZones: ActiveSonicZone[];
+  routeGates: ActiveRouteGate[];
 }
 
 export class TrackManager {
@@ -182,7 +205,7 @@ export class TrackManager {
     }
   }
 
-  public reset(isTitleAutopilot = false, isTutorial = false, theme?: TrackTheme): void {
+  public reset(isTitleAutopilot = false, isTutorial = false, theme?: TrackTheme, startZ = 0): void {
     if (theme) this.theme = theme;
     this.tutorialChunks = isTutorial;
     for (const chunk of this.chunks) {
@@ -191,8 +214,9 @@ export class TrackManager {
     }
     this.chunks.length = 0;
     this.nextObstacleId = 1;
-    this.nextChunkIndex = -CONFIG.VISIBLE_BEHIND;
-    this.lastPowerUpChunk = -4;
+    const baseChunk = Math.max(0, Math.floor(-startZ / CONFIG.CHUNK_LENGTH));
+    this.nextChunkIndex = baseChunk - CONFIG.VISIBLE_BEHIND;
+    this.lastPowerUpChunk = baseChunk - 4;
     this.lastPatternIdx = -1;
 
     for (let i = 0; i < CONFIG.CHUNK_COUNT; i++) {
@@ -248,6 +272,15 @@ export class TrackManager {
       for (const ring of chunk.skyRings) {
         if (ring.passed) continue;
         ring.mesh.rotation.z = elapsed * 2.2;
+      }
+
+      for (const zone of chunk.sonicZones) {
+        const bars = zone.mesh.userData.chevrons as THREE.Mesh[] | undefined;
+        if (!bars) continue;
+        for (let i = 0; i < bars.length; i++) {
+          const wave = 0.65 + 0.55 * Math.sin(elapsed * 12 + i * 1.4);
+          bars[i].scale.set(wave, 1, 1);
+        }
       }
 
       // Animate obstacle details (strobes, beacons, rotors, drones, plasma lasers)
@@ -314,6 +347,8 @@ export class TrackManager {
       boostPads: [],
       ramps: [],
       skyRings: [],
+      sonicZones: [],
+      routeGates: [],
     };
   }
 
@@ -343,6 +378,8 @@ export class TrackManager {
     chunk.boostPads = [];
     chunk.ramps = [];
     chunk.skyRings = [];
+    chunk.sonicZones = [];
+    chunk.routeGates = [];
   }
 
   private populateChunk(chunk: TrackChunk, isTitleAutopilot: boolean): void {
@@ -393,6 +430,12 @@ export class TrackManager {
 
     if (isTitleAutopilot) {
       this.buildScenicDemoPattern(chunk, chunkBaseZ);
+      return;
+    }
+
+    // Branching Skyway Routes: Safe (emerald) vs Shard-Rich (gold) vs Elevated Fast (magenta)
+    if (idx === 3 || (idx > 3 && idx % 5 === 3)) {
+      this.patternBranchingRoutes(chunk, chunkBaseZ);
       return;
     }
 
@@ -468,6 +511,12 @@ export class TrackManager {
         worldZ: chunkBaseZ - 18,
         passed: false,
       });
+    }
+
+    // Risk/Reward Sonic Boom Zone (2× score & speed lane!) every 3 chunks
+    if (idx >= 2 && idx % 3 === 1) {
+      const sonicLane = this.findSafeLaneAtZ(chunk, chunkBaseZ, -4);
+      this.addSonicZone(chunk, chunkBaseZ, sonicLane, -4);
     }
   }
 
@@ -608,6 +657,76 @@ export class TrackManager {
     this.addDrone(chunk, baseZ, 0, 2, -16, 2.3);
     this.addObstacle(chunk, baseZ, 1, 8, 'laserGate');
     this.addBoostPad(chunk, baseZ, 1, 18);
+  }
+
+  private patternBranchingRoutes(chunk: TrackChunk, baseZ: number): void {
+    // Rotate which lane carries Safe / Shards / Fast skyway so splits stay fresh!
+    const perm = (chunk.index % 3 === 0 ? [0, 1, 2] : chunk.index % 3 === 1 ? [2, 0, 1] : [1, 2, 0]) as [
+      number,
+      number,
+      number,
+    ];
+    const [safeLane, shardLane, fastLane] = perm;
+    const gateZ = 22;
+
+    this.addRouteGate(chunk, baseZ, safeLane, gateZ, 'safe');
+    this.addRouteGate(chunk, baseZ, shardLane, gateZ, 'shards');
+    this.addRouteGate(chunk, baseZ, fastLane, gateZ, 'fast');
+
+    // SAFE route: clean lane with gentle shard ribbon
+    this.addShardLine(chunk, baseZ, safeLane, 10, -14, 1.35, 4);
+
+    // SHARDS route: golden jackpot double-ribbon + low jump arc
+    this.addShardLine(chunk, baseZ, shardLane, 14, -4, 1.35, 5);
+    this.addObstacle(chunk, baseZ, shardLane, -14, 'barrierLow');
+    this.addShardArc(chunk, baseZ, shardLane, -14, 4.1, 4);
+
+    // FAST route: elevated sky-bridge ramp + elevated Sonic Boom Zone + Sky Ring + Boost Pad
+    this.addBoostPad(chunk, baseZ, fastLane, 17);
+    this.addRampBridge(chunk, baseZ, fastLane, 8, 22);
+    this.addSonicZone(chunk, baseZ, fastLane, -12.5, CONFIG.DECK_HEIGHT);
+    const ringMesh = buildSkyRingMesh(this.mats);
+    const rx = CONFIG.LANE_OFFSETS[fastLane];
+    ringMesh.position.set(rx, CONFIG.DECK_HEIGHT + 2.1, -18);
+    chunk.content.add(ringMesh);
+    chunk.skyRings.push({
+      mesh: ringMesh,
+      worldX: rx,
+      worldY: CONFIG.DECK_HEIGHT + 2.1,
+      worldZ: baseZ - 18,
+      passed: false,
+    });
+  }
+
+  private addSonicZone(chunk: TrackChunk, baseZ: number, lane: number, localZ: number, y = 0): void {
+    const mesh = buildSonicZoneMesh(this.mats);
+    const x = CONFIG.LANE_OFFSETS[lane];
+    mesh.position.set(x, y, localZ);
+    chunk.content.add(mesh);
+    chunk.sonicZones.push({
+      mesh,
+      worldX: x,
+      worldZ: baseZ + localZ,
+      halfW: 1.75,
+      halfD: 11.2,
+      entered: false,
+      cleared: false,
+    });
+  }
+
+  private addRouteGate(chunk: TrackChunk, baseZ: number, lane: number, localZ: number, kind: RouteKind): void {
+    const mesh = buildRouteGateMesh(kind, this.mats);
+    const x = CONFIG.LANE_OFFSETS[lane];
+    mesh.position.set(x, 0, localZ);
+    chunk.content.add(mesh);
+    chunk.routeGates.push({
+      mesh,
+      kind,
+      worldX: x,
+      worldZ: baseZ + localZ,
+      halfW: 1.7,
+      passed: false,
+    });
   }
 
   private findSafeLaneAtZ(chunk: TrackChunk, baseZ: number, localZ: number): number {

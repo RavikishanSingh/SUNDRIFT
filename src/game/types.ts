@@ -1,6 +1,16 @@
 export type AppPage = 'home' | 'hangar' | 'tracks' | 'guide' | 'settings';
 
-export type GameMode = 'menu' | 'playing' | 'paused' | 'gameover';
+export type GameMode = 'menu' | 'playing' | 'paused' | 'gameover' | 'replay';
+
+export type CameraViewMode = 'chase' | 'cockpit';
+
+export type ReplayCameraMode = 'chase' | 'side' | 'top' | 'orbit';
+
+export type WeatherEventId = 'clear' | 'crosswind' | 'storm' | 'sandstorm' | 'meteors';
+
+export type HazardAlertKind = 'none' | 'jump' | 'dodge' | 'duck' | 'smash';
+
+export type RouteKind = 'safe' | 'shards' | 'fast';
 
 export type TrackModeId = 'classic' | 'sunset' | 'zen' | 'newyork' | 'london' | 'india';
 
@@ -173,6 +183,7 @@ export interface PlayerSave {
   topRuns: RunRecord[];
   challenges: ActiveChallenge[];
   unlockedAchievements: string[];
+  completedContracts: string[];
   citiesPlayed: TrackModeId[];
   dailyClaimedDate: string;
   tutorialCompleted: boolean;
@@ -218,6 +229,24 @@ export interface HudSnapshot {
   flashColor: string;
   speedIntensity: number;
   autoShieldCooldown: number;
+  viewMode: CameraViewMode;
+  hazardAlert: HazardAlertKind;
+  playerBankDeg: number;
+  weatherEvent: WeatherEventId;
+  weatherDir: -1 | 0 | 1;
+  weatherTimeLeft: number;
+  replayAvailable: boolean;
+  replayProgress01: number;
+  replayCamera: ReplayCameraMode;
+  replaySlowMo: boolean;
+  replayHasHighlight: boolean;
+  energyChain: number;
+  energyChainTimer01: number;
+  sonicZoneActive: boolean;
+  perfectStreak: number;
+  perfectTier: number;
+  ejectReady: boolean;
+  contractsClearedThisRun: number;
 }
 
 export const CRAFTS: readonly CraftDef[] = [

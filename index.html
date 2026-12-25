@@ -107,6 +107,7 @@
             <span id="hud-biome-next" class="bp-next">TOKYO</span>
           </div>
           <div id="mobile-track-pill" class="mobile-track-pill glass-dark">TOKYO · SHIBUYA</div>
+          <div id="weather-pill" class="weather-pill hidden">CROSSWIND</div>
           <div class="powerups-row" id="hud-powerups"></div>
         </div>
 
@@ -117,6 +118,11 @@
             </svg>
             <span id="hud-shards">0</span>
           </div>
+          <button id="btn-cam-view" class="icon-btn glass-dark" type="button" aria-label="Switch camera view" title="Cockpit / Chase View (C)">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5C7 5 2.7 8.1 1 12.5 2.7 16.9 7 20 12 20s9.3-3.1 11-7.5C21.3 8.1 17 5 12 5zm0 12a4.5 4.5 0 110-9 4.5 4.5 0 010 9zm0-7a2.5 2.5 0 100 5 2.5 2.5 0 000-5z" fill="currentColor"/>
+            </svg>
+          </button>
           <button id="btn-mute" class="icon-btn glass-dark" type="button" aria-label="Toggle audio" title="Mute / Unmute (M)">
             <svg id="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4.03v8.05A4.5 4.5 0 0 0 16.5 12zm2.5 0a7 7 0 0 0-3.5-6.06v2.26A5 5 0 0 1 17 12a5 5 0 0 1-1.5 3.8v2.26A7 7 0 0 0 19 12z" fill="currentColor" />
@@ -132,6 +138,43 @@
           </button>
         </div>
       </header>
+
+      <!-- First-Person Cockpit Glass Canopy HUD Overlay -->
+      <div id="cockpit-hud" class="cockpit-hud hidden" aria-hidden="true">
+        <div class="canopy-strut left"></div>
+        <div class="canopy-strut right"></div>
+        <div id="cockpit-reticle" class="cockpit-reticle">
+          <span class="ret-wing"></span>
+          <span class="ret-dot"></span>
+          <span class="ret-wing"></span>
+        </div>
+        <div id="cockpit-alert" class="cockpit-alert hidden">JUMP</div>
+        <div class="cockpit-dash">
+          <div class="dash-cell"><small>SPD</small><strong id="cp-speed">0</strong><em>KM/H</em></div>
+          <div class="dash-cell"><small>BST</small><strong id="cp-boost">0%</strong></div>
+          <div class="dash-cell"><small>DIST</small><strong id="cp-dist">0m</strong></div>
+          <div class="dash-cell"><small>CMB</small><strong id="cp-combo">×1</strong></div>
+        </div>
+      </div>
+
+      <!-- Cinematic Replay Transport Bar -->
+      <div id="replay-bar" class="replay-bar glass-panel-dark hidden" role="region" aria-label="Replay controls">
+        <div class="replay-top-row">
+          <span class="replay-badge">REPLAY</span>
+          <strong id="replay-score-live">0</strong>
+          <span id="replay-speed-live" class="replay-spd">0 KM/H</span>
+          <button id="btn-replay-slow" class="cam-pill" type="button">0.5×</button>
+          <button id="btn-replay-highlight" class="cam-pill" type="button">HIGHLIGHT</button>
+          <button id="btn-replay-exit" class="replay-exit-btn" type="button">EXIT</button>
+        </div>
+        <div class="replay-scrub"><span id="replay-progress-fill"></span></div>
+        <div class="replay-cams-row" role="group" aria-label="Replay cameras">
+          <button class="cam-pill active" type="button" data-rcam="orbit">ORBIT</button>
+          <button class="cam-pill" type="button" data-rcam="chase">CHASE</button>
+          <button class="cam-pill" type="button" data-rcam="side">SIDE</button>
+          <button class="cam-pill" type="button" data-rcam="top">TOP</button>
+        </div>
+      </div>
 
       <!-- Bottom Solar Boost Bar + Mobile Thumb Controls -->
       <div id="boost-bar-wrap" class="boost-wrap hidden">
@@ -704,6 +747,8 @@
                 <div class="stats-grid career-grid" id="career-stats-grid"></div>
                 <h3 class="sub-h3">DAILY</h3>
                 <div id="daily-challenge-box" class="daily-card"></div>
+                <h3 class="sub-h3">FLIGHT CONTRACTS <em id="contracts-count">0/6</em></h3>
+                <div id="contracts-list" class="ach-grid"></div>
                 <h3 class="sub-h3">TOP 5</h3>
                 <div id="top-runs-list" class="top-runs-list"></div>
                 <h3 class="sub-h3">ACHIEVEMENTS <em id="ach-count">0/8</em></h3>
@@ -784,6 +829,7 @@
           <div class="modal-actions">
             <button id="btn-restart" class="primary-btn" type="button"><span>PLAY AGAIN</span></button>
             <div class="dual-actions">
+              <button id="btn-watch-replay" class="secondary-btn compact hidden" type="button">REPLAY</button>
               <button id="btn-over-hangar" class="secondary-btn compact" type="button">HANGAR</button>
               <button id="btn-over-menu" class="ghost-btn" type="button">HOME</button>
             </div>

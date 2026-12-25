@@ -58,6 +58,8 @@ export class SkyAndWater {
   private readonly lanternGlowMat: THREE.MeshBasicMaterial;
   private readonly dustPoints: THREE.Points;
   private readonly dustPositions: Float32Array;
+  private readonly meteorsGroup = new THREE.Group();
+  private readonly meteors: { mesh: THREE.Mesh; vx: number; vy: number; vz: number; t: number; maxT: number }[] = [];
 
   constructor(initialBiome: BiomePalette) {
     // --- Custom GLSL atmospheric scattering sky dome with volumetric rim-lit FBM clouds ---
@@ -192,6 +194,32 @@ export class SkyAndWater {
     });
     this.stars = new THREE.Points(starGeo, starMat);
     this.group.add(this.stars);
+
+    // --- Diagonal glowing shooting-star meteor streaks for Meteor Shower weather event ---
+    const meteorGeo = new THREE.BoxGeometry(0.32, 0.32, 26);
+    const meteorMat = new THREE.MeshBasicMaterial({
+      color: '#fff4d6',
+      transparent: true,
+      opacity: 0.9,
+      fog: false,
+      depthWrite: false,
+    });
+    for (let i = 0; i < 6; i++) {
+      const m = new THREE.Mesh(meteorGeo, meteorMat);
+      m.rotation.set(0.34, 0.52, -0.25);
+      m.position.set(-90 + i * 38, 95 + (i % 3) * 28, -240 - i * 30);
+      this.meteorsGroup.add(m);
+      this.meteors.push({
+        mesh: m,
+        vx: -85 - Math.random() * 40,
+        vy: -52 - Math.random() * 24,
+        vz: 28,
+        t: Math.random() * 2.4,
+        maxT: 2.2 + Math.random() * 1.4,
+      });
+    }
+    this.meteorsGroup.visible = false;
+    this.group.add(this.meteorsGroup);
 
     // --- Smooth analytic multi-octave realistic water shader with sky reflection & glitter ---
     this.waterUniforms = {
@@ -520,7 +548,15 @@ export class SkyAndWater {
     this.dustPoints.visible = enabled;
   }
 
-  public update(dt: number, elapsed: number, playerZ: number, biome: BiomePalette, theme = 'nature'): void {
+  public update(
+    dt: number,
+    elapsed: number,
+    playerZ: number,
+    biome: BiomePalette,
+    theme = 'nature',
+    weatherEvent = 'clear',
+    windDir = 0,
+  ): void {
     const cosEl = Math.cos(biome.sunElevation);
     this.sunDirection.set(
       Math.sin(biome.sunAzimuth) * cosEl,
@@ -606,12 +642,33 @@ export class SkyAndWater {
       b.group.position.z = playerZ + b.localZ;
     }
 
-    // City-specific weather particle tint, size & physics (zero extra draw calls!)
+    // City-specific weather particle tint, size & physics + dynamic weather event overrides
     const dustMat = this.dustPoints.material as THREE.PointsMaterial;
     let driftX = 0.6;
     let fallY = 0.4;
     let speedZ = 14;
-    if (theme === 'tokyo') {
+    if (weatherEvent === 'storm') {
+      dustMat.color.set('#d8efff');
+      dustMat.size = 0.28;
+      dustMat.opacity = 0.88;
+      driftX = -5.5;
+      fallY = 26.0;
+      speedZ = 28;
+    } else if (weatherEvent === 'sandstorm') {
+      dustMat.color.set('#ffd080');
+      dustMat.size = 0.42;
+      dustMat.opacity = 0.72;
+      driftX = 11.5;
+      fallY = 1.6;
+      speedZ = 26;
+    } else if (weatherEvent === 'crosswind') {
+      dustMat.color.set('#e2f4ff');
+      dustMat.size = 0.26;
+      dustMat.opacity = 0.74;
+      driftX = (windDir || 1) * 14.5;
+      fallY = 0.8;
+      speedZ = 22;
+    } else if (theme === 'tokyo') {
       dustMat.color.set('#ff9ec4');
       dustMat.size = 0.34;
       dustMat.opacity = 0.78;
@@ -669,6 +726,26 @@ export class SkyAndWater {
       }
     }
     attr.needsUpdate = true;
+
+    // Animate shooting stars during Meteor Shower weather event
+    this.meteorsGroup.visible = weatherEvent === 'meteors';
+    if (this.meteorsGroup.visible) {
+      for (const m of this.meteors) {
+        m.t += dt;
+        if (m.t >= m.maxT) {
+          m.t = 0;
+          m.mesh.position.set(
+            (Math.random() - 0.15) * 260,
+            115 + Math.random() * 80,
+            playerZ - 260 - Math.random() * 140,
+          );
+        } else {
+          m.mesh.position.x += m.vx * dt;
+          m.mesh.position.y += m.vy * dt;
+          m.mesh.position.z += m.vz * dt;
+        }
+      }
+    }
   }
 
   public dispose(): void {
