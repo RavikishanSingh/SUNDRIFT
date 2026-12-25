@@ -202,19 +202,19 @@
               <span class="best-mini-pill">BEST <strong id="menu-best">0</strong></span>
               <span class="plays-mini-pill" title="Total plays across all pilots">
                 <span class="live-dot" aria-hidden="true"></span>
-                <span>TOTAL PLAYS</span>
+                <span>PLAYS</span>
                 <strong id="global-plays-home">—</strong>
               </span>
             </div>
             <div id="challenge-banner" class="challenge-banner hidden" role="status">
               <strong id="challenge-banner-title">BEAT PILOT'S SCORE</strong>
-              <span id="challenge-banner-sub">Target · +150 bonus shards</span>
+              <span id="challenge-banner-sub">+150 shards</span>
             </div>
             <h1 class="title">SUNDRIFT</h1>
-            <p class="subtitle">Solar Skyway Endless Racer</p>
+            <p class="subtitle">Solar Skyway Racer</p>
             <div class="hero-cta-row">
               <button id="btn-play" class="primary-btn" type="button">
-                <span>LAUNCH RACE</span>
+                <span>PLAY</span>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M8 5v14l11-7L8 5z" fill="currentColor" />
                 </svg>
@@ -223,7 +223,7 @@
                 <span>HANGAR</span>
               </button>
               <button id="btn-install-pwa" class="install-pwa-btn hidden" type="button">
-                <span>INSTALL APP</span>
+                <span>INSTALL</span>
               </button>
             </div>
           </div>
@@ -232,11 +232,11 @@
             <div class="controls-strip desktop-controls">
               <div class="ctrl-chip"><kbd>A</kbd><kbd>D</kbd><span>Steer</span></div>
               <div class="ctrl-chip"><kbd>SPACE</kbd><span>Jump</span></div>
-              <div class="ctrl-chip"><kbd>S</kbd><span>Duck / Drop</span></div>
-              <div class="ctrl-chip"><kbd>SHIFT</kbd><span>Overdrive</span></div>
+              <div class="ctrl-chip"><kbd>S</kbd><span>Duck</span></div>
+              <div class="ctrl-chip"><kbd>SHIFT</kbd><span>Boost</span></div>
             </div>
             <div class="controls-strip mobile-controls-hint">
-              <div class="ctrl-chip"><span>Swipe or use thumb pads · Tap Boost when ready</span></div>
+              <div class="ctrl-chip"><span>Swipe or tap pads</span></div>
             </div>
             <a
               class="creator-badge"
@@ -252,11 +252,11 @@
         <!-- PAGE 2: HANGAR (Live 360° interactive aerospace launch bay) -->
         <section id="page-hangar" class="page-view hangar-page hidden">
           <div class="hangar-left-label glass-dark">
-            <span class="hangar-kicker">BAY-01 LIVE SHOWCASE · DRAG TO ORBIT</span>
+            <span class="hangar-kicker">BAY-01</span>
             <h2 id="hangar-craft-title">VALKYRIE MK-I</h2>
-            <p id="hangar-craft-tagline">Balanced solar delta interceptor</p>
+            <p id="hangar-craft-tagline">Balanced delta interceptor</p>
             <div class="hangar-specs-row">
-              <span class="spec-pill"><small>CLASS</small><strong id="spec-role">DELTA INTERCEPTOR</strong></span>
+              <span class="spec-pill"><small>CLASS</small><strong id="spec-role">DELTA</strong></span>
               <span class="spec-pill"><small>SPAN</small><strong id="spec-span">4.1m</strong></span>
               <span class="spec-pill"><small>DRIVE</small><strong id="spec-drive">TWIN-VECTOR</strong></span>
             </div>
@@ -264,34 +264,34 @@
               <button class="cam-pill active" type="button" data-cam="hero">HERO</button>
               <button class="cam-pill" type="button" data-cam="cockpit">COCKPIT</button>
               <button class="cam-pill" type="button" data-cam="top">TOP</button>
-              <button class="cam-pill" type="button" data-cam="rear">THRUSTERS</button>
+              <button class="cam-pill" type="button" data-cam="rear">REAR</button>
             </div>
           </div>
           <aside class="hangar-dock glass-panel-dark">
             <div class="dock-section">
-              <h3>CRAFT CLASS</h3>
+              <h3>CRAFT</h3>
               <div id="hangar-crafts-list" class="craft-list"></div>
             </div>
             <div class="dock-section">
               <div class="dock-head-row">
-                <h3>PAINT LIVERY</h3>
+                <h3>LIVERY</h3>
                 <span id="hangar-livery-name" class="livery-active-label">Solar Coral</span>
               </div>
               <div id="hangar-liveries-list" class="livery-row"></div>
             </div>
             <div class="dock-section">
               <div class="dock-head-row">
-                <h3>THRUSTER TRAIL</h3>
+                <h3>TRAIL</h3>
                 <span id="hangar-trail-name" class="livery-active-label">Cyan Plasma</span>
               </div>
               <div id="hangar-trails-list" class="trail-row"></div>
             </div>
             <div class="dock-section">
-              <h3>TECH UPGRADES</h3>
+              <h3>UPGRADES</h3>
               <div id="hangar-upgrades-list" class="upgrade-list"></div>
             </div>
             <button id="btn-hangar-play" class="primary-btn full-btn" type="button">
-              <span>LAUNCH WITH CRAFT</span>
+              <span>LAUNCH</span>
             </button>
           </aside>
         </section>
@@ -300,24 +300,15 @@
         <section id="page-tracks" class="page-view center-page hidden">
           <div class="page-card glass-panel-dark tracks-card">
             <div class="page-header">
-              <span class="hangar-kicker">WORLD SKYWAYS &amp; FLIGHT CORRIDORS</span>
-              <h2>SELECT TRACK MODE</h2>
+              <h2>TRACKS</h2>
             </div>
             <div id="tracks-grid" class="tracks-grid"></div>
             <div class="challenges-section">
-              <h3 class="mini-section-title">ACTIVE RUN CHALLENGES · BONUS SHARDS</h3>
+              <h3 class="mini-section-title">CHALLENGES</h3>
               <div id="challenges-list" class="challenges-row"></div>
             </div>
-            <div class="biome-preview-strip">
-              <span class="biome-chip ny">New York</span>
-              <span class="biome-chip uk">London</span>
-              <span class="biome-chip ind">India</span>
-              <span class="biome-chip jpn">Tokyo</span>
-              <span class="biome-chip uae">Dubai</span>
-              <span class="biome-chip fra">Paris</span>
-            </div>
             <div class="page-footer-cta">
-              <button id="btn-tracks-play" class="primary-btn" type="button">LAUNCH SELECTED TRACK</button>
+              <button id="btn-tracks-play" class="primary-btn" type="button">LAUNCH</button>
             </div>
           </div>
         </section>
@@ -326,8 +317,7 @@
         <section id="page-guide" class="page-view center-page hidden">
           <div class="page-card glass-panel-dark guide-card">
             <div class="page-header guide-header">
-              <span class="hangar-kicker">PILOT FIELD MANUAL</span>
-              <h2>HAZARD RECOGNITION &amp; CONTROLS</h2>
+              <h2>FIELD GUIDE</h2>
             </div>
 
             <div class="guide-grid">
@@ -366,7 +356,7 @@
                     <h3>Jersey Barrier</h3>
                     <span class="guide-keys"><kbd>SPACE</kbd><kbd>▲</kbd></span>
                   </div>
-                  <p>Low concrete barrier with orange <strong>▲</strong> chevrons &amp; blinking strobes — vault clean over it.</p>
+                  <p>Low orange barrier — jump clean over.</p>
                 </div>
               </article>
 
@@ -406,7 +396,7 @@
                     <h3>Blast Gantry</h3>
                     <span class="guide-keys"><kbd>A</kbd><kbd>D</kbd></span>
                   </div>
-                  <p>Full-height wall with crimson <strong>◀ ✕ ▶</strong> sign &amp; dome — switch lanes for Close Call bonuses.</p>
+                  <p>Tall crimson wall — switch lanes early.</p>
                 </div>
               </article>
 
@@ -445,7 +435,7 @@
                     <h3>Solar Truss Gate</h3>
                     <span class="guide-keys"><kbd>S</kbd><kbd>▼</kbd></span>
                   </div>
-                  <p>Overhead gantry with teal <strong>▼</strong> chevron curtain — hold down to glide cleanly underneath.</p>
+                  <p>Overhead gate — slide cleanly underneath.</p>
                 </div>
               </article>
 
@@ -486,7 +476,7 @@
                     <h3>Plasma Pulse Gate</h3>
                     <span class="guide-keys"><kbd>W</kbd>/<kbd>S</kbd></span>
                   </div>
-                  <p>Dual mid-height pink-core laser beams — choose to vault over or duck underneath.</p>
+                  <p>Mid-height beams — jump over or duck under.</p>
                 </div>
               </article>
 
@@ -526,7 +516,7 @@
                     <h3>Patrol Drone</h3>
                     <span class="guide-keys"><kbd>WATCH</kbd></span>
                   </div>
-                  <p>Sweeps side-to-side between lanes — track the glowing red ground ring &amp; pick the open lane.</p>
+                  <p>Moving drone — watch the red floor ring.</p>
                 </div>
               </article>
 
@@ -571,7 +561,7 @@
                     <h3>Energy Supply Pod</h3>
                     <span class="guide-keys"><kbd>SHIFT</kbd><kbd>BOOST</kbd></span>
                   </div>
-                  <p>Glowing gold bolt crate — boost pad or Overdrive blasts straight through for bonus points.</p>
+                  <p>Energy crate — boost straight through.</p>
                 </div>
               </article>
             </div>
@@ -580,25 +570,25 @@
             <div class="guide-legend-strip">
               <div class="legend-chip">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17l6-6 6 6M6 11l6-6 6 6" fill="none" stroke="#22d3ee" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <span><strong>Boost Pad</strong> Surge &amp; smash</span>
+                <span><strong>Boost Pad</strong> Surge</span>
               </div>
               <div class="legend-chip">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" fill="#06b6d4" fill-opacity="0.3" stroke="#67e8f9" stroke-width="2"/></svg>
-                <span><strong>Aegis Shield</strong> Blocks 1 hit</span>
+                <span><strong>Shield</strong> 1 hit</span>
               </div>
               <div class="legend-chip">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v7a5 5 0 0010 0V5" fill="none" stroke="#fb923c" stroke-width="3" stroke-linecap="round"/><path d="M7 5h0M17 5h0" stroke="#fde68a" stroke-width="3.5" stroke-linecap="round"/></svg>
-                <span><strong>Solar Magnet</strong> Pulls shards</span>
+                <span><strong>Magnet</strong> Pulls shards</span>
               </div>
               <div class="legend-chip">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10" fill="#f472b6" stroke="#fbcfe8" stroke-width="1.2"/></svg>
-                <span><strong>Overdrive</strong> Smash anything</span>
+                <span><strong>Overdrive</strong> Smash all</span>
               </div>
             </div>
 
             <div class="page-footer-cta dual-footer-cta">
-              <button class="secondary-btn compact" type="button" id="btn-replay-tutorial">REPLAY TUTORIAL</button>
-              <button class="primary-btn" type="button" id="btn-guide-play">READY TO FLY</button>
+              <button class="secondary-btn compact" type="button" id="btn-replay-tutorial">TUTORIAL</button>
+              <button class="primary-btn" type="button" id="btn-guide-play">PLAY</button>
             </div>
           </div>
         </section>
@@ -607,59 +597,58 @@
         <section id="page-settings" class="page-view center-page hidden">
           <div class="page-card glass-panel-dark settings-card">
             <div class="page-header">
-              <span class="hangar-kicker">TELEMETRY &amp; PREFERENCES</span>
-              <h2>STATS, RECORDS &amp; SETTINGS</h2>
+              <h2>STATS &amp; SETTINGS</h2>
             </div>
             <div class="settings-split">
               <div class="settings-col">
                 <h3>AUDIO &amp; GRAPHICS</h3>
                 <label class="setting-row">
-                  <span>Master Audio</span>
+                  <span>Audio</span>
                   <input type="checkbox" id="set-audio" checked />
                 </label>
                 <label class="setting-row">
-                  <span>Ambient Synth Pulse</span>
+                  <span>Music</span>
                   <input type="checkbox" id="set-music" checked />
                 </label>
                 <label class="setting-row">
-                  <span>SFX Volume</span>
+                  <span>SFX</span>
                   <input type="range" id="set-volume" min="0" max="100" value="85" />
                 </label>
                 <label class="setting-row">
-                  <span>Graphics Preset</span>
+                  <span>Graphics</span>
                   <select id="set-graphics">
-                    <option value="ultra">Ultra (God Rays + Bloom + 2K)</option>
-                    <option value="high">High (Bloom + 2K Shadows)</option>
-                    <option value="balanced">Balanced (Fast 60fps)</option>
+                    <option value="ultra">Ultra</option>
+                    <option value="high">High</option>
+                    <option value="balanced">Balanced</option>
                   </select>
                 </label>
                 <label class="setting-row">
-                  <span>Curved-World Horizon</span>
+                  <span>Curved Horizon</span>
                   <input type="checkbox" id="set-curve" checked />
                 </label>
                 <label class="setting-row">
-                  <span>Dynamic Speed FOV</span>
+                  <span>Speed FOV</span>
                   <input type="checkbox" id="set-fov" checked />
                 </label>
                 <label class="setting-row">
                   <span>Time of Day</span>
                   <select id="set-tod">
-                    <option value="auto">Auto (City Native)</option>
-                    <option value="day">Bright Day</option>
-                    <option value="sunset">Golden Sunset</option>
-                    <option value="night">Starlight Night</option>
+                    <option value="auto">Auto</option>
+                    <option value="day">Day</option>
+                    <option value="sunset">Sunset</option>
+                    <option value="night">Night</option>
                   </select>
                 </label>
                 <label class="setting-row">
-                  <span>City Weather FX</span>
+                  <span>Weather FX</span>
                   <input type="checkbox" id="set-weather" checked />
                 </label>
                 <label class="setting-row">
-                  <span>Ghost Rival Replay</span>
+                  <span>Ghost Rival</span>
                   <input type="checkbox" id="set-ghost" checked />
                 </label>
 
-                <h3 class="sub-h3">MOBILE TOUCH CONTROLS</h3>
+                <h3 class="sub-h3">TOUCH CONTROLS</h3>
                 <div class="tc-preview-stage" aria-label="Live touch button preview">
                   <div id="tc-preview-bar" class="tc-preview-bar">
                     <div class="tc-prev-cluster">
@@ -673,27 +662,27 @@
                   </div>
                 </div>
                 <label class="setting-row">
-                  <span>Alignment</span>
+                  <span>Layout</span>
                   <select id="set-tc-layout">
-                    <option value="split">Split (◀▶ | ▼▲)</option>
-                    <option value="swap">Swapped (▼▲ | ◀▶)</option>
-                    <option value="compact">Compact Center</option>
+                    <option value="split">Split</option>
+                    <option value="swap">Swapped</option>
+                    <option value="compact">Center</option>
                   </select>
                 </label>
                 <label class="setting-row">
-                  <span>Button Size <em id="val-tc-size">100%</em></span>
+                  <span>Size <em id="val-tc-size">100%</em></span>
                   <input type="range" id="set-tc-size" min="75" max="145" value="100" />
                 </label>
                 <label class="setting-row">
-                  <span>Button Spacing <em id="val-tc-gap">10px</em></span>
+                  <span>Spacing <em id="val-tc-gap">10px</em></span>
                   <input type="range" id="set-tc-gap" min="4" max="24" value="10" />
                 </label>
                 <label class="setting-row">
-                  <span>Bottom Height <em id="val-tc-bottom">16px</em></span>
+                  <span>Height <em id="val-tc-bottom">16px</em></span>
                   <input type="range" id="set-tc-bottom" min="8" max="110" value="16" />
                 </label>
                 <label class="setting-row">
-                  <span>Edge Margin <em id="val-tc-edge">16px</em></span>
+                  <span>Margin <em id="val-tc-edge">16px</em></span>
                   <input type="range" id="set-tc-edge" min="6" max="40" value="16" />
                 </label>
                 <label class="setting-row">
@@ -701,21 +690,21 @@
                   <input type="range" id="set-tc-opacity" min="40" max="100" value="85" />
                 </label>
                 <div class="settings-btn-row">
-                  <button id="btn-reset-touch" class="secondary-ghost-btn" type="button">Reset Touch Layout</button>
-                  <button id="btn-reset-save" class="danger-ghost-btn" type="button">Reset Save Data</button>
+                  <button id="btn-reset-touch" class="secondary-ghost-btn" type="button">Reset Touch</button>
+                  <button id="btn-reset-save" class="danger-ghost-btn" type="button">Reset Save</button>
                 </div>
               </div>
               <div class="settings-col">
-                <h3>CAREER &amp; TOP RUNS</h3>
+                <h3>CAREER</h3>
                 <div class="global-plays-banner">
                   <span class="live-dot" aria-hidden="true"></span>
-                  <span>GLOBAL TOTAL PLAYS</span>
+                  <span>GLOBAL PLAYS</span>
                   <strong id="global-plays-settings">—</strong>
                 </div>
                 <div class="stats-grid career-grid" id="career-stats-grid"></div>
-                <h3 class="sub-h3">DAILY CHALLENGE</h3>
+                <h3 class="sub-h3">DAILY</h3>
                 <div id="daily-challenge-box" class="daily-card"></div>
-                <h3 class="sub-h3">PERSONAL TOP 5</h3>
+                <h3 class="sub-h3">TOP 5</h3>
                 <div id="top-runs-list" class="top-runs-list"></div>
                 <h3 class="sub-h3">ACHIEVEMENTS <em id="ach-count">0/8</em></h3>
                 <div id="achievements-list" class="ach-grid"></div>
@@ -733,19 +722,6 @@
       <section id="overlay-pause" class="overlay modal-overlay hidden">
         <div class="modal-card glass-panel-dark">
           <h2>PAUSED</h2>
-          <div class="share-card-row">
-            <input
-              id="over-callsign"
-              class="callsign-input"
-              type="text"
-              maxlength="12"
-              placeholder="PILOT"
-              aria-label="Pilot callsign for score card"
-            />
-            <button id="btn-share-card" class="share-card-btn" type="button">
-              SHARE SCORE CARD
-            </button>
-          </div>
           <div class="modal-actions">
             <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
             <button id="btn-pause-restart" class="secondary-btn" type="button">RESTART</button>
@@ -759,12 +735,11 @@
       <section id="overlay-gameover" class="overlay modal-overlay hidden">
         <div class="modal-card glass-panel-dark gameover-card">
           <div class="over-badges-row">
-            <div id="new-best-banner" class="new-best-banner hidden">NEW BEST!</div>
-            <div id="medal-banner" class="medal-banner hidden">GOLD MEDAL</div>
+            <div id="new-best-banner" class="new-best-banner hidden">NEW BEST</div>
+            <div id="medal-banner" class="medal-banner hidden">GOLD</div>
           </div>
-          <h2 class="gameover-title">RUN COMPLETE</h2>
+          <h2 class="gameover-title">RUN OVER</h2>
           <div class="final-score-wrap">
-            <span class="final-score-label">SCORE</span>
             <span class="final-score" id="over-score">0</span>
           </div>
           <div class="stats-grid">
@@ -773,23 +748,23 @@
               <span class="stat-val" id="over-best">0</span>
             </div>
             <div class="stat-cell">
-              <span class="stat-label">DISTANCE</span>
+              <span class="stat-label">DIST</span>
               <span class="stat-val" id="over-distance">0 m</span>
             </div>
             <div class="stat-cell">
-              <span class="stat-label">SHARDS +BANK</span>
+              <span class="stat-label">SHARDS</span>
               <span class="stat-val" id="over-shards">0</span>
             </div>
             <div class="stat-cell">
-              <span class="stat-label">MAX COMBO</span>
+              <span class="stat-label">COMBO</span>
               <span class="stat-val" id="over-combo">×1</span>
             </div>
             <div class="stat-cell">
-              <span class="stat-label">CLOSE CALLS</span>
+              <span class="stat-label">CLOSE</span>
               <span class="stat-val" id="over-nearmiss">0</span>
             </div>
             <div class="stat-cell">
-              <span class="stat-label">SMASHED</span>
+              <span class="stat-label">SMASH</span>
               <span class="stat-val" id="over-smashed">0</span>
             </div>
           </div>
@@ -803,20 +778,19 @@
               aria-label="Pilot callsign for score card"
             />
             <button id="btn-share-card" class="share-card-btn" type="button">
-              SHARE SCORE CARD
+              SHARE CARD
             </button>
           </div>
           <div class="modal-actions">
-            <button id="btn-restart" class="primary-btn" type="button"><span>RACE AGAIN</span></button>
+            <button id="btn-restart" class="primary-btn" type="button"><span>PLAY AGAIN</span></button>
             <div class="dual-actions">
               <button id="btn-over-hangar" class="secondary-btn compact" type="button">HANGAR</button>
               <button id="btn-over-menu" class="ghost-btn" type="button">HOME</button>
             </div>
           </div>
-          <p class="hint-line">Press <kbd>SPACE</kbd> or <kbd>R</kbd> for instant restart</p>
           <p class="panel-credit global-plays-over-line">
             <span class="live-dot" aria-hidden="true"></span>
-            Global Total Plays: <strong id="global-plays-over">—</strong>
+            Plays: <strong id="global-plays-over">—</strong>
           </p>
           <p class="panel-credit">
             Built by

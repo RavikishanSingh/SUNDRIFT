@@ -51,7 +51,7 @@ export function createStarterChallenges(): ActiveChallenge[] {
       target: 25,
       progress: 0,
       reward: 45,
-      label: 'Collect 25 shards in one run',
+      label: 'Collect 25 shards',
       completed: false,
     },
     {
@@ -60,7 +60,7 @@ export function createStarterChallenges(): ActiveChallenge[] {
       target: 4,
       progress: 0,
       reward: 60,
-      label: 'Score 4 Close Calls in one run',
+      label: '4 Close Calls',
       completed: false,
     },
     {
@@ -69,7 +69,7 @@ export function createStarterChallenges(): ActiveChallenge[] {
       target: 600,
       progress: 0,
       reward: 75,
-      label: 'Fly 600 m in a single run',
+      label: 'Fly 600 m',
       completed: false,
     },
   ];
@@ -81,12 +81,12 @@ export function createNextChallenge(kind: ActiveChallenge['kind'], prevTarget: n
   const reward = kind === 'distance' ? 85 : 65;
   const label =
     kind === 'shards'
-      ? `Collect ${target} shards in one run`
+      ? `Collect ${target} shards`
       : kind === 'nearmiss'
-        ? `Score ${target} Close Calls in one run`
+        ? `${target} Close Calls`
         : kind === 'smash'
-          ? `Smash ${target} obstacles in one run`
-          : `Fly ${target} m in a single run`;
+          ? `Smash ${target} hazards`
+          : `Fly ${target} m`;
   return {
     id: `c-${kind}-${Date.now()}`,
     kind,

@@ -239,9 +239,7 @@ function renderSaveUI(save: PlayerSave): void {
   const activeCraft = getCraftDef(shownCraftId);
   const shownUnlocked = save.unlockedCrafts.includes(activeCraft.id);
   hangarTitle.textContent = activeCraft.name;
-  hangarTagline.textContent = shownUnlocked
-    ? activeCraft.tagline
-    : `${activeCraft.tagline} · PREVIEWING LOCKED CRAFT`;
+  hangarTagline.textContent = activeCraft.tagline;
   specRoleEl.textContent = activeCraft.role;
   specSpanEl.textContent = activeCraft.wingspan;
   specDriveEl.textContent = activeCraft.powerplant;
@@ -250,10 +248,10 @@ function renderSaveUI(save: PlayerSave): void {
 
   if (shownUnlocked) {
     hangarPlayBtn.classList.remove('unlock-btn');
-    hangarPlayBtn.innerHTML = '<span>LAUNCH WITH CRAFT</span>';
+    hangarPlayBtn.innerHTML = '<span>LAUNCH</span>';
   } else {
     hangarPlayBtn.classList.add('unlock-btn');
-    hangarPlayBtn.innerHTML = `<span>UNLOCK ${activeCraft.name} · ◆ ${activeCraft.cost}</span>`;
+    hangarPlayBtn.innerHTML = `<span>UNLOCK · ◆ ${activeCraft.cost}</span>`;
   }
 
   hangarCraftsList.innerHTML = '';
@@ -324,9 +322,9 @@ function renderSaveUI(save: PlayerSave): void {
   }
 
   const upgradeMeta: { key: 'shield' | 'magnet' | 'boost'; label: string }[] = [
-    { key: 'shield', label: 'Aegis Shield Duration' },
-    { key: 'magnet', label: 'Flux Magnet Range' },
-    { key: 'boost', label: 'Solar Capacitor Charge' },
+    { key: 'shield', label: 'Shield' },
+    { key: 'magnet', label: 'Magnet' },
+    { key: 'boost', label: 'Boost Charge' },
   ];
   hangarUpgradesList.innerHTML = '';
   for (const u of upgradeMeta) {
@@ -412,7 +410,7 @@ function renderSaveUI(save: PlayerSave): void {
   `;
 
   if (save.topRuns.length === 0) {
-    topRunsList.innerHTML = `<div class="top-run-row"><span class="r-meta">Launch a race to record your Top 5 runs!</span></div>`;
+    topRunsList.innerHTML = `<div class="top-run-row"><span class="r-meta">No runs yet</span></div>`;
   } else {
     topRunsList.innerHTML = save.topRuns
       .map(
@@ -434,7 +432,7 @@ function renderSaveUI(save: PlayerSave): void {
   dailyChallengeBox.innerHTML = `
     <div class="daily-info">
       <strong>${daily.cityName} · ${daily.targetDist}m</strong>
-      <span>${dailyDone ? 'Completed today — come back tomorrow!' : `Fly ${daily.targetDist}m in ${daily.cityName} in one run`}</span>
+      <span>${dailyDone ? 'Cleared today' : 'Single run target'}</span>
     </div>
     <span class="ch-reward">${dailyDone ? 'DONE' : `+◆${daily.reward}`}</span>
   `;
@@ -459,11 +457,11 @@ function renderSaveUI(save: PlayerSave): void {
     challengeBannerEl.classList.remove('hidden');
     challengeBannerEl.classList.toggle('beaten', incomingChallenge.beaten);
     challengeBannerTitleEl.textContent = incomingChallenge.beaten
-      ? `YOU BEAT ${incomingChallenge.pilot}!`
-      : `BEAT ${incomingChallenge.pilot}: ${incomingChallenge.score.toLocaleString()}`;
+      ? `BEAT ${incomingChallenge.pilot}!`
+      : `BEAT ${incomingChallenge.pilot} · ${incomingChallenge.score.toLocaleString()}`;
     challengeBannerSubEl.textContent = incomingChallenge.beaten
-      ? '+150 bonus shards claimed!'
-      : `${targetMode.name} · +150 bonus shards`;
+      ? '+150 shards claimed'
+      : `${targetMode.shortLabel} · +150 shards`;
   } else {
     challengeBannerEl.classList.add('hidden');
   }
@@ -573,12 +571,12 @@ function renderHud(snap: HudSnapshot): void {
     const charges = Math.floor(snap.boostEnergy01 / 0.5);
     const isTouchUI = window.matchMedia('(hover: none) and (pointer: coarse), (max-width: 860px)').matches;
     boostLabelEl.textContent = snap.overdriveActive
-      ? 'OVERDRIVE ACTIVE'
+      ? 'OVERDRIVE'
       : snap.boostReady
         ? isTouchUI
-          ? `TAP · BOOST ×${charges}`
+          ? `BOOST ×${charges}`
           : `SHIFT · BOOST ×${charges}`
-        : `SOLAR BOOST ${Math.round(snap.boostEnergy01 * 100)}%`;
+        : `BOOST ${Math.round(snap.boostEnergy01 * 100)}%`;
   }
 
   if (inOver) {
@@ -816,7 +814,7 @@ shareCardBtn.addEventListener('click', () => {
     })
     .finally(() => {
       shareCardBtn.disabled = false;
-      shareCardBtn.textContent = 'SHARE SCORE CARD';
+      shareCardBtn.textContent = 'SHARE CARD';
     });
 });
 setTcLayoutSel.addEventListener('change', () => {
