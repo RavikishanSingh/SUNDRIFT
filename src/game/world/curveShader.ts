@@ -6,6 +6,7 @@ import * as THREE from 'three';
  */
 export const worldCurveUniforms = {
   uCurveAmount: { value: 0.00052 },
+  uCurveBendX: { value: 0 },
   uCurveOriginZ: { value: 0 },
   uMistColor: { value: new THREE.Color('#f7d0a6') },
   uMistStrength: { value: 0.42 },
@@ -22,6 +23,7 @@ function injectSharedShaderHooks(
   material.customProgramCacheKey = () => cacheKey;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uCurveAmount = worldCurveUniforms.uCurveAmount;
+    shader.uniforms.uCurveBendX = worldCurveUniforms.uCurveBendX;
     shader.uniforms.uCurveOriginZ = worldCurveUniforms.uCurveOriginZ;
     shader.uniforms.uMistColor = worldCurveUniforms.uMistColor;
     shader.uniforms.uMistStrength = worldCurveUniforms.uMistStrength;
@@ -44,6 +46,7 @@ sdWorldPos.z += cos(sdWindPhase * 0.78) * sdWindAmp * 0.6;`
         '#include <common>',
         `#include <common>
 uniform float uCurveAmount;
+uniform float uCurveBendX;
 uniform float uCurveOriginZ;${windDecl}${hasFogChunk ? '\nvarying vec3 vSdWorldPos;\nvarying float vSdDist;' : ''}`,
       )
       .replace(
@@ -54,6 +57,7 @@ uniform float uCurveOriginZ;${windDecl}${hasFogChunk ? '\nvarying vec3 vSdWorldP
 #endif
 vec4 sdWorldPos = modelMatrix * mvPosition;
 float sdDist = max(0.0, uCurveOriginZ - sdWorldPos.z);${windBlock}
+sdWorldPos.x += uCurveBendX * sdDist * sdDist;
 sdWorldPos.y -= uCurveAmount * sdDist * sdDist;${hasFogChunk ? '\nvSdWorldPos = sdWorldPos.xyz;\nvSdDist = length(cameraPosition - sdWorldPos.xyz);' : ''}
 mvPosition = viewMatrix * sdWorldPos;
 gl_Position = projectionMatrix * mvPosition;`,

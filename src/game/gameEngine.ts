@@ -56,6 +56,7 @@ import {
   PlayerGliderRig,
   SharedMaterials,
 } from './world/props';
+import { buildBossDrone, BossDroneRig } from './world/bossDrone';
 import { buildCockpitRig, CockpitRig } from './world/cockpit';
 import { SkyAndWater } from './world/skyAndWater';
 import { TrackManager } from './world/trackManager';
@@ -109,6 +110,7 @@ export class GameEngine {
   private readonly track: TrackManager;
   private readonly glider: PlayerGliderRig;
   private readonly cockpit: CockpitRig;
+  private readonly bossRig: BossDroneRig;
   private readonly ghostRig: ReturnType<typeof buildGhostShip>;
   private readonly effects: GliderEffects;
   private readonly hangarPad: ReturnType<typeof buildHangarPad>;
@@ -241,6 +243,21 @@ export class GameEngine {
   private shieldHitsThisRun = 0;
   private ringsPassedThisRun = 0;
   private contractsClearedThisRun = 0;
+
+  // Phase 3: Curved Skyway Aero Drift + Rival Boss Drone Encounters (100% Zero-DB!)
+  private driftActive = false;
+  private driftDir: -1 | 0 | 1 = 0;
+  private driftCharge = 0;
+  private driftTimer = 0;
+  private nextDriftDist = 260;
+  private curveBendSmooth = 0;
+
+  private bossActive = false;
+  private bossWave = 0;
+  private bossPhase: 'telegraph' | 'fire' | 'recover' = 'telegraph';
+  private bossPhaseTimer = 0;
+  private bossTargetLane = 1;
+  private nextBossDist = 480;
 
   // Interactive 360° 2-axis Hangar orbit controls (front-3/4 HERO facing camera!)
   private hangarYaw = 2.42;
@@ -446,6 +463,10 @@ export class GameEngine {
     this.cockpit = buildCockpitRig(save.selectedCraft, getLiveryDef(save.selectedLivery));
     this.camera.add(this.cockpit.group);
 
+    this.bossRig = buildBossDrone();
+    this.scene.add(this.bossRig.group);
+    this.scene.add(this.bossRig.beamGroup);
+
     this.ghostRig = buildGhostShip();
     this.scene.add(this.ghostRig.mesh);
 
@@ -553,6 +574,10 @@ export class GameEngine {
   };
 
   // --- Pre-game navigation & customization ---
+
+  public getCanvas(): HTMLCanvasElement {
+    return this.canvas;
+  }
 
   public getPreviewCraft(): CraftId {
     return this.previewCraft;
@@ -1045,6 +1070,20 @@ export class GameEngine {
     this.shieldHitsThisRun = 0;
     this.ringsPassedThisRun = 0;
     this.contractsClearedThisRun = 0;
+    this.driftActive = false;
+    this.driftDir = 0;
+    this.driftCharge = 0;
+    this.driftTimer = 0;
+    this.nextDriftDist = 260;
+    this.curveBendSmooth = 0;
+    worldCurveUniforms.uCurveBendX.value = 0;
+    this.bossActive = false;
+    this.bossWave = 0;
+    this.bossPhase = 'telegraph';
+    this.bossPhaseTimer = 0;
+    this.nextBossDist = 480;
+    this.bossRig.group.visible = false;
+    this.bossRig.beamGroup.visible = false;
 
     if (modeDef.theme !== 'nature') {
       copyBiome(CITY_BIOMES[modeDef.theme], this.currentBiome);
@@ -1293,6 +1332,153 @@ export class GameEngine {
 
     const weatherMul =
       this.weatherEvent === 'sandstorm' ? 1.25 : this.weatherEvent === 'meteors' ? 1.2 : 1.0;
+
+    // Phase 3: Curved Skyway Aero Drift turns (zero extra geometry via shader uCurveBendX!)
+    if (!this.tutorialActive) {
+      if (!this.driftActive && this.distance >= this.nextDriftDist) {
+        this.driftActive = true;
+        this.driftDir = Math.random() > 0.5 ? 1 : -1;
+        this.driftTimer = 9.5;
+        this.driftCharge = 0;
+        this.pushToast('AERO DRIFT CURVE', this.driftDir > 0 ? 'BANK RIGHT · CHARGE BOOST' : 'BANK LEFT · CHARGE BOOST', 'biome');
+      } else if (this.driftActive) {
+        this.driftTimer -= dt;
+        // Steering into the turn charges fastest, holding steady still builds smoothly!
+        const laneAlign = this.driftDir === 1 ? (this.lane >= 1 ? 1.25 : 0.72) : this.lane <= 1 ? 1.25 : 0.72;
+        this.driftCharge = Math.min(1, this.driftCharge + dt * 0.14 * laneAlign);
+        if (this.driftTimer <= 0) {
+          this.driftActive = false;
+          if (this.driftCharge >= 0.35) {
+            const releaseBonus = Math.round(360 * this.driftCharge * this.combo * modeDef.scoreMul);
+            this.score += releaseBonus;
+            this.padBoostTimer = Math.max(this.padBoostTimer, 1.15 + this.driftCharge * 0.8);
+            this.boostEnergy = Math.min(1, this.boostEnergy + 0.18 * this.driftCharge);
+            this.recordPerfectAction();
+            this.audio.playBoostPad();
+            this.triggerFlash('#ffbe3b', 0.22);
+            this.tmpVec.set(this.playerX, this.playerY + 0.6, this.playerZ);
+            this.effects.spawnShockwave(this.tmpVec, '#ffbe3b', 8.8, 0.48);
+            this.spawnWorldPopup(this.tmpVec, `DRIFT BOOST +${releaseBonus}`, '#ffbe3b');
+          }
+          this.driftDir = 0;
+          this.driftCharge = 0;
+          this.nextDriftDist = this.distance + 290 + Math.random() * 110;
+        }
+      }
+    }
+
+    // Phase 3: Giant Rival Boss Drone Encounter (every ~480m, 3 waves OR Overdrive KO!)
+    if (!this.tutorialActive) {
+      if (!this.bossActive && this.distance >= this.nextBossDist) {
+        this.bossActive = true;
+        this.bossWave = 1;
+        this.bossPhase = 'telegraph';
+        this.bossPhaseTimer = 1.35;
+        this.bossTargetLane = Math.floor(Math.random() * 3);
+        this.bossRig.group.visible = true;
+        this.audio.playSonicBoom();
+        this.pushToast('RIVAL INTERCEPTOR!', 'DODGE BEAMS OR USE OVERDRIVE', 'smash');
+      } else if (this.bossActive) {
+        // Check instant Overdrive KO!
+        if (this.overdriveTimer > 0) {
+          this.bossActive = false;
+          this.bossRig.group.visible = false;
+          this.bossRig.beamGroup.visible = false;
+          this.nextBossDist = this.distance + 520;
+          const koPts = Math.round(650 * this.combo * modeDef.scoreMul);
+          this.score += koPts;
+          this.shards += 25;
+          this.recordPerfectAction();
+          this.audio.playSmash();
+          this.audio.playOverdriveStart();
+          this.camShake = 0.72;
+          this.triggerFlash('#ff2e63', 0.36);
+          this.tmpVec.set(this.playerX, 2.4, this.playerZ - 24);
+          this.particles.burst(this.tmpVec, 38, '#ff2e63', 20, 18, 1.4, 0.75);
+          this.effects.spawnShockwave(this.tmpVec, '#ff2e63', 14, 0.65);
+          this.pushToast('BOSS KO! +25 ◆', `+${koPts} SCORE`, 'medal');
+        } else {
+          const bx = CONFIG.LANE_OFFSETS[this.bossTargetLane];
+          this.bossRig.group.position.set(
+            THREE.MathUtils.lerp(this.bossRig.group.position.x, bx, Math.min(1, dt * 4.5)),
+            2.7 + Math.sin(this.elapsed * 2.8) * 0.45,
+            this.playerZ - 36,
+          );
+          for (const r of this.bossRig.rotors) r.rotation.y = this.elapsed * 26;
+          this.bossRig.beamGroup.position.set(this.bossRig.group.position.x, 0, this.playerZ - 36);
+          this.bossPhaseTimer -= dt;
+
+          if (this.bossPhase === 'telegraph') {
+            this.bossRig.beamGroup.visible = true;
+            this.bossRig.telegraphMat.opacity = 0.25 + Math.sin(this.elapsed * 20) * 0.16;
+            this.bossRig.laserMat.opacity = 0;
+            if (this.bossPhaseTimer <= 0) {
+              this.bossPhase = 'fire';
+              this.bossPhaseTimer = 0.8;
+              this.audio.playSonicBoom();
+            }
+          } else if (this.bossPhase === 'fire') {
+            this.bossRig.beamGroup.visible = true;
+            this.bossRig.telegraphMat.opacity = 0.45;
+            this.bossRig.laserMat.opacity = 0.92;
+            // Hit check if pilot stays inside firing lane!
+            if (
+              Math.abs(this.playerX - this.bossRig.group.position.x) < 1.35 &&
+              this.invulnTimer <= 0 &&
+              this.playerY < 2.6
+            ) {
+              if (this.shieldTimer > 0) {
+                this.shieldTimer = 0;
+                this.shieldHitsThisRun++;
+                this.invulnTimer = 1.65;
+                this.audio.playShieldBreak();
+                this.triggerFlash('#4ef2ff', 0.35);
+                this.pushToast('SHIELD BLOCKED BEAM!', undefined, 'powerup');
+              } else if (this.ejectReady) {
+                this.ejectReady = false;
+                this.ejectUsed = true;
+                this.invulnTimer = 2.4;
+                this.velY = 17.5;
+                this.isGrounded = false;
+                this.audio.playEject();
+                this.triggerFlash('#ffbe3b', 0.45);
+                this.pushToast('EMERGENCY EJECT!', 'BEAM EVADED', 'boost');
+              } else {
+                this.bossActive = false;
+                this.bossRig.group.visible = false;
+                this.bossRig.beamGroup.visible = false;
+                this.triggerCrash();
+                return;
+              }
+            }
+            if (this.bossPhaseTimer <= 0) {
+              this.bossPhase = 'recover';
+              this.bossPhaseTimer = 1.15;
+            }
+          } else {
+            this.bossRig.beamGroup.visible = false;
+            if (this.bossPhaseTimer <= 0) {
+              if (this.bossWave >= 3) {
+                this.bossActive = false;
+                this.bossRig.group.visible = false;
+                this.nextBossDist = this.distance + 520;
+                const evPts = Math.round(450 * this.combo * modeDef.scoreMul);
+                this.score += evPts;
+                this.shards += 15;
+                this.recordPerfectAction();
+                this.audio.playPowerUp();
+                this.pushToast('BOSS EVADED! +15 ◆', `+${evPts} SCORE`, 'medal');
+              } else {
+                this.bossWave++;
+                this.bossPhase = 'telegraph';
+                this.bossPhaseTimer = 1.25;
+                this.bossTargetLane = (this.bossTargetLane + 1 + Math.floor(Math.random() * 2)) % 3;
+              }
+            }
+          }
+        }
+      }
+    }
 
     // Energy Chain decay timer (1.65s window between consecutive shards)
     if (this.energyChain > 0) {
@@ -2617,9 +2803,19 @@ export class GameEngine {
     }
 
     // Subtle cinematic Dutch horizon bank when carving lanes at high speed
+    // Smooth curved skyway bending in horizon shader during Aero Drift curves!
+    const targetBendX = this.mode === 'playing' && this.driftActive ? this.driftDir * 0.00145 : 0;
+    this.curveBendSmooth = THREE.MathUtils.lerp(this.curveBendSmooth, targetBendX, Math.min(1, dt * 1.4));
+    worldCurveUniforms.uCurveBendX.value = this.curveBendSmooth;
+
     const targetRoll =
       this.mode === 'playing'
-        ? THREE.MathUtils.clamp(-this.latVelSmooth * (this.viewMode === 'cockpit' ? 0.0045 : 0.0022), -0.1, 0.1)
+        ? THREE.MathUtils.clamp(
+            -this.latVelSmooth * (this.viewMode === 'cockpit' ? 0.0045 : 0.0022) -
+              (this.driftActive ? this.driftDir * 0.055 : 0),
+            -0.13,
+            0.13,
+          )
         : 0;
     this.camRoll = THREE.MathUtils.lerp(this.camRoll, targetRoll, Math.min(1, dt * 9));
     this.camera.up.set(Math.sin(this.camRoll), Math.cos(this.camRoll), 0);
@@ -2663,6 +2859,11 @@ export class GameEngine {
       ducking: inHangarInterior ? false : this.duckTimer > 0,
       hazardAlert: inHangarInterior ? 'none' : this.hazardAlert,
       hangarOffsetX: inHangarInterior && !stackedHangar ? -0.14 : 0,
+      skyColorHex: `#${this.currentBiome.skyHorizon.getHexString()}`,
+      sunColorHex: `#${this.currentBiome.sunColor.getHexString()}`,
+      lightningFlash01: this.weatherEvent === 'storm' && this.flashColor === '#e0f2fe' ? this.flashAlpha : 0,
+      weatherEvent: inHangarInterior ? 'clear' : this.weatherEvent,
+      driftCharge01: inHangarInterior ? 0 : this.driftCharge,
     });
   }
 
@@ -2835,6 +3036,11 @@ export class GameEngine {
       perfectTier: this.perfectTier,
       ejectReady: this.ejectReady,
       contractsClearedThisRun: this.contractsClearedThisRun,
+      driftActive: this.driftActive,
+      driftCharge01: this.driftCharge,
+      driftDir: this.driftDir,
+      bossActive: this.bossActive,
+      bossWave: this.bossWave,
     });
   }
 
@@ -2848,6 +3054,7 @@ export class GameEngine {
     this.skyAndWater.dispose();
     this.glider.dispose();
     this.cockpit.dispose();
+    this.bossRig.dispose();
     this.ghostRig.dispose();
     this.effects.dispose();
     this.hangarPad.dispose();

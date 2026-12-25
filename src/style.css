@@ -1813,6 +1813,29 @@ body,
 .weather-pill.sandstorm { border-color: #fbbf24; color: #fde68a; }
 .weather-pill.meteors { border-color: #f472b6; color: #fbcfe8; }
 
+.drift-pill,
+.boss-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(12, 20, 36, 0.85);
+  backdrop-filter: blur(8px);
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+.drift-pill {
+  border: 1px solid #fbbf24;
+  color: #fde68a;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.4);
+}
+.boss-pill {
+  border: 1px solid #ff2e63;
+  color: #fda4af;
+  box-shadow: 0 0 16px rgba(255, 46, 99, 0.55);
+  animation: boostPulse 0.65s ease-in-out infinite;
+}
+
 .icon-btn.cam-active {
   border-color: var(--cyan) !important;
   color: var(--cyan) !important;

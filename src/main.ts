@@ -8,6 +8,7 @@ import {
   getInitialCachedPlays,
   incrementGlobalTotalPlays,
 } from './game/playCounter';
+import { recordCanvasClip } from './game/replayRecorder';
 import {
   generateAndShareScoreCard,
   IncomingChallenge,
@@ -143,6 +144,8 @@ const biomeNextEl = byId<HTMLSpanElement>('hud-biome-next');
 const biomeFillEl = byId<HTMLDivElement>('hud-biome-fill');
 const mobileTrackPillEl = byId<HTMLDivElement>('mobile-track-pill');
 const weatherPillEl = byId<HTMLDivElement>('weather-pill');
+const driftPillEl = byId<HTMLDivElement>('drift-pill');
+const bossPillEl = byId<HTMLDivElement>('boss-pill');
 const camViewBtn = byId<HTMLButtonElement>('btn-cam-view');
 const cockpitHudEl = byId<HTMLDivElement>('cockpit-hud');
 const cockpitReticleEl = byId<HTMLDivElement>('cockpit-reticle');
@@ -156,6 +159,7 @@ const replayScoreLiveEl = byId<HTMLElement>('replay-score-live');
 const replaySpeedLiveEl = byId<HTMLElement>('replay-speed-live');
 const replayProgressFillEl = byId<HTMLSpanElement>('replay-progress-fill');
 const replaySlowBtn = byId<HTMLButtonElement>('btn-replay-slow');
+const replayClipBtn = byId<HTMLButtonElement>('btn-replay-clip');
 const replayHighlightBtn = byId<HTMLButtonElement>('btn-replay-highlight');
 const watchReplayBtn = byId<HTMLButtonElement>('btn-watch-replay');
 const shardsEl = byId<HTMLSpanElement>('hud-shards');
@@ -621,6 +625,21 @@ function renderHud(snap: HudSnapshot): void {
       weatherPillEl.classList.add('hidden');
     }
 
+    if (snap.driftActive) {
+      driftPillEl.classList.remove('hidden');
+      const arrow = snap.driftDir > 0 ? '→' : '←';
+      driftPillEl.textContent = `${arrow} DRIFT ${Math.round(snap.driftCharge01 * 100)}%`;
+    } else {
+      driftPillEl.classList.add('hidden');
+    }
+
+    if (snap.bossActive) {
+      bossPillEl.classList.remove('hidden');
+      bossPillEl.textContent = `BOSS · WAVE ${snap.bossWave}/3`;
+    } else {
+      bossPillEl.classList.add('hidden');
+    }
+
     if (inPlaying && snap.viewMode === 'cockpit') {
       cockpitReticleEl.style.transform = `translate(-50%, -50%) rotate(${-snap.playerBankDeg * 0.75}deg)`;
       cpSpeedEl.textContent = String(snap.speedKmh);
@@ -879,6 +898,24 @@ camViewBtn.addEventListener('click', () => engine.toggleCameraView());
 watchReplayBtn.addEventListener('click', () => engine.startReplay());
 byId('btn-replay-exit').addEventListener('click', () => engine.exitReplay());
 replaySlowBtn.addEventListener('click', () => engine.toggleReplaySlowMo());
+replayClipBtn.addEventListener('click', () => {
+  if (replayClipBtn.disabled) return;
+  replayClipBtn.disabled = true;
+  replayClipBtn.textContent = 'REC 5s…';
+  replayClipBtn.classList.add('active');
+  void recordCanvasClip(engine.getCanvas(), 5500).then((res) => {
+    replayClipBtn.disabled = false;
+    replayClipBtn.textContent = 'SAVE CLIP';
+    replayClipBtn.classList.remove('active');
+    if (res === 'saved') {
+      renderToast({ id: Date.now(), text: 'CLIP SAVED!', sub: 'WEBM DOWNLOADED', kind: 'medal' });
+    } else if (res === 'unsupported') {
+      renderToast({ id: Date.now(), text: 'NOT SUPPORTED', sub: 'TRY CHROME / EDGE', kind: 'smash' });
+    } else {
+      renderToast({ id: Date.now(), text: 'CLIP FAILED', sub: 'RETRY IN REPLAY', kind: 'smash' });
+    }
+  });
+});
 replayHighlightBtn.addEventListener('click', () => engine.jumpToReplayHighlight());
 document.querySelectorAll<HTMLButtonElement>('[data-rcam]').forEach((btn) => {
   btn.addEventListener('click', () => {

@@ -22,6 +22,11 @@ export interface CockpitUpdateState {
   ducking: boolean;
   hazardAlert: HazardAlertKind;
   hangarOffsetX?: number;
+  skyColorHex?: string;
+  sunColorHex?: string;
+  lightningFlash01?: number;
+  weatherEvent?: string;
+  driftCharge01?: number;
 }
 
 export interface CockpitRig {
@@ -674,6 +679,9 @@ export function buildCockpitRig(initialCraft: CraftId, initialLivery: LiveryDef)
   mfdBounce.position.set(0, -0.28, -0.68);
   inertial.add(mfdBounce);
 
+  const skyTintColor = new THREE.Color('#eef8ff');
+  const tmpLightColor = new THREE.Color();
+
   const ownedGeos: THREE.BufferGeometry[] = [];
   const ownedMats: THREE.Material[] = [];
   const ownedTex: THREE.Texture[] = [];
@@ -686,6 +694,68 @@ export function buildCockpitRig(initialCraft: CraftId, initialLivery: LiveryDef)
     ownedMats.push(m);
     return m;
   };
+
+  // --- Floating 3D Diegetic Holographic HUD Combiner (tilting pitch ladder + velocity vector + drift arc!) ---
+  const holoCanvas = document.createElement('canvas');
+  holoCanvas.width = 256;
+  holoCanvas.height = 160;
+  const holoCtx = holoCanvas.getContext('2d')!;
+  const holoTex = new THREE.CanvasTexture(holoCanvas);
+  holoTex.colorSpace = THREE.SRGBColorSpace;
+  ownedTex.push(holoTex);
+  const holoMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      map: holoTex,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  const holoMesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.46, 0.28)), holoMat);
+  holoMesh.position.set(0, -0.02, -0.88);
+  inertial.add(holoMesh);
+
+  // Subtle curved canopy windshield glass highlight sheen at very top rim
+  const glassSheenMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: '#dff6ff',
+      transparent: true,
+      opacity: 0.032,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  const glassSheen = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.86, 0.06, 6, 42, Math.PI * 0.72)), glassSheenMat);
+  glassSheen.rotation.z = Math.PI * 0.14;
+  glassSheen.position.set(0, 0.06, -0.84);
+  inertial.add(glassSheen);
+
+  // Live Windshield Rain / Sand / Crosswind / Overdrive Spark Streaks!
+  const streaksGroup = new THREE.Group();
+  const streakMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: '#bae6fd',
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+    }),
+  );
+  const streakGeo = trackGeo(new THREE.BoxGeometry(0.0055, 0.085, 0.004));
+  const streaks: { mesh: THREE.Mesh; vx: number; vy: number; seed: number }[] = [];
+  for (let i = 0; i < 18; i++) {
+    const m = new THREE.Mesh(streakGeo, streakMat);
+    m.position.set((Math.random() - 0.5) * 1.45, (Math.random() - 0.5) * 0.85, -0.81);
+    streaksGroup.add(m);
+    streaks.push({
+      mesh: m,
+      vx: (Math.random() - 0.5) * 0.3,
+      vy: 1.4 + Math.random() * 1.2,
+      seed: Math.random() * 10,
+    });
+  }
+  streaksGroup.visible = false;
+  inertial.add(streaksGroup);
 
   // Procedural PBR materials
   const carbon = makeCarbonWeaveTextures();
@@ -1543,10 +1613,68 @@ export function buildCockpitRig(initialCraft: CraftId, initialLivery: LiveryDef)
     const throttleTarget = overdrive ? 1.0 : sonicZone ? 0.95 : THREE.MathUtils.clamp(0.2 + speedRatio01 * 0.68, 0.12, 0.92);
     throttleSmooth = THREE.MathUtils.lerp(throttleSmooth, throttleTarget, Math.min(1, dt * 7));
 
+    // Physical G-force head pushback on boost/Overdrive + braking dip on duck!
+    const gPushZ = overdrive ? 0.032 : sonicZone ? 0.022 : state.ducking ? -0.024 : 0;
     inertial.position.x = -steerSmooth * 0.026;
     inertial.position.y = -pitchSmooth * 0.016 + Math.sin(elapsed * 14) * (overdrive || sonicZone ? 0.004 : 0.0015);
+    inertial.position.z = THREE.MathUtils.lerp(inertial.position.z, gPushZ, Math.min(1, dt * 6));
     inertial.rotation.z = -steerSmooth * 0.032;
     inertial.rotation.x = pitchSmooth * 0.018;
+
+    // Real-time city sky / sun / storm lightning interior light bounce!
+    if (state.skyColorHex) {
+      skyTintColor.set(state.skyColorHex).lerp(tmpLightColor.set('#ffffff'), 0.45);
+      if (state.sunColorHex) skyTintColor.lerp(tmpLightColor.set(state.sunColorHex), 0.25);
+      if ((state.lightningFlash01 ?? 0) > 0.05) {
+        skyTintColor.lerp(tmpLightColor.set('#e0f2fe'), Math.min(1, state.lightningFlash01! * 2.2));
+        topFill.intensity = 2.45 + state.lightningFlash01! * 3.8;
+      } else {
+        topFill.intensity = overdrive ? 2.85 : 2.35;
+      }
+      topFill.color.copy(skyTintColor);
+    }
+
+    // Live Windshield Rain / Sand / Crosswind / Overdrive Warp Streaks!
+    const wEv = state.weatherEvent ?? 'clear';
+    const showStreaks = wEv === 'storm' || wEv === 'sandstorm' || wEv === 'crosswind' || overdrive || sonicZone;
+    streaksGroup.visible = showStreaks;
+    if (showStreaks) {
+      const isRain = wEv === 'storm';
+      const isSand = wEv === 'sandstorm';
+      const isWind = wEv === 'crosswind';
+      streakMat.color.set(
+        overdrive ? '#ff6ec7' : sonicZone ? '#6cf4ff' : isSand ? '#fde68a' : isRain ? '#bae6fd' : '#e0f2fe',
+      );
+      streakMat.opacity = overdrive || sonicZone ? 0.42 : isSand ? 0.5 : isRain ? 0.56 : 0.36;
+      const rotZ = isWind ? Math.PI * 0.46 : isSand ? Math.PI * 0.36 : isRain ? 0.22 : 0;
+      for (const s of streaks) {
+        s.mesh.rotation.z = rotZ;
+        if (isWind || isSand) {
+          s.mesh.position.x += (isSand ? 1.8 : 2.1) * dt;
+          s.mesh.position.y -= (isSand ? 0.32 : 0.14) * dt;
+        } else if (isRain) {
+          s.mesh.position.x -= 0.48 * dt;
+          s.mesh.position.y -= s.vy * dt;
+        } else {
+          // Radial Overdrive warp sparks streaming past canopy edges
+          const ang = Math.atan2(s.mesh.position.y, s.mesh.position.x);
+          s.mesh.rotation.z = ang - Math.PI / 2;
+          s.mesh.position.x += Math.cos(ang) * 1.9 * dt;
+          s.mesh.position.y += Math.sin(ang) * 1.4 * dt;
+        }
+        if (
+          Math.abs(s.mesh.position.x) > 0.85 ||
+          Math.abs(s.mesh.position.y) > 0.54
+        ) {
+          if (overdrive || sonicZone) {
+            const a = Math.random() * Math.PI * 2;
+            s.mesh.position.set(Math.cos(a) * 0.22, Math.sin(a) * 0.14, -0.81);
+          } else {
+            s.mesh.position.set((Math.random() - 0.5) * 1.5, isRain ? 0.48 : (Math.random() - 0.5) * 0.72, -0.81);
+          }
+        }
+      }
+    }
 
     if (h.steerMode === 'stick') {
       h.steerGroup.rotation.z = -steerSmooth * 0.44;
@@ -1618,7 +1746,7 @@ export function buildCockpitRig(initialCraft: CraftId, initialLivery: LiveryDef)
 
     h.hudGlassMat.opacity = overdrive ? 0.13 : sonicZone ? 0.1 : 0.045;
 
-    // Dispatch to each jet's UNIQUE live cockpit OS renderer (~15 Hz)!
+    // Dispatch to each jet's UNIQUE live cockpit OS renderer + floating 3D holographic HUD (~15 Hz)!
     pfdAccum += dt;
     if (pfdAccum >= 0.066) {
       pfdAccum = 0;
@@ -1627,6 +1755,47 @@ export function buildCockpitRig(initialCraft: CraftId, initialLivery: LiveryDef)
       else if (h.themeStyle === 'solaris') drawSolarisOrb(h, state);
       else if (h.themeStyle === 'titan') drawTitanAvi(h, state);
       else drawApexStealth(h, state);
+
+      // Redraw floating 3D diegetic holographic pitch ladder & drift charge arc!
+      const hc = holoCtx;
+      hc.clearRect(0, 0, 256, 160);
+      const hCol = overdrive ? '#ff6ec7' : sonicZone ? '#6cf4ff' : h.accentHex;
+      hc.save();
+      hc.translate(128, 80);
+      hc.rotate(-steerSmooth * 0.22);
+      hc.translate(0, pitchSmooth * 18);
+      hc.strokeStyle = hCol;
+      hc.lineWidth = 2;
+      hc.globalAlpha = 0.68;
+      // Horizon + subtle pitch ladder bars
+      for (const [dy, gap, w] of [
+        [-26, 22, 18],
+        [0, 14, 34],
+        [26, 22, 18],
+      ] as const) {
+        hc.beginPath();
+        hc.moveTo(-gap - w, dy);
+        hc.lineTo(-gap, dy);
+        hc.moveTo(gap, dy);
+        hc.lineTo(gap + w, dy);
+        hc.stroke();
+      }
+      // Velocity vector circle at dead center
+      hc.beginPath();
+      hc.arc(0, 0, 7, 0, Math.PI * 2);
+      hc.stroke();
+      hc.restore();
+
+      // Aero Drift Charge arc hugging lower combiner edge when drifting!
+      const dc = state.driftCharge01 ?? 0;
+      if (dc > 0.02) {
+        hc.strokeStyle = dc >= 0.85 ? '#ffbe3b' : '#38e8f5';
+        hc.lineWidth = 5;
+        hc.beginPath();
+        hc.arc(128, 80, 58, Math.PI * 0.2, Math.PI * (0.2 + 0.6 * Math.min(1, dc)));
+        hc.stroke();
+      }
+      holoTex.needsUpdate = true;
     }
   };
 

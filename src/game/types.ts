@@ -247,6 +247,11 @@ export interface HudSnapshot {
   perfectTier: number;
   ejectReady: boolean;
   contractsClearedThisRun: number;
+  driftActive: boolean;
+  driftCharge01: number;
+  driftDir: -1 | 0 | 1;
+  bossActive: boolean;
+  bossWave: number;
 }
 
 export const CRAFTS: readonly CraftDef[] = [
