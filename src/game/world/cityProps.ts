@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GameTextures } from '../textures';
-import { applyWorldCurve } from './curveShader';
+import { applyFoliageWind, applyWorldCurve } from './curveShader';
 
 export interface CityMaterials {
   nyGlass: THREE.MeshStandardMaterial;
@@ -14,6 +14,9 @@ export interface CityMaterials {
   mapleGreen: THREE.MeshStandardMaterial;
   mapleAmber: THREE.MeshStandardMaterial;
   mapleCrimson: THREE.MeshStandardMaterial;
+  mapleGreenCard: THREE.MeshStandardMaterial;
+  mapleAmberCard: THREE.MeshStandardMaterial;
+  mapleCrimsonCard: THREE.MeshStandardMaterial;
   londonStone: THREE.MeshStandardMaterial;
   londonSlate: THREE.MeshStandardMaterial;
   londonBrick: THREE.MeshStandardMaterial;
@@ -23,6 +26,7 @@ export interface CityMaterials {
   eyePod: THREE.MeshBasicMaterial;
   redBox: THREE.MeshStandardMaterial;
   planeLeaf: THREE.MeshStandardMaterial;
+  planeLeafCard: THREE.MeshStandardMaterial;
   marbleWhite: THREE.MeshStandardMaterial;
   sandstoneWarm: THREE.MeshStandardMaterial;
   sandstoneRed: THREE.MeshStandardMaterial;
@@ -34,10 +38,12 @@ export interface CityMaterials {
   palmLeaf: THREE.MeshStandardMaterial;
   cypressDark: THREE.MeshStandardMaterial;
   gulmoharRed: THREE.MeshStandardMaterial;
+  gulmoharCard: THREE.MeshStandardMaterial;
   barkDark: THREE.MeshStandardMaterial;
   lampWarm: THREE.MeshBasicMaterial;
   cableMat: THREE.LineBasicMaterial;
   sakuraPink: THREE.MeshStandardMaterial;
+  sakuraCard: THREE.MeshStandardMaterial;
   tokyoCyan: THREE.MeshBasicMaterial;
   tokyoPink: THREE.MeshBasicMaterial;
   dubaiGold: THREE.MeshStandardMaterial;
@@ -68,6 +74,9 @@ export function createCityMaterials(tex: GameTextures): CityMaterials {
   const mapleGreen = new THREE.MeshStandardMaterial({ color: '#2d7a47', flatShading: true, roughness: 0.85 });
   const mapleAmber = new THREE.MeshStandardMaterial({ color: '#e68c2e', flatShading: true, roughness: 0.82 });
   const mapleCrimson = new THREE.MeshStandardMaterial({ color: '#c44536', flatShading: true, roughness: 0.84 });
+  const mapleGreenCard = new THREE.MeshStandardMaterial({ color: '#3ea35f', map: tex.foliageCard, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.72 });
+  const mapleAmberCard = new THREE.MeshStandardMaterial({ color: '#f29f3a', map: tex.foliageCard, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.7 });
+  const mapleCrimsonCard = new THREE.MeshStandardMaterial({ color: '#e05344', map: tex.foliageCard, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.72 });
 
   const londonStone = new THREE.MeshStandardMaterial({ color: '#c9b697', roughness: 0.74, metalness: 0.08 });
   const londonSlate = new THREE.MeshStandardMaterial({ color: '#2b405c', roughness: 0.46, metalness: 0.4 });
@@ -85,6 +94,7 @@ export function createCityMaterials(tex: GameTextures): CityMaterials {
   const eyePod = new THREE.MeshBasicMaterial({ color: '#7dd3fc' });
   const redBox = new THREE.MeshStandardMaterial({ color: '#cf2a2a', roughness: 0.38, metalness: 0.2 });
   const planeLeaf = new THREE.MeshStandardMaterial({ color: '#367d4f', flatShading: true, roughness: 0.85 });
+  const planeLeafCard = new THREE.MeshStandardMaterial({ color: '#4ca66c', map: tex.foliageCard, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.74 });
 
   const marbleWhite = new THREE.MeshStandardMaterial({ color: '#fffbf2', roughness: 0.36, metalness: 0.08 });
   const sandstoneWarm = new THREE.MeshStandardMaterial({ color: '#dc9367', roughness: 0.78, metalness: 0.06 });
@@ -97,10 +107,12 @@ export function createCityMaterials(tex: GameTextures): CityMaterials {
   const palmLeaf = new THREE.MeshStandardMaterial({ color: '#2d8a56', roughness: 0.78, side: THREE.DoubleSide });
   const cypressDark = new THREE.MeshStandardMaterial({ color: '#1f5e3e', flatShading: true, roughness: 0.88 });
   const gulmoharRed = new THREE.MeshStandardMaterial({ color: '#e65539', flatShading: true, roughness: 0.82 });
+  const gulmoharCard = new THREE.MeshStandardMaterial({ color: '#f76445', map: tex.foliageCard, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.7 });
   const barkDark = new THREE.MeshStandardMaterial({ color: '#4d3627', roughness: 0.94 });
   const lampWarm = new THREE.MeshBasicMaterial({ color: '#ffe299' });
   const cableMat = new THREE.LineBasicMaterial({ color: '#cbd5e1', transparent: true, opacity: 0.78 });
   const sakuraPink = new THREE.MeshStandardMaterial({ color: '#ff9ec4', flatShading: true, roughness: 0.8 });
+  const sakuraCard = new THREE.MeshStandardMaterial({ color: '#ffb8d4', map: tex.foliageCard, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.68 });
   const tokyoCyan = new THREE.MeshBasicMaterial({ color: '#38e8f5' });
   const tokyoPink = new THREE.MeshBasicMaterial({ color: '#ff4d94' });
   const dubaiGold = new THREE.MeshStandardMaterial({ color: '#f5b942', roughness: 0.18, metalness: 0.92, envMapIntensity: 1.6 });
@@ -131,15 +143,18 @@ export function createCityMaterials(tex: GameTextures): CityMaterials {
     sakuraPink, tokyoCyan, tokyoPink, dubaiGold, burjSilver, eiffelBronze, parisStone, foamMat,
   ];
   for (const m of all) applyWorldCurve(m);
+  const windCards = [mapleGreenCard, mapleAmberCard, mapleCrimsonCard, planeLeafCard, gulmoharCard, sakuraCard];
+  for (const m of windCards) applyFoliageWind(m);
+  const allWithCards = [...all, ...windCards];
 
   return {
     nyGlass, nyStone, nyDark, nyChrome, nyBeacon, libertyCopper, torchGlow,
-    parkGrass, mapleGreen, mapleAmber, mapleCrimson,
-    londonStone, londonSlate, londonBrick, clockMat, shardGlass, eyeSteel, eyePod, redBox, planeLeaf,
+    parkGrass, mapleGreen, mapleAmber, mapleCrimson, mapleGreenCard, mapleAmberCard, mapleCrimsonCard,
+    londonStone, londonSlate, londonBrick, clockMat, shardGlass, eyeSteel, eyePod, redBox, planeLeaf, planeLeafCard,
     marbleWhite, sandstoneWarm, sandstoneRed, sandstonePink, goldFinial, marigoldGlow, archDark,
-    palmTrunk, palmLeaf, cypressDark, gulmoharRed, barkDark, lampWarm, cableMat,
-    sakuraPink, tokyoCyan, tokyoPink, dubaiGold, burjSilver, eiffelBronze, parisStone, foamMat,
-    dispose: () => all.forEach((m) => m.dispose()),
+    palmTrunk, palmLeaf, cypressDark, gulmoharRed, gulmoharCard, barkDark, lampWarm, cableMat,
+    sakuraPink, sakuraCard, tokyoCyan, tokyoPink, dubaiGold, burjSilver, eiffelBronze, parisStone, foamMat,
+    dispose: () => allWithCards.forEach((m) => m.dispose()),
   };
 }
 
@@ -184,6 +199,47 @@ function makePalmFrondGeo(): THREE.BufferGeometry {
   return share(geo);
 }
 
+function makeBotanicalCardCluster(width: number, height: number): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const angles = [0, Math.PI / 3, (Math.PI * 2) / 3];
+  const hw = width * 0.5;
+  const hh = height * 0.5;
+  const tmp = new THREE.Vector3();
+  for (let p = 0; p < angles.length; p++) {
+    const a = angles[p];
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const tilt = p === 1 ? 0.24 : p === 2 ? -0.22 : 0.12;
+    const base = p * 4;
+    const corners: [number, number, number, number][] = [
+      [-hw, -hh, 0, 0],
+      [hw, -hh, 1, 0],
+      [hw, hh, 1, 1],
+      [-hw, hh, 0, 1],
+    ];
+    for (const [lx, ly, u, v] of corners) {
+      const zTilt = ly * tilt;
+      const wx = lx * ca - zTilt * sa;
+      const wy = ly;
+      const wz = lx * sa + zTilt * ca;
+      positions.push(wx, wy, wz);
+      tmp.set(wx * 0.7, wy + 0.95, wz * 0.7).normalize();
+      normals.push(tmp.x, tmp.y, tmp.z);
+      uvs.push(u, v);
+    }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  return share(geo);
+}
+
 const CITY_GEO = {
   box: share(new THREE.BoxGeometry(1, 1, 1)),
   cyl: share(new THREE.CylinderGeometry(1, 1, 1, 10)),
@@ -194,6 +250,7 @@ const CITY_GEO = {
   branch: share(new THREE.CylinderGeometry(0.08, 0.16, 2.2, 6)),
   rootFlare: share(new THREE.ConeGeometry(0.58, 1.15, 6)),
   leafBlob: displaceLeaf(new THREE.IcosahedronGeometry(1.05, 1), 0.17),
+  leafCardCluster: makeBotanicalCardCluster(2.65, 2.35),
   cypressGeo: displaceLeaf(new THREE.ConeGeometry(0.75, 6.2, 7).scale(1, 1, 1), 0.08),
   palmSeg: share(new THREE.CylinderGeometry(0.24, 0.32, 2.45, 7)),
   palmFrondArc: makePalmFrondGeo(),
@@ -234,9 +291,9 @@ const CITY_GEO = {
 /** Branched Central Park Oak / Maple tree (emerald, amber, or crimson autumn hues). */
 export function buildParkMapleTree(mats: CityMaterials): THREE.Group {
   const g = new THREE.Group();
-  const palette = [mats.mapleGreen, mats.mapleAmber, mats.mapleCrimson];
+  const palette = [mats.mapleGreenCard, mats.mapleAmberCard, mats.mapleCrimsonCard];
   const primary = palette[Math.floor(Math.random() * palette.length)];
-  const secondary = primary === mats.mapleAmber ? mats.mapleCrimson : mats.mapleGreen;
+  const secondary = primary === mats.mapleAmberCard ? mats.mapleCrimsonCard : mats.mapleGreenCard;
 
   const root = new THREE.Mesh(CITY_GEO.rootFlare, mats.barkDark);
   root.position.y = 0.4;
@@ -255,14 +312,15 @@ export function buildParkMapleTree(mats: CityMaterials): THREE.Group {
     br.rotation.x = Math.sin(a) * 0.54;
     g.add(br);
 
-    const lobe = new THREE.Mesh(CITY_GEO.leafBlob, i === 2 ? secondary : primary);
+    const lobe = new THREE.Mesh(CITY_GEO.leafCardCluster, i === 2 ? secondary : primary);
     lobe.position.set(Math.cos(a) * 1.12, 4.75 + (i % 2) * 0.35, Math.sin(a) * 1.12);
-    lobe.scale.setScalar(0.95 + Math.random() * 0.32);
+    lobe.rotation.y = Math.random() * Math.PI;
+    lobe.scale.setScalar(1.02 + Math.random() * 0.34);
     g.add(lobe);
   }
-  const top = new THREE.Mesh(CITY_GEO.leafBlob, primary);
+  const top = new THREE.Mesh(CITY_GEO.leafCardCluster, primary);
   top.position.set(0, 5.55, 0);
-  top.scale.set(1.38, 1.05, 1.25);
+  top.scale.set(1.42, 1.12, 1.32);
   g.add(top);
   return g;
 }
@@ -280,14 +338,15 @@ export function buildLondonPlaneTree(mats: CityMaterials): THREE.Group {
 
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2 + 0.35;
-    const lobe = new THREE.Mesh(CITY_GEO.leafBlob, i % 2 === 0 ? mats.planeLeaf : mats.mapleGreen);
+    const lobe = new THREE.Mesh(CITY_GEO.leafCardCluster, i % 2 === 0 ? mats.planeLeafCard : mats.mapleGreenCard);
     lobe.position.set(Math.cos(a) * 0.95, 4.85 + (i % 2) * 0.3, Math.sin(a) * 0.95);
-    lobe.scale.setScalar(1.05 + Math.random() * 0.25);
+    lobe.rotation.y = a;
+    lobe.scale.setScalar(1.1 + Math.random() * 0.25);
     g.add(lobe);
   }
-  const top = new THREE.Mesh(CITY_GEO.leafBlob, mats.planeLeaf);
+  const top = new THREE.Mesh(CITY_GEO.leafCardCluster, mats.planeLeafCard);
   top.position.set(0, 5.75, 0);
-  top.scale.set(1.25, 0.95, 1.25);
+  top.scale.set(1.32, 1.05, 1.32);
   g.add(top);
   return g;
 }
@@ -370,14 +429,15 @@ export function buildGulmoharTree(mats: CityMaterials): THREE.Group {
     br.rotation.x = Math.sin(a) * 0.62;
     g.add(br);
 
-    const bloom = new THREE.Mesh(CITY_GEO.leafBlob, i === 1 ? mats.palmLeaf : mats.gulmoharRed);
+    const bloom = new THREE.Mesh(CITY_GEO.leafCardCluster, i === 1 ? mats.mapleGreenCard : mats.gulmoharCard);
     bloom.position.set(Math.cos(a) * 1.15, 4.65, Math.sin(a) * 1.15);
-    bloom.scale.set(1.25, 0.65, 1.18);
+    bloom.rotation.y = a;
+    bloom.scale.set(1.32, 0.78, 1.24);
     g.add(bloom);
   }
-  const crown = new THREE.Mesh(CITY_GEO.leafBlob, mats.gulmoharRed);
+  const crown = new THREE.Mesh(CITY_GEO.leafCardCluster, mats.gulmoharCard);
   crown.position.set(0, 5.25, 0);
-  crown.scale.set(1.45, 0.72, 1.35);
+  crown.scale.set(1.52, 0.82, 1.4);
   g.add(crown);
   return g;
 }
@@ -1175,14 +1235,15 @@ export function buildSakuraTree(mats: CityMaterials): THREE.Group {
     br.rotation.x = Math.sin(a) * 0.58;
     g.add(br);
 
-    const bloom = new THREE.Mesh(CITY_GEO.leafBlob, mats.sakuraPink);
+    const bloom = new THREE.Mesh(CITY_GEO.leafCardCluster, mats.sakuraCard);
     bloom.position.set(Math.cos(a) * 1.15, 4.65 + (i % 2) * 0.3, Math.sin(a) * 1.15);
-    bloom.scale.set(1.18, 0.72, 1.12);
+    bloom.rotation.y = a;
+    bloom.scale.set(1.26, 0.84, 1.2);
     g.add(bloom);
   }
-  const crown = new THREE.Mesh(CITY_GEO.leafBlob, mats.sakuraPink);
+  const crown = new THREE.Mesh(CITY_GEO.leafCardCluster, mats.sakuraCard);
   crown.position.set(0, 5.4, 0);
-  crown.scale.set(1.4, 0.85, 1.3);
+  crown.scale.set(1.48, 0.96, 1.38);
   g.add(crown);
   return g;
 }

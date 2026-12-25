@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GameTextures } from '../textures';
 import { CONFIG, CraftId, LiveryDef, ObstacleKind, PowerUpType } from '../types';
-import { applyWorldCurve } from './curveShader';
+import { applyFoliageWind, applyWorldCurve } from './curveShader';
 
 export interface SharedMaterials {
   trackDeck: THREE.MeshStandardMaterial;
@@ -12,6 +12,8 @@ export interface SharedMaterials {
   rockSecondary: THREE.MeshStandardMaterial;
   foliagePrimary: THREE.MeshStandardMaterial;
   foliageSecondary: THREE.MeshStandardMaterial;
+  foliagePrimaryCard: THREE.MeshStandardMaterial;
+  foliageSecondaryCard: THREE.MeshStandardMaterial;
   accent: THREE.MeshStandardMaterial;
   hazard: THREE.MeshStandardMaterial;
   jumpCue: THREE.MeshBasicMaterial;
@@ -52,7 +54,9 @@ export interface SharedMaterials {
   hullBump: THREE.CanvasTexture;
   aircraftPanel: THREE.CanvasTexture;
   aircraftBump: THREE.CanvasTexture;
+  aircraftNormal: THREE.CanvasTexture;
   aircraftRoughness: THREE.CanvasTexture;
+  foliageCard: THREE.CanvasTexture;
   solarTex: THREE.CanvasTexture;
   dispose: () => void;
 }
@@ -60,19 +64,19 @@ export interface SharedMaterials {
 export function createSharedMaterials(tex: GameTextures): SharedMaterials {
   const trackDeck = new THREE.MeshStandardMaterial({
     map: tex.trackDeck,
-    bumpMap: tex.trackBump,
-    bumpScale: 0.14,
+    normalMap: tex.trackNormal,
+    normalScale: new THREE.Vector2(0.55, 0.55),
     roughnessMap: tex.trackRoughness,
     color: new THREE.Color('#e6c9a8'),
-    roughness: 0.56,
+    roughness: 0.54,
     metalness: 0.14,
-    envMapIntensity: 1.08,
+    envMapIntensity: 1.12,
   });
   const trackSide = new THREE.MeshStandardMaterial({
     color: new THREE.Color('#b54d34'),
     map: tex.rockStratified,
-    bumpMap: tex.rockBump,
-    bumpScale: 0.14,
+    normalMap: tex.rockNormal,
+    normalScale: new THREE.Vector2(0.5, 0.5),
     flatShading: true,
     roughness: 0.88,
     metalness: 0.05,
@@ -91,16 +95,16 @@ export function createSharedMaterials(tex: GameTextures): SharedMaterials {
   });
   const rockPrimary = new THREE.MeshStandardMaterial({
     map: tex.rockStratified,
-    bumpMap: tex.rockBump,
-    bumpScale: 0.25,
+    normalMap: tex.rockNormal,
+    normalScale: new THREE.Vector2(0.75, 0.75),
     color: new THREE.Color('#dc774b'),
     flatShading: true,
     roughness: 0.92,
   });
   const rockSecondary = new THREE.MeshStandardMaterial({
     map: tex.rockStratified,
-    bumpMap: tex.rockBump,
-    bumpScale: 0.22,
+    normalMap: tex.rockNormal,
+    normalScale: new THREE.Vector2(0.68, 0.68),
     color: new THREE.Color('#b54d34'),
     flatShading: true,
     roughness: 0.94,
@@ -114,6 +118,22 @@ export function createSharedMaterials(tex: GameTextures): SharedMaterials {
     color: new THREE.Color('#2d7c54'),
     flatShading: true,
     roughness: 0.88,
+  });
+  const foliagePrimaryCard = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#57bf7c'),
+    map: tex.foliageCard,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    roughness: 0.72,
+    metalness: 0.02,
+  });
+  const foliageSecondaryCard = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#388f62'),
+    map: tex.foliageCard,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    roughness: 0.76,
+    metalness: 0.02,
   });
   const accent = new THREE.MeshStandardMaterial({
     color: new THREE.Color('#ff7b36'),
@@ -330,12 +350,15 @@ export function createSharedMaterials(tex: GameTextures): SharedMaterials {
     bridgeApron, barkMat, cableMat,
   ];
   for (const m of curvedList) applyWorldCurve(m);
+  const windCards = [foliagePrimaryCard, foliageSecondaryCard];
+  for (const m of windCards) applyFoliageWind(m);
 
-  const all = curvedList;
+  const all = [...curvedList, ...windCards];
 
   return {
     trackDeck, trackSide, curbA, curbB, rockPrimary, rockSecondary,
-    foliagePrimary, foliageSecondary, accent, hazard, jumpCue, dodgeCue,
+    foliagePrimary, foliageSecondary, foliagePrimaryCard, foliageSecondaryCard,
+    accent, hazard, jumpCue, dodgeCue,
     duckHeader, duckCurtain, barrierBody, barrierDark,
     steelTrim, solarPanel, crate, crateGlow, boostPad, rampDeck, deckTop,
     shard, shardRing, shieldOrb, magnetCore, overdriveCore, whiteTrim,
@@ -346,7 +369,9 @@ export function createSharedMaterials(tex: GameTextures): SharedMaterials {
     hullBump: tex.hullBump,
     aircraftPanel: tex.aircraftPanel,
     aircraftBump: tex.aircraftBump,
+    aircraftNormal: tex.aircraftNormal,
     aircraftRoughness: tex.aircraftRoughness,
+    foliageCard: tex.foliageCard,
     solarTex: tex.solarPanel,
     dispose: () => all.forEach((m) => m.dispose()),
   };
@@ -382,29 +407,29 @@ export function buildPlayerGlider(
   body.add(craftHolder);
   root.add(body);
 
-  // Aerospace clearcoat composite materials reflecting PMREM sky & Hangar studio lights
+  // Aerospace clearcoat composite materials reflecting live sky IBL & Hangar softboxes
   const hullPrimary = new THREE.MeshPhysicalMaterial({
     color: initialLivery.primary,
     map: mats.aircraftPanel,
-    bumpMap: mats.aircraftBump,
-    bumpScale: 0.032,
+    normalMap: mats.aircraftNormal,
+    normalScale: new THREE.Vector2(0.45, 0.45),
     roughnessMap: mats.aircraftRoughness,
-    roughness: 0.38,
-    metalness: 0.22,
-    clearcoat: 0.48,
-    clearcoatRoughness: 0.22,
-    envMapIntensity: 0.85,
+    roughness: 0.36,
+    metalness: 0.24,
+    clearcoat: 0.56,
+    clearcoatRoughness: 0.2,
+    envMapIntensity: 0.92,
   });
   const hullSecondary = new THREE.MeshPhysicalMaterial({
     color: initialLivery.secondary,
     map: mats.aircraftPanel,
-    bumpMap: mats.aircraftBump,
-    bumpScale: 0.025,
-    roughness: 0.34,
-    metalness: 0.36,
-    clearcoat: 0.48,
-    clearcoatRoughness: 0.22,
-    envMapIntensity: 0.9,
+    normalMap: mats.aircraftNormal,
+    normalScale: new THREE.Vector2(0.36, 0.36),
+    roughness: 0.32,
+    metalness: 0.38,
+    clearcoat: 0.56,
+    clearcoatRoughness: 0.2,
+    envMapIntensity: 0.96,
   });
   const hullAccent = new THREE.MeshPhysicalMaterial({
     color: initialLivery.accent,
@@ -1694,7 +1719,52 @@ function displaceRockGeo<T extends THREE.BufferGeometry>(geo: T, amp: number, fl
   return markShared(geo);
 }
 
+/** Builds a single merged 3-card alpha-cutout botanical cluster with radial sunlit normals. */
+function makeBotanicalCardCluster(width: number, height: number): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const angles = [0, Math.PI / 3, (Math.PI * 2) / 3];
+  const hw = width * 0.5;
+  const hh = height * 0.5;
+  const tmp = new THREE.Vector3();
+
+  for (let p = 0; p < angles.length; p++) {
+    const a = angles[p];
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const tilt = p === 1 ? 0.24 : p === 2 ? -0.22 : 0.12;
+    const base = p * 4;
+    const corners: [number, number, number, number][] = [
+      [-hw, -hh, 0, 0],
+      [hw, -hh, 1, 0],
+      [hw, hh, 1, 1],
+      [-hw, hh, 0, 1],
+    ];
+    for (const [lx, ly, u, v] of corners) {
+      const zTilt = ly * tilt;
+      const wx = lx * ca - zTilt * sa;
+      const wy = ly;
+      const wz = lx * sa + zTilt * ca;
+      positions.push(wx, wy, wz);
+      // Soft upward-radial normals eliminate harsh dark card seams (AAA foliage trick)
+      tmp.set(wx * 0.7, wy + 0.95, wz * 0.7).normalize();
+      normals.push(tmp.x, tmp.y, tmp.z);
+      uvs.push(u, v);
+    }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  return markShared(geo);
+}
+
 const SHARED_GEO = {
+  leafCardCluster: makeBotanicalCardCluster(2.65, 2.35),
   shardCrystal: markShared(new THREE.OctahedronGeometry(0.54, 0).scale(0.76, 1.24, 0.56)),
   shardHalo: markShared(new THREE.RingGeometry(0.62, 0.74, 12)),
   skyRingOuter: markShared(new THREE.TorusGeometry(2.15, 0.14, 10, 32)),
@@ -2063,18 +2133,20 @@ export function buildRoadsideTree(mats: SharedMaterials): THREE.Group {
       limb.rotation.x = Math.sin(a) * 0.56;
       g.add(limb);
 
-      const leaf = new THREE.Mesh(SHARED_GEO.leafCluster, i === 0 ? mats.foliagePrimary : mats.foliageSecondary);
+      const leaf = new THREE.Mesh(SHARED_GEO.leafCardCluster, i === 0 ? mats.foliagePrimaryCard : mats.foliageSecondaryCard);
       leaf.position.set(Math.cos(a) * 1.15, 4.95 + (i % 2) * 0.35, Math.sin(a) * 1.15);
-      leaf.scale.setScalar(0.95 + Math.random() * 0.35);
+      leaf.rotation.y = Math.random() * Math.PI;
+      leaf.scale.setScalar(1.0 + Math.random() * 0.36);
       g.add(leaf);
     }
-    const crown = new THREE.Mesh(SHARED_GEO.leafCluster, mats.foliagePrimary);
+    const crown = new THREE.Mesh(SHARED_GEO.leafCardCluster, mats.foliagePrimaryCard);
     crown.position.set(0, 5.85, 0);
-    crown.scale.set(1.38, 1.08, 1.28);
+    crown.scale.set(1.42, 1.15, 1.32);
     g.add(crown);
-    const subA = new THREE.Mesh(SHARED_GEO.leafCluster, mats.foliageSecondary);
+    const subA = new THREE.Mesh(SHARED_GEO.leafCardCluster, mats.foliageSecondaryCard);
     subA.position.set(-0.55, 5.3, -0.5);
-    subA.scale.setScalar(0.88);
+    subA.rotation.y = 0.8;
+    subA.scale.setScalar(0.95);
     g.add(subA);
   } else if (species === 1) {
     // Asymmetric 4-tier drooping Coastal Spruce / Alpine Pine

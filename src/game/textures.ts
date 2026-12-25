@@ -3,14 +3,18 @@ import * as THREE from 'three';
 export interface GameTextures {
   trackDeck: THREE.CanvasTexture;
   trackBump: THREE.CanvasTexture;
+  trackNormal: THREE.CanvasTexture;
   trackRoughness: THREE.CanvasTexture;
   rockStratified: THREE.CanvasTexture;
   rockBump: THREE.CanvasTexture;
+  rockNormal: THREE.CanvasTexture;
   hullMetal: THREE.CanvasTexture;
   hullBump: THREE.CanvasTexture;
   aircraftPanel: THREE.CanvasTexture;
   aircraftBump: THREE.CanvasTexture;
+  aircraftNormal: THREE.CanvasTexture;
   aircraftRoughness: THREE.CanvasTexture;
+  foliageCard: THREE.CanvasTexture;
   hangarDeck: THREE.CanvasTexture;
   cityWindows: THREE.CanvasTexture;
   clockFace: THREE.CanvasTexture;
@@ -29,14 +33,18 @@ export interface GameTextures {
 export function createGameTextures(): GameTextures {
   const trackDeck = buildTrackDeckTexture();
   const trackBump = buildTrackBumpTexture();
+  const trackNormal = buildNormalFromCanvas(trackBump.image as HTMLCanvasElement, 2.6, 1, 3);
   const trackRoughness = buildTrackRoughnessTexture();
   const rockStratified = buildRockStratifiedTexture();
   const rockBump = buildRockBumpTexture();
+  const rockNormal = buildNormalFromCanvas(rockBump.image as HTMLCanvasElement, 3.2, 2, 1);
   const hullMetal = buildHullMetalTexture();
   const hullBump = buildHullBumpTexture();
   const aircraftPanel = buildAircraftPanelTexture();
   const aircraftBump = buildAircraftBumpTexture();
+  const aircraftNormal = buildNormalFromCanvas(aircraftBump.image as HTMLCanvasElement, 2.2, 1, 1);
   const aircraftRoughness = buildAircraftRoughnessTexture();
+  const foliageCard = buildFoliageCardTexture();
   const hangarDeck = buildHangarDeckTexture();
   const cityWindows = buildCityWindowsTexture();
   const clockFace = buildClockFaceTexture();
@@ -51,23 +59,27 @@ export function createGameTextures(): GameTextures {
   const rampDeck = buildRampTexture();
 
   const all = [
-    trackDeck, trackBump, trackRoughness, rockStratified, rockBump,
-    hullMetal, hullBump, aircraftPanel, aircraftBump, aircraftRoughness,
-    hangarDeck, cityWindows, clockFace, solarPanel, boostPad, hazardStripe,
+    trackDeck, trackBump, trackNormal, trackRoughness, rockStratified, rockBump, rockNormal,
+    hullMetal, hullBump, aircraftPanel, aircraftBump, aircraftNormal, aircraftRoughness,
+    foliageCard, hangarDeck, cityWindows, clockFace, solarPanel, boostPad, hazardStripe,
     jumpCue, dodgeCue, duckHeader, duckCurtain, crateFace, rampDeck,
   ];
 
   return {
     trackDeck,
     trackBump,
+    trackNormal,
     trackRoughness,
     rockStratified,
     rockBump,
+    rockNormal,
     hullMetal,
     hullBump,
     aircraftPanel,
     aircraftBump,
+    aircraftNormal,
     aircraftRoughness,
+    foliageCard,
     hangarDeck,
     cityWindows,
     clockFace,
@@ -1135,4 +1147,132 @@ function buildRampTexture(): THREE.CanvasTexture {
   ctx.fillRect(238, 0, 18, 256);
 
   return setupTex(c, 1, 1, true);
+}
+
+/**
+ * Fast 3x3 Sobel filter converting any procedural height canvas into a true
+ * tangent-space RGB normal map so low sunlight angles carve crisp surface relief.
+ */
+function buildNormalFromCanvas(
+  src: HTMLCanvasElement,
+  strength: number,
+  repeatX = 1,
+  repeatY = 1,
+): THREE.CanvasTexture {
+  const w = src.width;
+  const h = src.height;
+  const srcCtx = src.getContext('2d')!;
+  const srcData = srcCtx.getImageData(0, 0, w, h).data;
+
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const outCtx = out.getContext('2d')!;
+  const dstImg = outCtx.createImageData(w, h);
+  const dst = dstImg.data;
+
+  const sample = (x: number, y: number): number => {
+    const cx = ((x % w) + w) % w;
+    const cy = ((y % h) + h) % h;
+    return srcData[(cy * w + cx) * 4] / 255;
+  };
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const tl = sample(x - 1, y - 1);
+      const t = sample(x, y - 1);
+      const tr = sample(x + 1, y - 1);
+      const l = sample(x - 1, y);
+      const r = sample(x + 1, y);
+      const bl = sample(x - 1, y + 1);
+      const b = sample(x, y + 1);
+      const br = sample(x + 1, y + 1);
+
+      const dx = (tr + 2 * r + br - (tl + 2 * l + bl)) * strength;
+      const dy = (bl + 2 * b + br - (tl + 2 * t + tr)) * strength;
+      const dz = 1.0;
+      const len = Math.hypot(dx, dy, dz) || 1;
+      const idx = (y * w + x) * 4;
+      dst[idx] = Math.round(((-dx / len) * 0.5 + 0.5) * 255);
+      dst[idx + 1] = Math.round(((-dy / len) * 0.5 + 0.5) * 255);
+      dst[idx + 2] = Math.round(((dz / len) * 0.5 + 0.5) * 255);
+      dst[idx + 3] = 255;
+    }
+  }
+  outCtx.putImageData(dstImg, 0, 0);
+  return setupTex(out, repeatX, repeatY, false);
+}
+
+/**
+ * Neutral white/shaded painted botanical leaf-cluster cutout texture with crisp
+ * overlapping leaf silhouettes & central veins. Tinted cleanly by material.color.
+ */
+function buildFoliageCardTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, 256, 256);
+
+  // Inner subtle twig skeleton anchoring leaves organically
+  ctx.strokeStyle = 'rgba(130, 120, 108, 0.9)';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(128, 224);
+  ctx.quadraticCurveTo(122, 165, 128, 102);
+  ctx.moveTo(126, 178);
+  ctx.lineTo(74, 134);
+  ctx.moveTo(128, 162);
+  ctx.lineTo(182, 122);
+  ctx.stroke();
+
+  // Layered botanical leaves shaded dark inside -> bright sunlit tips
+  const leaves: [number, number, number, number, number, number][] = [];
+  for (let i = 0; i < 42; i++) {
+    const angle = (i / 42) * Math.PI * 2 + (i % 5) * 0.17;
+    const ring = 20 + (i % 4) * 19 + Math.sin(i * 3.1) * 10;
+    const lx = 128 + Math.cos(angle) * ring * 1.12;
+    const ly = 126 + Math.sin(angle) * ring * 0.92;
+    const rot = angle + Math.sin(i * 2.3) * 0.45;
+    const len = 24 + (i % 3) * 8;
+    const wid = 13 + (i % 2) * 5;
+    const shade = 148 + Math.round((1 - ly / 256) * 88) + ((i % 3) - 1) * 12;
+    leaves.push([lx, ly, rot, len, wid, Math.min(252, Math.max(120, shade))]);
+  }
+  // Sort back-to-front by vertical height for natural layered depth
+  leaves.sort((a, b) => b[1] - a[1]);
+
+  for (const [lx, ly, rot, len, wid, shade] of leaves) {
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(rot);
+    const grad = ctx.createLinearGradient(-len * 0.5, 0, len * 0.85, 0);
+    grad.addColorStop(0, `rgb(${Math.max(90, shade - 38)},${Math.max(90, shade - 34)},${Math.max(88, shade - 42)})`);
+    grad.addColorStop(0.65, `rgb(${shade},${shade},${Math.min(255, shade - 6)})`);
+    grad.addColorStop(1, `rgb(${Math.min(255, shade + 20)},${Math.min(255, shade + 22)},${Math.min(255, shade + 10)})`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.45, 0);
+    ctx.quadraticCurveTo(0, -wid, len * 0.82, 0);
+    ctx.quadraticCurveTo(0, wid, -len * 0.45, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle sunlit midrib leaf vein
+    ctx.strokeStyle = `rgba(255, 255, 245, ${0.18 + (shade / 255) * 0.2})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.35, 0);
+    ctx.lineTo(len * 0.68, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 4;
+  return tex;
 }

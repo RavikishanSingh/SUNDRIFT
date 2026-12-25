@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -44,6 +43,7 @@ import {
 import { CityMaterials, createCityMaterials } from './world/cityProps';
 import { GliderEffects } from './world/contrails';
 import { worldCurveUniforms } from './world/curveShader';
+import { SkyIBLBuilder } from './world/envLighting';
 import {
   buildGhostShip,
   buildHangarPad,
@@ -76,7 +76,8 @@ export class GameEngine {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly fog: THREE.FogExp2;
   private readonly pmrem: THREE.PMREMGenerator;
-  private envRT: THREE.WebGLRenderTarget;
+  private readonly skyIBL = new SkyIBLBuilder();
+  private composerTarget: THREE.WebGLRenderTarget | null = null;
 
   private readonly sunLight: THREE.DirectionalLight;
   private readonly hemiLight: THREE.HemisphereLight;
@@ -247,16 +248,34 @@ export class GameEngine {
     this.fog = new THREE.FogExp2(this.currentBiome.fogColor.getHex(), this.currentBiome.fogDensity);
     this.scene.fog = this.fog;
 
-    // Realistic sky/ambient cubemap reflections via PMREMGenerator
+    // Dynamic procedural sky-dome IBL reflecting the active city, sun, TOD & Hangar softboxes
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.envRT = this.pmrem.fromScene(new RoomEnvironment(), 0.04);
-    this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.62;
+    this.scene.environment = this.skyIBL.sync(
+      this.pmrem,
+      this.currentBiome,
+      new THREE.Vector3(0.35, 0.34, -0.87).normalize(),
+      false,
+    );
+    this.scene.environmentIntensity = 0.58;
 
     this.camera = new THREE.PerspectiveCamera(60, this.vpW / this.vpH, 0.25, 760);
 
-    // Half-resolution bloom + lightweight single-pass cinematic film grade + ACES output
-    this.composer = new EffectComposer(this.renderer);
+    // WebGL2 MSAA render target eliminates jagged/shimmering bridge & tower edges under Bloom!
+    if (this.renderer.capabilities.isWebGL2) {
+      const maxSamples = this.renderer.capabilities.maxSamples || 0;
+      const samples = Math.min(maxSamples, this.isTouchUI ? 2 : 4);
+      this.composerTarget = new THREE.WebGLRenderTarget(
+        Math.max(1, Math.floor(this.vpW * initDpr)),
+        Math.max(1, Math.floor(this.vpH * initDpr)),
+        {
+          type: THREE.HalfFloatType,
+          samples,
+        },
+      );
+      this.composer = new EffectComposer(this.renderer, this.composerTarget);
+    } else {
+      this.composer = new EffectComposer(this.renderer);
+    }
     this.composer.setPixelRatio(initDpr);
     this.composer.setSize(this.vpW, this.vpH);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
@@ -1854,6 +1873,20 @@ export class GameEngine {
       Math.min(1, dt * 4),
     );
     worldCurveUniforms.uCurveOriginZ.value = this.playerZ;
+    worldCurveUniforms.uMistColor.value.copy(this.currentBiome.fogColor);
+    worldCurveUniforms.uMistStrength.value = this.currentBiome.id === 'dusk' ? 0.38 : this.currentBiome.id === 'sunset' ? 0.32 : 0.26;
+    worldCurveUniforms.uSunScatterColor.value.copy(this.currentBiome.sunColor);
+    worldCurveUniforms.uSunDir.value.copy(this.skyAndWater.sunDirection);
+    worldCurveUniforms.uWindTime.value = this.elapsed;
+
+    // Refresh procedural Sky-IBL cubemap only when city/TOD/hangar state meaningfully shifts
+    const nextEnv = this.skyIBL.sync(
+      this.pmrem,
+      this.currentBiome,
+      this.skyAndWater.sunDirection,
+      this.mode === 'menu' && this.page === 'hangar',
+    );
+    if (nextEnv) this.scene.environment = nextEnv;
 
     this.applyBiomeMaterials();
     this.skyAndWater.update(dt, this.elapsed, this.playerZ, this.currentBiome, modeDef.theme);
@@ -2036,6 +2069,8 @@ export class GameEngine {
     this.mats.rockSecondary.color.copy(b.rockSecondary);
     this.mats.foliagePrimary.color.copy(b.foliagePrimary);
     this.mats.foliageSecondary.color.copy(b.foliageSecondary);
+    this.mats.foliagePrimaryCard.color.copy(b.foliagePrimary).multiplyScalar(1.12);
+    this.mats.foliageSecondaryCard.color.copy(b.foliageSecondary).multiplyScalar(1.1);
     this.mats.accent.color.copy(b.accent);
     this.mats.guideStrip.color.copy(b.trackCurbA);
   }
@@ -2191,7 +2226,8 @@ export class GameEngine {
     this.mats.dispose();
     this.cityMats.dispose();
     this.textures.dispose();
-    this.envRT.dispose();
+    this.skyIBL.dispose();
+    this.composerTarget?.dispose();
     this.pmrem.dispose();
     this.composer.dispose();
     this.renderer.dispose();

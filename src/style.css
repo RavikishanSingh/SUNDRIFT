@@ -1783,7 +1783,7 @@ body,
   background: rgba(255, 255, 255, 0.9);
   color: #0d1526;
 }
-.mobile-controls-hint { display: none; }
+.controls-strip.mobile-controls-hint { display: none; }
 
 @media (hover: none) and (pointer: coarse) {
   .desktop-controls { display: none; }
@@ -2133,7 +2133,7 @@ kbd {
   .subtitle { margin-top: 2px; margin-bottom: 8px; font-size: 0.7rem; }
   .hero-cta-row .primary-btn,
   .hero-cta-row .glass-cta-btn { padding: 10px 20px; font-size: 0.86rem; min-width: 148px; }
-  .mobile-controls-hint { display: none; }
+  .controls-strip.mobile-controls-hint { display: none; }
   .hangar-page { flex-direction: row; align-items: stretch; justify-content: space-between; }
   .hangar-left-label { align-self: flex-end; max-width: 220px; }
   .hangar-dock { width: min(330px, 48vw); max-height: 100%; border-radius: 20px; padding: 12px 14px; }
