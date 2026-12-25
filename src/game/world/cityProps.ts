@@ -53,13 +53,14 @@ export function createCityMaterials(tex: GameTextures): CityMaterials {
     map: tex.cityWindows,
     emissive: new THREE.Color('#ffd380'),
     emissiveMap: tex.cityWindows,
-    emissiveIntensity: 0.44,
-    roughness: 0.24,
-    metalness: 0.65,
+    emissiveIntensity: 0.48,
+    roughness: 0.18,
+    metalness: 0.78,
+    envMapIntensity: 1.45,
   });
-  const nyStone = new THREE.MeshStandardMaterial({ color: '#4d5b73', roughness: 0.72, metalness: 0.18 });
-  const nyDark = new THREE.MeshStandardMaterial({ color: '#1f293d', roughness: 0.56, metalness: 0.48 });
-  const nyChrome = new THREE.MeshStandardMaterial({ color: '#cfd9e6', roughness: 0.22, metalness: 0.88 });
+  const nyStone = new THREE.MeshStandardMaterial({ color: '#4d5b73', roughness: 0.68, metalness: 0.22 });
+  const nyDark = new THREE.MeshStandardMaterial({ color: '#1f293d', roughness: 0.5, metalness: 0.54 });
+  const nyChrome = new THREE.MeshStandardMaterial({ color: '#d8e3f0', roughness: 0.18, metalness: 0.92, envMapIntensity: 1.6 });
   const nyBeacon = new THREE.MeshBasicMaterial({ color: '#ff3b5c' });
   const libertyCopper = new THREE.MeshStandardMaterial({ color: '#58b0a1', roughness: 0.54, metalness: 0.36 });
   const torchGlow = new THREE.MeshBasicMaterial({ color: '#ffd966' });
@@ -75,9 +76,10 @@ export function createCityMaterials(tex: GameTextures): CityMaterials {
   const shardGlass = new THREE.MeshStandardMaterial({
     color: '#8cc4e8',
     emissive: '#1e3a5f',
-    emissiveIntensity: 0.26,
-    roughness: 0.14,
-    metalness: 0.88,
+    emissiveIntensity: 0.28,
+    roughness: 0.11,
+    metalness: 0.92,
+    envMapIntensity: 1.65,
   });
   const eyeSteel = new THREE.MeshStandardMaterial({ color: '#eef4fa', roughness: 0.3, metalness: 0.68 });
   const eyePod = new THREE.MeshBasicMaterial({ color: '#7dd3fc' });
@@ -101,13 +103,14 @@ export function createCityMaterials(tex: GameTextures): CityMaterials {
   const sakuraPink = new THREE.MeshStandardMaterial({ color: '#ff9ec4', flatShading: true, roughness: 0.8 });
   const tokyoCyan = new THREE.MeshBasicMaterial({ color: '#38e8f5' });
   const tokyoPink = new THREE.MeshBasicMaterial({ color: '#ff4d94' });
-  const dubaiGold = new THREE.MeshStandardMaterial({ color: '#f5b942', roughness: 0.22, metalness: 0.88 });
+  const dubaiGold = new THREE.MeshStandardMaterial({ color: '#f5b942', roughness: 0.18, metalness: 0.92, envMapIntensity: 1.6 });
   const burjSilver = new THREE.MeshStandardMaterial({
-    color: '#cce3f5',
+    color: '#d4e8f7',
     emissive: '#1e3a5f',
-    emissiveIntensity: 0.16,
-    roughness: 0.18,
-    metalness: 0.86,
+    emissiveIntensity: 0.18,
+    roughness: 0.14,
+    metalness: 0.92,
+    envMapIntensity: 1.65,
   });
   const eiffelBronze = new THREE.MeshStandardMaterial({ color: '#6e5847', roughness: 0.56, metalness: 0.62 });
   const parisStone = new THREE.MeshStandardMaterial({ color: '#e6dccb', roughness: 0.76, metalness: 0.06 });

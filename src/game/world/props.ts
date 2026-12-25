@@ -61,11 +61,12 @@ export function createSharedMaterials(tex: GameTextures): SharedMaterials {
   const trackDeck = new THREE.MeshStandardMaterial({
     map: tex.trackDeck,
     bumpMap: tex.trackBump,
-    bumpScale: 0.08,
+    bumpScale: 0.14,
     roughnessMap: tex.trackRoughness,
     color: new THREE.Color('#e6c9a8'),
-    roughness: 0.82,
-    metalness: 0.04,
+    roughness: 0.56,
+    metalness: 0.14,
+    envMapIntensity: 1.08,
   });
   const trackSide = new THREE.MeshStandardMaterial({
     color: new THREE.Color('#b54d34'),

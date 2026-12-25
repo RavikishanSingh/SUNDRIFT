@@ -26,6 +26,7 @@ export class SkyAndWater {
     uSunColor: { value: THREE.Color };
     uSunDir: { value: THREE.Vector3 };
     uStarAlpha: { value: number };
+    uTime: { value: number };
   };
 
   private readonly waterUniforms: {
@@ -33,6 +34,8 @@ export class SkyAndWater {
     uShallow: { value: THREE.Color };
     uDeep: { value: THREE.Color };
     uHighlight: { value: THREE.Color };
+    uSkyTop: { value: THREE.Color };
+    uSkyHorizon: { value: THREE.Color };
     uFogColor: { value: THREE.Color };
     uFogDensity: { value: number };
     uSunDir: { value: THREE.Vector3 };
@@ -57,7 +60,7 @@ export class SkyAndWater {
   private readonly dustPositions: Float32Array;
 
   constructor(initialBiome: BiomePalette) {
-    // --- Custom GLSL sky dome with atmospheric scattering, solar disc & twilight stars ---
+    // --- Custom GLSL atmospheric scattering sky dome with volumetric rim-lit FBM clouds ---
     this.skyUniforms = {
       uTopColor: { value: initialBiome.skyTop.clone() },
       uMidColor: { value: initialBiome.skyMid.clone() },
@@ -65,9 +68,10 @@ export class SkyAndWater {
       uSunColor: { value: initialBiome.sunColor.clone() },
       uSunDir: { value: this.sunDirection.clone() },
       uStarAlpha: { value: 0 },
+      uTime: { value: 0 },
     };
 
-    const skyGeo = new THREE.SphereGeometry(620, 32, 20);
+    const skyGeo = new THREE.SphereGeometry(620, 40, 24);
     const skyMat = new THREE.ShaderMaterial({
       uniforms: this.skyUniforms,
       side: THREE.BackSide,
@@ -87,31 +91,75 @@ export class SkyAndWater {
         uniform vec3 uHorizonColor;
         uniform vec3 uSunColor;
         uniform vec3 uSunDir;
+        uniform float uTime;
         varying vec3 vWorldDir;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.23);
+          return fract(p.x * p.y);
+        }
+
+        float vnoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = hash21(i);
+          float b = hash21(i + vec2(1.0, 0.0));
+          float c = hash21(i + vec2(0.0, 1.0));
+          float d = hash21(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+
+        float fbm(vec2 p) {
+          float s = 0.0;
+          float a = 0.52;
+          for (int i = 0; i < 3; i++) {
+            s += a * vnoise(p);
+            p = p * 2.07 + vec2(13.1, 7.7);
+            a *= 0.5;
+          }
+          return s;
+        }
 
         void main() {
           vec3 dir = normalize(vWorldDir);
           float h = clamp(dir.y, -0.25, 1.0);
 
-          float t1 = smoothstep(-0.08, 0.24, h);
-          float t2 = smoothstep(0.18, 0.78, h);
+          float t1 = smoothstep(-0.08, 0.22, h);
+          float t2 = smoothstep(0.16, 0.78, h);
           vec3 col = mix(uHorizonColor, uMidColor, t1);
           col = mix(col, uTopColor, t2);
 
-          // Warm horizon Mie band
-          float band = exp(-abs(h - 0.02) * 10.5) * 0.26;
-          col = mix(col, uHorizonColor * 1.1, band);
+          // Rayleigh-Mie atmospheric horizon glow band
+          float band = exp(-abs(h - 0.015) * 9.5) * 0.34;
+          col = mix(col, uHorizonColor * 1.18, band);
 
-          // Radiant sun disc & multi-lobe scattering halo
-          float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-          float haloWide = pow(sunDot, 5.0) * 0.30;
-          float haloTight = pow(sunDot, 36.0) * 0.44;
-          float disc = smoothstep(0.9942, 0.9964, sunDot);
-          float corona = smoothstep(0.985, 0.995, sunDot) * 0.22;
+          // Radiant sun disc & multi-lobe optical scattering halo
+          vec3 sd = normalize(uSunDir);
+          float sunDot = max(dot(dir, sd), 0.0);
+          float haloWide = pow(sunDot, 4.5) * 0.34;
+          float haloTight = pow(sunDot, 38.0) * 0.52;
+          float disc = smoothstep(0.9945, 0.9966, sunDot);
+          float corona = smoothstep(0.984, 0.995, sunDot) * 0.28;
 
           col += uSunColor * (haloWide + haloTight + corona);
-          col = mix(col, vec3(1.0, 0.988, 0.94), disc * 0.98);
 
+          // High-altitude drifting cirrus & cumulus FBM cloud strata rim-lit by sun
+          if (h > 0.015) {
+            vec2 cuv = dir.xz / (h + 0.16) * 1.55 + vec2(uTime * 0.012, uTime * 0.005);
+            float n = fbm(cuv);
+            float density = smoothstep(0.46, 0.78, n);
+            float fade = smoothstep(0.015, 0.20, h) * (1.0 - smoothstep(0.72, 0.98, h));
+            float cAlpha = density * fade * 0.54;
+            float rim = pow(sunDot, 3.5) * 0.65 + 0.35;
+            vec3 cShadow = mix(uMidColor, uTopColor, 0.35) * 0.95;
+            vec3 cLit = mix(vec3(1.0, 0.98, 0.95), uSunColor, 0.55) * (0.95 + rim * 0.38);
+            vec3 cloudCol = mix(cShadow, cLit, smoothstep(0.45, 0.85, n) * rim);
+            col = mix(col, cloudCol, cAlpha);
+          }
+
+          col = mix(col, vec3(1.0, 0.99, 0.95), disc * 0.99);
           gl_FragColor = vec4(col, 1.0);
         }
       `,
@@ -145,12 +193,14 @@ export class SkyAndWater {
     this.stars = new THREE.Points(starGeo, starMat);
     this.group.add(this.stars);
 
-    // --- Animated low-poly stylized ocean matching world-curve shader ---
+    // --- Smooth analytic multi-octave realistic water shader with sky reflection & glitter ---
     this.waterUniforms = {
       uTime: { value: 0 },
       uShallow: { value: initialBiome.waterShallow.clone() },
       uDeep: { value: initialBiome.waterDeep.clone() },
       uHighlight: { value: initialBiome.waterHighlight.clone() },
+      uSkyTop: { value: initialBiome.skyTop.clone() },
+      uSkyHorizon: { value: initialBiome.skyHorizon.clone() },
       uFogColor: { value: initialBiome.fogColor.clone() },
       uFogDensity: { value: initialBiome.fogDensity },
       uSunDir: { value: this.sunDirection.clone() },
@@ -171,15 +221,17 @@ export class SkyAndWater {
         uniform float uCurveAmount;
         uniform float uCurveOriginZ;
         varying vec3 vWorldPos;
+        varying vec2 vWaveXZ;
         varying float vWave;
         varying float vDepth;
 
         void main() {
           vec3 p = position;
           float worldZ = p.z + uOffsetZ;
-          float w1 = sin(p.x * 0.055 + uTime * 1.15) * cos(worldZ * 0.048 + uTime * 0.72);
-          float w2 = sin((p.x + worldZ) * 0.088 - uTime * 1.5) * 0.48;
-          float h = (w1 + w2) * 1.35;
+          vWaveXZ = vec2(p.x, worldZ);
+          float w1 = sin(p.x * 0.055 + uTime * 1.1) * cos(worldZ * 0.048 + uTime * 0.72);
+          float w2 = sin((p.x * 0.8 + worldZ * 0.6) * 0.085 - uTime * 1.4) * 0.45;
+          float h = (w1 + w2) * 1.15;
           p.y += h;
           vWave = h;
 
@@ -192,36 +244,55 @@ export class SkyAndWater {
         }
       `,
       fragmentShader: /* glsl */ `
+        uniform float uTime;
         uniform vec3 uShallow;
         uniform vec3 uDeep;
         uniform vec3 uHighlight;
+        uniform vec3 uSkyTop;
+        uniform vec3 uSkyHorizon;
         uniform vec3 uFogColor;
         uniform float uFogDensity;
         uniform vec3 uSunDir;
         varying vec3 vWorldPos;
+        varying vec2 vWaveXZ;
         varying float vWave;
         varying float vDepth;
 
         void main() {
-          vec3 dX = dFdx(vWorldPos);
-          vec3 dY = dFdy(vWorldPos);
-          vec3 n = normalize(cross(dX, dY));
-          if (n.y < 0.0) n = -n;
+          vec2 q = vWaveXZ;
+          // Smooth per-pixel analytic ripple derivatives (silky modern water, zero triangle facets!)
+          float dx = 0.16 * cos(q.x * 0.14 + uTime * 1.25) * cos(q.y * 0.09 - uTime * 0.6)
+                   + 0.11 * cos(q.x * 0.31 - q.y * 0.22 + uTime * 1.9)
+                   + 0.07 * cos(q.x * 0.62 + q.y * 0.48 - uTime * 2.5);
+          float dz = -0.14 * sin(q.x * 0.14 + uTime * 1.25) * sin(q.y * 0.09 - uTime * 0.6)
+                   - 0.09 * cos(q.x * 0.31 - q.y * 0.22 + uTime * 1.9)
+                   + 0.08 * cos(q.x * 0.42 - q.y * 0.74 + uTime * 2.8);
+          vec3 n = normalize(vec3(-dx, 1.0, -dz));
 
           vec3 viewDir = normalize(cameraPosition - vWorldPos);
-          float fresnel = pow(1.0 - max(dot(viewDir, n), 0.0), 3.0);
+          float ndotv = max(dot(viewDir, n), 0.0);
+          float fresnel = 0.04 + 0.96 * pow(1.0 - ndotv, 4.0);
 
-          float crest = smoothstep(-1.1, 1.55, vWave);
-          vec3 col = mix(uDeep, uShallow, crest * 0.68 + fresnel * 0.30);
+          // Subsurface turquoise crest scatter + deep ocean absorption
+          float crest = smoothstep(-0.9, 1.35, vWave);
+          vec3 waterBody = mix(uDeep, uShallow, crest * 0.72 + 0.12);
 
-          // Crisp sea-foam glint on highest wave crests
-          float foam = smoothstep(1.38, 1.92, vWave) * 0.24;
+          // True sky gradient mirror reflection via Fresnel
+          vec3 reflDir = reflect(-viewDir, n);
+          vec3 skyRefl = mix(uSkyHorizon, uSkyTop, clamp(reflDir.y * 1.65, 0.0, 1.0));
+          vec3 col = mix(waterBody, skyRefl, clamp(fresnel * 0.78, 0.0, 0.85));
+
+          // Crisp animated foam lacing on wave peaks
+          float foamRipple = sin(q.x * 0.45 + uTime * 1.3) * sin(q.y * 0.42 - uTime * 1.1);
+          float foam = smoothstep(0.95, 1.55, vWave + foamRipple * 0.25) * 0.22;
           col = mix(col, vec3(0.95, 0.99, 1.0), foam);
 
-          // Controlled specular sun path
+          // Dual-lobe solar reflection: warm broad sheen + razor-sharp sun sparkles!
           vec3 halfVec = normalize(normalize(uSunDir) + viewDir);
-          float spec = pow(max(dot(n, halfVec), 0.0), 58.0);
-          col = mix(col, uHighlight, smoothstep(0.38, 0.84, spec) * 0.56);
+          float ndoth = max(dot(n, halfVec), 0.0);
+          float specBroad = pow(ndoth, 28.0) * 0.34;
+          float specSharp = pow(ndoth, 190.0) * 1.15;
+          col += uHighlight * (specBroad + specSharp);
 
           float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vDepth * vDepth * 0.65);
           col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
@@ -496,12 +567,15 @@ export class SkyAndWater {
     this.skyUniforms.uHorizonColor.value.copy(biome.skyHorizon);
     this.skyUniforms.uSunColor.value.copy(biome.sunColor);
     this.skyUniforms.uSunDir.value.copy(this.sunDirection);
+    this.skyUniforms.uTime.value = elapsed;
 
     this.waterUniforms.uTime.value = elapsed;
     this.waterUniforms.uOffsetZ.value = playerZ - 220;
     this.waterUniforms.uShallow.value.copy(biome.waterShallow);
     this.waterUniforms.uDeep.value.copy(biome.waterDeep);
     this.waterUniforms.uHighlight.value.copy(biome.waterHighlight);
+    this.waterUniforms.uSkyTop.value.copy(biome.skyTop);
+    this.waterUniforms.uSkyHorizon.value.copy(biome.skyHorizon);
     this.waterUniforms.uFogColor.value.copy(biome.fogColor);
     this.waterUniforms.uFogDensity.value = biome.fogDensity;
     this.waterUniforms.uSunDir.value.copy(this.sunDirection);

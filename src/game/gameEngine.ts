@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { SoundEngine } from './audio';
 import { BIOMES, CITY_BIOMES, cloneBiome, copyBiome, sampleBiomePalette } from './biomes';
@@ -207,7 +208,7 @@ export class GameEngine {
     this.renderer.setPixelRatio(initDpr);
     this.renderer.setSize(this.vpW, this.vpH, false);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = 1.12;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -220,22 +221,69 @@ export class GameEngine {
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envRT = this.pmrem.fromScene(new RoomEnvironment(), 0.04);
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.45;
+    this.scene.environmentIntensity = 0.62;
 
     this.camera = new THREE.PerspectiveCamera(60, this.vpW / this.vpH, 0.25, 760);
 
-    // Half-resolution bloom cuts GPU fill-rate by ~75% with identical soft sunlit glow!
+    // Half-resolution bloom + lightweight single-pass cinematic film grade + ACES output
     this.composer = new EffectComposer(this.renderer);
     this.composer.setPixelRatio(initDpr);
     this.composer.setSize(this.vpW, this.vpH);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(Math.max(1, Math.floor(this.vpW / 2)), Math.max(1, Math.floor(this.vpH / 2))),
-      0.22,
-      0.34,
-      0.92,
+      0.24,
+      0.42,
+      0.88,
     );
     this.composer.addPass(this.bloomPass);
+    const filmGradePass = new ShaderPass({
+      uniforms: {
+        tDiffuse: { value: null },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D tDiffuse;
+        varying vec2 vUv;
+        void main() {
+          vec4 tex = texture2D(tDiffuse, vUv);
+          vec3 col = max(tex.rgb, vec3(0.0));
+
+          // Gentle filmic S-curve contrast lift (rich depth, crisp sunlit midtones)
+          col = pow(col, vec3(1.06));
+
+          // Subtle warm highlight / cool cobalt shadow split-tone
+          float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+          vec3 cool = vec3(0.97, 0.99, 1.04);
+          vec3 warm = vec3(1.035, 1.01, 0.965);
+          col *= mix(cool, warm, smoothstep(0.18, 0.85, lum));
+
+          // Subtle vibrance boost lifting muted tones without clipping neon
+          float mx = max(col.r, max(col.g, col.b));
+          float mn = min(col.r, min(col.g, col.b));
+          float sat = mx - mn;
+          col = mix(vec3(lum), col, 1.0 + (1.0 - clamp(sat, 0.0, 1.0)) * 0.14);
+
+          // Whisper-soft optical edge vignette
+          vec2 d = vUv - 0.5;
+          float vig = 1.0 - smoothstep(0.46, 0.96, length(d)) * 0.15;
+          col *= vig;
+
+          // Sub-pixel anti-banding dither for silky smooth sky gradients
+          float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+          col += n * 0.0022;
+
+          gl_FragColor = vec4(col, tex.a);
+        }
+      `,
+    });
+    this.composer.addPass(filmGradePass);
     this.composer.addPass(new OutputPass());
 
     // Three-point stylized daylight lighting rig
