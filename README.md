@@ -41,23 +41,24 @@ Every skyline, monument, bridge, tree species, and natural wonder is built proce
 
 ## How to Play
 
-Your aircraft cruises forward across an elevated three-lane solar viaduct while speed ramps smoothly with distance and combo flow. Collect **Sun Shards**, fly through rotating **Sky Rings**, ride **chevron Boost Pads**, launch off **ramps**, smash **Energy Supply Pods**, break the **Sonic Boom** barrier above `200 km/h`, and chase your personal **Ghost Rival** path.
+Your aircraft cruises forward across an elevated three-lane solar viaduct while speed ramps smoothly with distance and combo flow. Collect **Sun Shards** in unbroken **Energy Chains**, fly through rotating **Sky Rings**, blast through **Sonic Boom Zones**, choose **Branching Skyway Routes**, carve banked **Aero Drift** curves, outlast or KO **Rival Boss Drones**, ride **chevron Boost Pads**, break the **Sonic Boom** barrier above `200 km/h`, and chase your personal **Ghost Rival** path.
 
 First-time players automatically start with an interactive **4-step Flight Training** run (`Steer → Jump → Duck → Boost & Smash`) that awards **+50 bonus shards** on completion (replayable anytime from **GUIDE**).
 
 ### Controls
 
-| Action | Keyboard | Touch / Mobile |
-| :--- | :--- | :--- |
-| **Switch Lane** | `A` / `D` or `←` / `→` | Swipe or on-screen `◀` / `▶` |
-| **Jump** | `W` / `↑` or `Space` | Swipe Up or `▲` |
-| **Duck / Fast-Drop** | `S` / `↓` | Swipe Down or `▼` |
-| **Overdrive Boost** | `Shift` / `E` | Tap Boost Bar |
-| **Pause / Resume** | `P` / `Esc` | Top-right Pause Button |
-| **Mute / Unmute** | `M` | Audio Toggle Button |
-| **Quick Restart** | `R` / `Space` (Game Over) | Play Again Button |
+| Action | Keyboard | Touch / Mobile | Gamepad / Controller |
+| :--- | :--- | :--- | :--- |
+| **Switch Lane** | `A` / `D` or `←` / `→` *(hold for 2nd lane)* | Chainable Swipe or `◀` / `▶` | Left Stick / D-pad |
+| **Jump** | `W` / `↑` or `Space` | Swipe Up or `▲` | `A` / D-pad Up |
+| **Duck / Fast-Drop** | `S` / `↓` | Swipe Down or `▼` | `B` / `LT` / D-pad Down |
+| **Overdrive Boost** | `Shift` / `E` | Double-tap canvas or Boost Bar | `RB` / `RT` |
+| **Cockpit / Chase View** | `C` | Top-right Eye Button | `Y` |
+| **Pause / Resume** | `P` / `Esc` | Top-right Pause Button | `Start` |
+| **Mute / Unmute** | `M` | Audio Toggle Button | — |
+| **Quick Restart** | `R` / `Space` (Game Over) | Play Again Button | — |
 
-> Mobile players can customize **Layout** (`Split` / `Swapped` / `Center`), **Size**, **Spacing**, **Height**, **Margin**, and **Opacity** with a live preview bar inside **STATS → TOUCH CONTROLS**.
+> Mobile players get subtle tactile **haptic vibration**, chainable thumb-glide swipes, and double-tap boost — and can customize **Layout** (`Split` / `Swapped` / `Center`), **Size**, **Spacing**, **Height**, **Margin**, and **Opacity** with a live preview bar inside **STATS → TOUCH CONTROLS**.
 
 ### Hazards
 
@@ -69,6 +70,27 @@ First-time players automatically start with an interactive **4-step Flight Train
 | **Plasma Pulse Gate** | Dual mid-height pink laser beams | **Jump over** or **duck under** |
 | **Patrol Drone** | Twin-rotor drone with sweeping red ground scanner ring | **Track** its arc and take the open lane |
 | **Energy Supply Pod** | Glowing gold bolt crate stack | Hit a Boost Pad / **Overdrive** and **smash** |
+
+### Gameplay Features — Cockpits, Weather, Curves, Bosses & Replay
+
+- **First-Person 3D Cockpit Mode** (`C` key, HUD eye button, or **HANGAR → `COCKPIT`** live interior preview):
+  - All **5 aircraft** feature completely distinct 3D interiors, procedural PBR materials (diagonal twill carbon fiber, brushed titanium, mahogany/brass, pearl lacquer, perforated Alcantara), articulated **pilot hands & flight-suit arms**, tactile illuminated console buttons, and bespoke live `512×220` **OLED speedometer OS displays**:
+    - **Valkyrie MK-I** — Military green CRT scanline tape HUD, 4 live analog dial needles (`KTS`, `ALT`, `BST`, `G-LD`), missile-guard boost button, right-hand HOTAS stick + left throttle hand.
+    - **Zephyr Dart** — Minimal F1 monocoque halo, visible nose pitot & swept canards, italic motorsport telemetry, butterfly yoke with live mini-LCD, 9-LED RPM shift strip & flickering carbon paddle shifters.
+    - **Solaris Ring** — Frameless pearl-white dome crescent, concentric bioluminescent orb OS, capacitive touch-orb pads, plasma-tethered floating double-ring gyro yoke.
+    - **Titan Horizon** — Armored brushed-titanium & walnut/brass bridge, 3-screen panoramic suite (`TCAS RADAR` + ADI attitude ball + `FLUX CORE`), overhead toggle panel, twin brass thrust levers.
+    - **Apex Tri-Jet** — Faceted stealth diamond carbon cockpit, gold-iridescent sawtooth bow, gull-wing 4-zone hex array, triple split throttle & glowing magenta/cyan hyper-yoke.
+  - Enhanced with **windshield weather & warp spark streaks**, **dynamic sky/sun/lightning interior rim lighting**, a **floating 3D holographic pitch ladder & drift-charge arc**, **G-force head pushback**, and a real-time trigonometric **frustum-fitted responsive solver** for ultrawides, desktop, tablets, landscape & portrait phones.
+- **Dynamic Gameplay Weather Events**: Mid-run cycling through **Crosswind** (real lateral drift push), **Electrical Storm** (darkened slate sky, heavy rain, lightning flashes & thunder), **Sandstorm** (`1.25×` score, dense amber haze), and **Meteor Showers** (`1.2×` score, diagonal shooting stars).
+- **Curved Skyway Aero Drift**: Shader-driven sweeping banked curves (`uCurveBendX`, zero extra geometry) every `~260–400m`. Carving through builds **Drift Charge** and releases a **`DRIFT BOOST`** surge + bonus score when exiting the turn.
+- **Rival Boss Drone Encounters**: Every `~480m`, a giant twin-rotor **Sky-Interceptor** swoops ahead firing 3 waves of telegraphed lane beams. Survive all 3 waves (`+15 ◆`) or trigger **Overdrive** for an instant **`BOSS KO! (+25 ◆)`** explosion.
+- **Energy Chain, Sonic Boom Zones, Perfect Flight & Emergency Eject**:
+  - **Energy Chain** — consecutive shards within `1.65s` trigger milestone surges every 5th shard (`×5`, `×10`, `×15`…).
+  - **Sonic Boom Zones** — glowing magenta-cyan speed tunnels granting `+9 m/s`, `2×` score, and `2×` boost recharge.
+  - **Perfect Flight Combo** — chains Sky Rings, Close Calls, Energy Chains, and Sonic Zone clears for up to `+45%` score.
+  - **Emergency Eject** — 1 recovery save per normal run that blasts upward on an unshielded crash, clears nearby hazards ahead, and grants `2.4s` invulnerability.
+- **Branching Skyway Routes**: Color-coded overhead lane gates splitting the track into **SAFE** (emerald), **SHARDS** (gold double-ribbon + jump arc), and **FAST** (magenta elevated ramp + Sonic Boom Zone + Sky Ring + Boost Pad).
+- **Cinematic Replay & Video Clip Export**: Game Over **`REPLAY`** replays your last flight with `ORBIT`, `CHASE`, `SIDE`, and `TOP` cameras, `0.5×` Slow-Mo, **`HIGHLIGHT`** jump to your best Close Call, and **`SAVE CLIP`** (`canvas.captureStream()` + `MediaRecorder`) to export a `5.5s` `30fps` WebM video highlight with zero backend.
 
 ### Pickups, Sky Rings & Boost
 
@@ -96,8 +118,8 @@ Everything persists locally in `localStorage` or travels directly in the share U
 - **3 Persistent Upgrades**: *Shield*, *Magnet*, and *Boost Charge*.
 - **Shareable Challenge Links & PNG Score Cards**: Game Over generates a `1200×630` city-themed PNG score card (`HTML5 Canvas` + Web Share API / download fallback) and copies a challenge URL (`?beat=<score>&track=<id>&pilot=<name>`). Beating a friend's link awards **+150 bonus shards**.
 - **Ghost Rival Replay**: Automatically saves and replays your personal-best flight path per city as a translucent holographic ship (`sundrift_ghosts_v1`).
-- **8 Achievements & Daily Challenge**: Date-seeded daily distance targets + career badges rewarding bonus shards.
-- **Installable Offline PWA**: Includes `manifest.webmanifest` and a network-first Service Worker (`sw.js`) that explicitly bypasses the live global play counter (`abacus.jasoncameron.dev`) so global play totals remain accurate.
+- **8 Achievements, 6 Flight Contracts & Daily Challenge**: Date-seeded daily distance targets, career badges, and skill-based single-run **Flight Contracts** (*Clean Airspace*, *Energy Conductor*, *Mach Runner*, *Flawless Rhythm*, *Sky Ring Ace*, *Iron Pilot*) rewarding `+◆100` to `+◆180` shards.
+- **Installable Offline PWA**: Includes `manifest.webmanifest` and a network-first Service Worker (`sw.js`) that explicitly bypasses the live global play counter (`abacus.jasoncameron.dev`, now throttled with deduplication & `90s` HTTP `429` backoff).
 
 ---
 
@@ -106,9 +128,10 @@ Everything persists locally in `localStorage` or travels directly in the share U
 ### Tech Stack
 
 - **Three.js** (`^0.172.0`) — WebGL2 rendering, `ACESFilmicToneMapping`, `PCFSoftShadowMap`, `InstancedMesh`, custom GLSL shaders, dynamic `PMREMGenerator` IBL, and post-processing (`EffectComposer`, `UnrealBloomPass`, custom HDR film color-grade `ShaderPass`, `OutputPass`).
-- **TypeScript** (`strict` mode) + **Vite** (`^6.1.0`) — Zero-warning builds (`~211 kB` gzipped main JS bundle).
-- **Web Audio API** — Speed-reactive hover hum, noise whooshes, impact crunches, Sky Ring chimes, Sonic Boom punch, and 6 city-specific musical scales.
-- **HTML5 Canvas** — Procedural diffuse, roughness, alpha-cutout, Sobel normal-map textures, and `1200×630` shareable score cards.
+- **TypeScript** (`strict` mode) + **Vite** (`^6.1.0`) — Zero-warning TypeScript builds (`~236 kB` gzipped main JS bundle).
+- **Web Audio API Studio Engine** — Master `DynamicsCompressor` glue/limiter, procedural `2.0s` stereo **Convolution Reverb** (`ConvolverNode`), tempo-synced dotted-eighth stereo delay send, **sidechain kick pumping**, auto-ducking, **6 evolving 4-bar city soundtracks** (Tokyo, India w/ tabla percussion, Dubai, Paris, London, New York), **per-jet turbine pitch signatures**, weather ambient beds, pressurized **Cockpit Mode canopy muffler**, stereo Doppler Close-Call fly-bys, Mach Sonic Boom crack, and crystalline 3-harmonic shard bells.
+- **HTML5 Canvas** — Procedural diffuse, roughness, alpha-cutout, Sobel normal-map textures, cockpit PBR twill carbon / brushed titanium / Alcantara / mahogany maps, live OLED cockpit speed displays, and `1200×630` shareable score cards.
+- **MediaRecorder API** — Zero-backend `5.5s` `30fps` WebM replay clip export straight from the Three.js WebGL canvas.
 
 ### Rendering & Engineering Highlights
 
@@ -138,23 +161,26 @@ SUNDRIFT/
     └── game/
         ├── types.ts              # Crafts, trails, liveries, cities, constants
         ├── storage.ts            # localStorage save & Ghost Rival paths
-        ├── achievements.ts       # 8 badges + date-seeded Daily Challenge
+        ├── achievements.ts       # 8 badges, 6 Flight Contracts & Daily Challenge
         ├── shareCard.ts          # ?beat= links + 1200×630 PNG card generator
-        ├── playCounter.ts        # Live Abacus global play counter
+        ├── replayRecorder.ts     # Zero-DB WebM replay video clip exporter
+        ├── playCounter.ts        # Throttled Abacus global play counter
         ├── biomes.ts             # City & time-of-day atmospheric palettes
         ├── textures.ts           # Procedural PBR, Sobel normals & alpha foliage
-        ├── audio.ts              # Web Audio SFX & 6 city musical scales
-        ├── input.ts              # Buffered keyboard & mobile touch swipes
+        ├── audio.ts              # Adaptive 6-city soundtrack, reverb & Doppler SFX
+        ├── input.ts              # Keyboard, chained swipes, haptics & Gamepad API
         ├── particles.ts          # Pooled InstancedMesh particles & streaks
-        ├── gameEngine.ts         # Loop, physics, camera, MSAA, bloom, ghost, HUD
+        ├── gameEngine.ts         # Loop, physics, drift, boss, MSAA, replay & HUD
         └── world/
-            ├── curveShader.ts    # Horizon curve, valley mist, Mie & wind sway
+            ├── curveShader.ts    # Horizon curve, drift bendX, mist & wind sway
             ├── envLighting.ts    # Procedural sky-dome PMREM IBL builder
-            ├── skyAndWater.ts    # GLSL sky/clouds, ocean ripples, weather FX
+            ├── skyAndWater.ts    # GLSL sky/clouds, ocean, weather & meteors
             ├── contrails.ts      # Wingtip ribbon contrails & shockwaves
-            ├── props.ts          # 5 aircraft, BAY-01 Hangar, hazards, Sky Rings
+            ├── cockpit.ts        # 5 unique 3D cockpits, hands, live OS & holo HUD
+            ├── bossDrone.ts      # Giant Rival Sky-Interceptor Boss Drone
+            ├── props.ts          # 5 aircraft, BAY-01 Hangar, Sonic Zones & gates
             ├── cityProps.ts      # 6 world cities, landmarks & botanical trees
-            └── trackManager.ts   # Chunk recycling, pattern director & scenery
+            └── trackManager.ts   # Chunks, Branching Skyways & pattern director
 ```
 
 ---
