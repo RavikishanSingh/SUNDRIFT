@@ -12,6 +12,8 @@ export interface GameTextures {
   aircraftBump: THREE.CanvasTexture;
   aircraftRoughness: THREE.CanvasTexture;
   hangarDeck: THREE.CanvasTexture;
+  cityWindows: THREE.CanvasTexture;
+  clockFace: THREE.CanvasTexture;
   solarPanel: THREE.CanvasTexture;
   boostPad: THREE.CanvasTexture;
   hazardStripe: THREE.CanvasTexture;
@@ -36,6 +38,8 @@ export function createGameTextures(): GameTextures {
   const aircraftBump = buildAircraftBumpTexture();
   const aircraftRoughness = buildAircraftRoughnessTexture();
   const hangarDeck = buildHangarDeckTexture();
+  const cityWindows = buildCityWindowsTexture();
+  const clockFace = buildClockFaceTexture();
   const solarPanel = buildSolarPanelTexture();
   const boostPad = buildBoostPadTexture();
   const hazardStripe = buildHazardStripeTexture();
@@ -49,7 +53,7 @@ export function createGameTextures(): GameTextures {
   const all = [
     trackDeck, trackBump, trackRoughness, rockStratified, rockBump,
     hullMetal, hullBump, aircraftPanel, aircraftBump, aircraftRoughness,
-    hangarDeck, solarPanel, boostPad, hazardStripe,
+    hangarDeck, cityWindows, clockFace, solarPanel, boostPad, hazardStripe,
     jumpCue, dodgeCue, duckHeader, duckCurtain, crateFace, rampDeck,
   ];
 
@@ -65,6 +69,8 @@ export function createGameTextures(): GameTextures {
     aircraftBump,
     aircraftRoughness,
     hangarDeck,
+    cityWindows,
+    clockFace,
     solarPanel,
     boostPad,
     hazardStripe,
@@ -611,6 +617,68 @@ function buildHangarDeckTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
+  return tex;
+}
+
+/** Illuminated glass-office skyscraper window facade texture for New York / London skylines. */
+function buildCityWindowsTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#1b263b';
+  ctx.fillRect(0, 0, 256, 512);
+
+  for (let y = 10; y < 504; y += 22) {
+    for (let x = 10; x < 246; x += 24) {
+      const r = Math.random();
+      if (r < 0.28) ctx.fillStyle = '#ffe599';
+      else if (r < 0.44) ctx.fillStyle = '#7dd3fc';
+      else if (r < 0.54) ctx.fillStyle = '#fcd34d';
+      else ctx.fillStyle = '#2d3f5e';
+      ctx.fillRect(x, y, 16, 13);
+    }
+  }
+  return setupTex(c, 1, 2, true);
+}
+
+/** Glowing illuminated Elizabeth Tower (Big Ben) clock face texture. */
+function buildClockFaceTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#4a3d31';
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillStyle = '#fff5d1';
+  ctx.beginPath();
+  ctx.arc(64, 64, 52, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#c9a24b';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+
+  ctx.strokeStyle = '#1f2937';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6;
+    ctx.beginPath();
+    ctx.moveTo(64 + Math.cos(a) * 38, 64 + Math.sin(a) * 38);
+    ctx.lineTo(64 + Math.cos(a) * 46, 64 + Math.sin(a) * 46);
+    ctx.stroke();
+  }
+  // Hands pointing near 10:10
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(64, 64); ctx.lineTo(42, 46);
+  ctx.stroke();
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.moveTo(64, 64); ctx.lineTo(94, 42);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 

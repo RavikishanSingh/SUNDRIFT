@@ -5,7 +5,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { SoundEngine } from './audio';
-import { BIOMES, cloneBiome, sampleBiomePalette } from './biomes';
+import { BIOMES, CITY_BIOMES, cloneBiome, copyBiome, sampleBiomePalette } from './biomes';
 import { ParticlePool } from './particles';
 import { createNextChallenge, getCraftDef, getLiveryDef, getModeDef, persistSave } from './storage';
 import { createGameTextures, GameTextures } from './textures';
@@ -27,6 +27,7 @@ import {
   UPGRADE_COSTS,
   WorldPopupEvent,
 } from './types';
+import { CityMaterials, createCityMaterials } from './world/cityProps';
 import { GliderEffects } from './world/contrails';
 import { worldCurveUniforms } from './world/curveShader';
 import {
@@ -68,6 +69,7 @@ export class GameEngine {
 
   private readonly textures: GameTextures;
   private readonly mats: SharedMaterials;
+  private readonly cityMats: CityMaterials;
   private readonly skyAndWater: SkyAndWater;
   private readonly track: TrackManager;
   private readonly glider: PlayerGliderRig;
@@ -91,6 +93,7 @@ export class GameEngine {
 
   // Navigation & Game state
   private page: AppPage = 'home';
+  private previewCraft: CraftId = 'valkyrie';
   private mode: GameMode = 'menu';
   private score = 0;
   private isNewBest = false;
@@ -266,13 +269,15 @@ export class GameEngine {
     // World modules
     this.textures = createGameTextures();
     this.mats = createSharedMaterials(this.textures);
+    this.cityMats = createCityMaterials(this.textures);
     this.skyAndWater = new SkyAndWater(this.currentBiome);
     this.skyAndWater.setGodRaysEnabled(save.settings.graphics === 'ultra');
     this.scene.add(this.skyAndWater.group);
 
-    this.track = new TrackManager(this.mats);
+    this.track = new TrackManager(this.mats, this.cityMats);
     this.scene.add(this.track.group);
 
+    this.previewCraft = save.selectedCraft;
     this.glider = buildPlayerGlider(
       save.selectedCraft,
       getLiveryDef(save.selectedLivery),
@@ -376,29 +381,61 @@ export class GameEngine {
 
   // --- Pre-game navigation & customization ---
 
+  public getPreviewCraft(): CraftId {
+    return this.previewCraft;
+  }
+
   public setPage(page: AppPage): void {
+    const leavingHangar = this.page === 'hangar' && page !== 'hangar';
     this.page = page;
     if (this.mode !== 'menu') {
       this.enterMenu(page);
       return;
     }
+    const isHangar = page === 'hangar';
+    // Never let track obstacles/shards/crates intrude into the BAY-01 Hangar showcase!
+    this.track.setObstaclesVisible(!isHangar);
+    if (isHangar) {
+      this.lane = 1;
+      this.playerX = 0;
+      this.currentSpeed = 0;
+      this.previewCraft = this.save.selectedCraft;
+      this.glider.setCraftAndLivery(this.previewCraft, getLiveryDef(this.save.selectedLivery));
+    } else if (leavingHangar) {
+      this.previewCraft = this.save.selectedCraft;
+      this.glider.setCraftAndLivery(this.save.selectedCraft, getLiveryDef(this.save.selectedLivery));
+    }
+    this.callbacks.onSaveChanged(this.save);
     this.emitHud();
   }
 
+  /** Clicking any craft in HANGAR ALWAYS previews it live in 3D, even if still locked! */
   public selectOrBuyCraft(craftId: CraftId): boolean {
-    const def = getCraftDef(craftId);
-    const unlocked = this.save.unlockedCrafts.includes(craftId);
-    if (!unlocked) {
-      if (this.save.shardBank < def.cost) return false;
-      this.save.shardBank -= def.cost;
-      this.save.unlockedCrafts = [...this.save.unlockedCrafts, craftId];
-      this.audio.unlock();
-      this.audio.playPowerUp();
-      this.pushToast(`${def.name}`, 'UNLOCKED!', 'powerup');
-    }
-    this.save.selectedCraft = craftId;
+    this.previewCraft = craftId;
     this.glider.setCraftAndLivery(craftId, getLiveryDef(this.save.selectedLivery));
-    this.effects.spawnShockwave(this.glider.root.position, '#3cf2ff', 5.5, 0.5);
+    this.effects.spawnShockwave(this.glider.root.position, '#3cf2ff', 5.2, 0.46);
+
+    const unlocked = this.save.unlockedCrafts.includes(craftId);
+    if (unlocked) {
+      this.save.selectedCraft = craftId;
+      persistSave(this.save);
+    }
+    this.callbacks.onSaveChanged(this.save);
+    return unlocked;
+  }
+
+  public unlockPreviewCraft(): boolean {
+    const craftId = this.previewCraft;
+    if (this.save.unlockedCrafts.includes(craftId)) return true;
+    const def = getCraftDef(craftId);
+    if (this.save.shardBank < def.cost) return false;
+    this.save.shardBank -= def.cost;
+    this.save.unlockedCrafts = [...this.save.unlockedCrafts, craftId];
+    this.save.selectedCraft = craftId;
+    this.audio.unlock();
+    this.audio.playPowerUp();
+    this.pushToast(`${def.name}`, 'UNLOCKED & EQUIPPED!', 'powerup');
+    this.effects.spawnShockwave(this.glider.root.position, '#ffbe3b', 6.0, 0.55);
     persistSave(this.save);
     this.callbacks.onSaveChanged(this.save);
     return true;
@@ -407,7 +444,7 @@ export class GameEngine {
   public selectLivery(liveryId: LiveryId): void {
     this.save.selectedLivery = liveryId;
     const liv = getLiveryDef(liveryId);
-    this.glider.setCraftAndLivery(this.save.selectedCraft, liv);
+    this.glider.setCraftAndLivery(this.previewCraft, liv);
     this.effects.spawnShockwave(this.glider.root.position, liv.accent, 4.8, 0.42);
     persistSave(this.save);
     this.callbacks.onSaveChanged(this.save);
@@ -416,10 +453,24 @@ export class GameEngine {
   public selectTrackMode(modeId: TrackModeId): void {
     this.save.selectedMode = modeId;
     persistSave(this.save);
-    this.callbacks.onSaveChanged(this.save);
     const modeDef = getModeDef(modeId);
-    sampleBiomePalette(modeDef.startBiomeProgress, this.currentBiome);
+    if (modeDef.theme !== 'nature') {
+      copyBiome(CITY_BIOMES[modeDef.theme], this.currentBiome);
+    } else {
+      sampleBiomePalette(modeDef.startBiomeProgress, this.currentBiome);
+    }
     this.applyBiomeMaterials();
+    if (this.mode === 'menu') {
+      this.playerZ = 0;
+      this.playerX = 0;
+      this.lane = 1;
+      this.distance = 0;
+      this.effects.reset(0, this.playerY, 0);
+    }
+    this.track.reset(this.mode === 'menu', false, modeDef.theme);
+    this.track.setObstaclesVisible(!(this.mode === 'menu' && this.page === 'hangar'));
+    this.callbacks.onSaveChanged(this.save);
+    this.emitHud();
   }
 
   public buyUpgrade(key: 'shield' | 'magnet' | 'boost'): boolean {
@@ -677,13 +728,19 @@ export class GameEngine {
     this.flashAlpha = 0;
     this.crashSpin = 0;
 
-    sampleBiomePalette(modeDef.startBiomeProgress, this.currentBiome);
+    if (modeDef.theme !== 'nature') {
+      copyBiome(CITY_BIOMES[modeDef.theme], this.currentBiome);
+    } else {
+      sampleBiomePalette(modeDef.startBiomeProgress, this.currentBiome);
+    }
     this.lastBiomeName = this.currentBiome.name;
     this.applyBiomeMaterials();
     this.particles.clear();
     this.effects.reset(0, this.playerY, 0);
-    this.track.reset(targetMode === 'menu', this.tutorialActive);
+    this.track.reset(targetMode === 'menu', this.tutorialActive, modeDef.theme);
+    this.track.setObstaclesVisible(!(targetMode === 'menu' && this.page === 'hangar'));
 
+    this.previewCraft = this.save.selectedCraft;
     this.glider.setCraftAndLivery(this.save.selectedCraft, getLiveryDef(this.save.selectedLivery));
     this.glider.root.visible = true;
     this.glider.body.rotation.set(0, 0, 0);
@@ -762,12 +819,11 @@ export class GameEngine {
 
     if (isHangar) {
       this.lane = 1;
+      this.playerX = THREE.MathUtils.lerp(this.playerX, 0, Math.min(1, dt * 10));
       if (!this.hangarDragging) {
-        this.hangarIdleTimer += dt;
-        this.hangarYawVel *= Math.exp(-5.5 * dt);
-        this.hangarYaw += this.hangarYawVel * dt;
-        if (this.hangarIdleTimer > 3.2) {
-          this.hangarYaw += dt * 0.36;
+        this.hangarYawVel *= Math.exp(-6.0 * dt);
+        if (Math.abs(this.hangarYawVel) > 0.002) {
+          this.hangarYaw += this.hangarYawVel * dt;
         }
       }
     } else {
@@ -1469,17 +1525,22 @@ export class GameEngine {
 
   private updateEnvironmentAndCamera(dt: number): void {
     const modeDef = getModeDef(this.save.selectedMode);
-    const biomeProgress = modeDef.startBiomeProgress + this.distance / CONFIG.BIOME_LENGTH;
-    sampleBiomePalette(biomeProgress, this.currentBiome);
+    if (modeDef.theme !== 'nature') {
+      copyBiome(CITY_BIOMES[modeDef.theme], this.currentBiome);
+      this.lastBiomeProgress01 = (this.distance % 500) / 500;
+      this.nextBiomeName = modeDef.shortLabel;
+    } else {
+      const biomeProgress = modeDef.startBiomeProgress + this.distance / CONFIG.BIOME_LENGTH;
+      sampleBiomePalette(biomeProgress, this.currentBiome);
+      const wrapped = ((biomeProgress % BIOMES.length) + BIOMES.length) % BIOMES.length;
+      this.lastBiomeProgress01 = wrapped - Math.floor(wrapped);
+      this.nextBiomeName = BIOMES[(Math.floor(wrapped) + 1) % BIOMES.length].name;
 
-    const wrapped = ((biomeProgress % BIOMES.length) + BIOMES.length) % BIOMES.length;
-    this.lastBiomeProgress01 = wrapped - Math.floor(wrapped);
-    this.nextBiomeName = BIOMES[(Math.floor(wrapped) + 1) % BIOMES.length].name;
-
-    if (this.mode === 'playing' && this.currentBiome.name !== this.lastBiomeName) {
-      this.lastBiomeName = this.currentBiome.name;
-      this.audio.playBiomeShift();
-      this.pushToast(this.currentBiome.name, 'BIOME SHIFT', 'biome');
+      if (this.mode === 'playing' && this.currentBiome.name !== this.lastBiomeName) {
+        this.lastBiomeName = this.currentBiome.name;
+        this.audio.playBiomeShift();
+        this.pushToast(this.currentBiome.name, 'BIOME SHIFT', 'biome');
+      }
     }
 
     // Drive curved-world shader uniforms smoothly
@@ -1825,6 +1886,7 @@ export class GameEngine {
     this.hangarPad.dispose();
     this.particles.dispose();
     this.mats.dispose();
+    this.cityMats.dispose();
     this.textures.dispose();
     this.envRT.dispose();
     this.pmrem.dispose();

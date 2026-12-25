@@ -1,5 +1,22 @@
 import * as THREE from 'three';
-import { CONFIG, ObstacleKind, PowerUpType } from '../types';
+import { CONFIG, ObstacleKind, PowerUpType, TrackTheme } from '../types';
+import {
+  buildBigBen,
+  buildChhatriPavilion,
+  buildEmpireSpire,
+  buildIndiaGate,
+  buildLibertyBeacon,
+  buildLondonEye,
+  buildLondonTerrace,
+  buildLotusTemple,
+  buildPalmTree,
+  buildShardTower,
+  buildSkyscraper,
+  buildSuspensionTower,
+  buildTajMonument,
+  buildTowerBridge,
+  CityMaterials,
+} from './cityProps';
 import {
   buildAqueduct,
   buildBoostPadMesh,
@@ -85,6 +102,7 @@ export interface TrackChunk {
   content: THREE.Group;
   scenery: THREE.Group;
   turbines: THREE.Group[];
+  ferrisWheels: THREE.Group[];
   obstacles: ActiveObstacle[];
   shards: ActiveShard[];
   powerUps: ActivePowerUp[];
@@ -96,18 +114,30 @@ export class TrackManager {
   public readonly group = new THREE.Group();
   public readonly chunks: TrackChunk[] = [];
   private readonly mats: SharedMaterials;
+  private readonly cityMats: CityMaterials;
+  private theme: TrackTheme = 'nature';
+  private obstaclesVisible = true;
   private nextObstacleId = 1;
   private nextChunkIndex = -CONFIG.VISIBLE_BEHIND;
   private lastPowerUpChunk = -4;
   private lastPatternIdx = -1;
   private tutorialChunks = false;
 
-  constructor(mats: SharedMaterials) {
+  constructor(mats: SharedMaterials, cityMats: CityMaterials) {
     this.mats = mats;
-    this.reset(true, false);
+    this.cityMats = cityMats;
+    this.reset(true, false, 'nature');
   }
 
-  public reset(isTitleAutopilot = false, isTutorial = false): void {
+  public setObstaclesVisible(visible: boolean): void {
+    this.obstaclesVisible = visible;
+    for (const chunk of this.chunks) {
+      chunk.content.visible = visible;
+    }
+  }
+
+  public reset(isTitleAutopilot = false, isTutorial = false, theme?: TrackTheme): void {
+    if (theme) this.theme = theme;
     this.tutorialChunks = isTutorial;
     for (const chunk of this.chunks) {
       this.disposeChunkDynamic(chunk);
@@ -123,6 +153,7 @@ export class TrackManager {
       const idx = this.nextChunkIndex++;
       const chunk = this.createChunk(idx);
       this.populateChunk(chunk, isTitleAutopilot);
+      chunk.content.visible = this.obstaclesVisible;
       this.chunks.push(chunk);
       this.group.add(chunk.group);
     }
@@ -144,9 +175,12 @@ export class TrackManager {
         this.populateChunk(chunk, isTitleAutopilot);
       }
 
-      // Spin cliffside wind turbines
+      // Spin cliffside wind turbines & giant London Eye Ferris wheel serenely
       for (const rot of chunk.turbines) {
         rot.rotation.z = -elapsed * 1.45;
+      }
+      for (const wheel of chunk.ferrisWheels) {
+        wheel.rotation.z = elapsed * 0.16;
       }
 
       // Animate collectibles
@@ -222,6 +256,7 @@ export class TrackManager {
       content,
       scenery,
       turbines: [],
+      ferrisWheels: [],
       obstacles: [],
       shards: [],
       powerUps: [],
@@ -249,6 +284,7 @@ export class TrackManager {
     disposeTree(chunk.content);
     disposeTree(chunk.scenery);
     chunk.turbines = [];
+    chunk.ferrisWheels = [];
     chunk.obstacles = [];
     chunk.shards = [];
     chunk.powerUps = [];
@@ -750,6 +786,19 @@ export class TrackManager {
   }
 
   private populateScenery(chunk: TrackChunk, idx: number): void {
+    if (this.theme === 'newyork') {
+      this.populateNewYorkScenery(chunk, idx);
+      return;
+    }
+    if (this.theme === 'london') {
+      this.populateLondonScenery(chunk, idx);
+      return;
+    }
+    if (this.theme === 'india') {
+      this.populateIndiaScenery(chunk, idx);
+      return;
+    }
+
     // Multi-depth sculpted mesas: midground canyon cliffs + towering distant horizon massifs
     for (let i = 0; i < 4; i++) {
       const side = i % 2 === 0 ? -1 : 1;
@@ -832,6 +881,115 @@ export class TrackManager {
         tree.scale.setScalar(0.82);
         chunk.scenery.add(tree);
       }
+    }
+  }
+
+  private populateNewYorkScenery(chunk: TrackChunk, idx: number): void {
+    // Manhattan illuminated skyscraper canyon flanking the East River skyway
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const z = (i - 1) * 20 + (Math.random() - 0.5) * 8;
+        const w = 8 + Math.random() * 5.5;
+        const h = 24 + Math.random() * 34;
+        const b = buildSkyscraper(h, w, this.cityMats);
+        b.position.set(side * (24 + Math.random() * 14), 0, z);
+        chunk.scenery.add(b);
+      }
+      // Tall distant skyline wall
+      const farW = 10 + Math.random() * 7;
+      const farH = 38 + Math.random() * 32;
+      const far = buildSkyscraper(farH, farW, this.cityMats);
+      far.position.set(side * (48 + Math.random() * 24), 0, (Math.random() - 0.5) * 44);
+      chunk.scenery.add(far);
+    }
+
+    const mod = Math.abs(idx) % 4;
+    if (mod === 1) {
+      const spire = buildEmpireSpire(this.cityMats);
+      spire.position.set(36, 0, 0);
+      chunk.scenery.add(spire);
+    } else if (mod === 2) {
+      const liberty = buildLibertyBeacon(this.cityMats);
+      liberty.position.set(-22, 0, -4);
+      chunk.scenery.add(liberty);
+    } else if (mod === 3) {
+      const tower = buildSuspensionTower(this.cityMats);
+      tower.position.set(22, 0, 0);
+      tower.rotation.y = Math.PI / 2;
+      chunk.scenery.add(tower);
+    }
+  }
+
+  private populateLondonScenery(chunk: TrackChunk, idx: number): void {
+    // Victorian brick embankments + iconic Thames landmarks
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 2; i++) {
+        const t = buildLondonTerrace(this.cityMats);
+        t.position.set(side * (24 + Math.random() * 10), 0, (i - 0.5) * 28);
+        t.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+        chunk.scenery.add(t);
+      }
+      // Distant misty cityscape silhouettes
+      const far = buildSkyscraper(20 + Math.random() * 18, 9 + Math.random() * 5, this.cityMats);
+      far.position.set(side * (48 + Math.random() * 22), 0, (Math.random() - 0.5) * 40);
+      chunk.scenery.add(far);
+    }
+
+    const mod = Math.abs(idx) % 4;
+    if (mod === 0) {
+      const bb = buildBigBen(this.cityMats);
+      bb.position.set(-24, 0, -6);
+      chunk.scenery.add(bb);
+    } else if (mod === 1) {
+      const eye = buildLondonEye(this.cityMats);
+      eye.position.set(28, 0, 0);
+      chunk.scenery.add(eye);
+      if (eye.userData.rotor) chunk.ferrisWheels.push(eye.userData.rotor as THREE.Group);
+    } else if (mod === 2) {
+      const bridge = buildTowerBridge(this.cityMats);
+      bridge.position.set(-26, 0, 0);
+      chunk.scenery.add(bridge);
+    } else {
+      const shard = buildShardTower(this.cityMats);
+      shard.position.set(34, 0, -4);
+      chunk.scenery.add(shard);
+    }
+  }
+
+  private populateIndiaScenery(chunk: TrackChunk, idx: number): void {
+    // Palm-lined Yamuna riverbanks + Taj marble dome, India Gate, Chhatri forts & Lotus Temple
+    for (const side of [-1, 1]) {
+      const z = (Math.random() - 0.5) * 26;
+      const island = buildCoastalCliff(this.mats);
+      island.position.set(side * 15.6, 0, z);
+      island.scale.setScalar(0.95);
+      chunk.scenery.add(island);
+
+      for (let p = 0; p < 2; p++) {
+        const palm = buildPalmTree(this.cityMats);
+        palm.position.set(side * (14.4 + p * 2.1), -0.4, z + (p - 0.5) * 2.8);
+        palm.scale.setScalar(0.92 + Math.random() * 0.25);
+        chunk.scenery.add(palm);
+      }
+
+      const pavilion = buildChhatriPavilion(this.cityMats);
+      pavilion.position.set(side * (36 + Math.random() * 14), 0, (Math.random() - 0.5) * 32);
+      chunk.scenery.add(pavilion);
+    }
+
+    const mod = Math.abs(idx) % 4;
+    if (mod === 1) {
+      const taj = buildTajMonument(this.cityMats);
+      taj.position.set(34, 0, -4);
+      chunk.scenery.add(taj);
+    } else if (mod === 2) {
+      const gate = buildIndiaGate(this.cityMats);
+      gate.position.set(-26, 0, 0);
+      chunk.scenery.add(gate);
+    } else if (mod === 3) {
+      const lotus = buildLotusTemple(this.cityMats);
+      lotus.position.set(28, 0, -2);
+      chunk.scenery.add(lotus);
     }
   }
 }

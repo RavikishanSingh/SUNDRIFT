@@ -150,6 +150,96 @@ export const BIOMES: readonly BiomePalette[] = [
   },
 ];
 
+export const CITY_BIOMES: Record<'newyork' | 'london' | 'india', BiomePalette> = {
+  newyork: {
+    id: 'dusk',
+    name: 'NEW YORK · MANHATTAN',
+    skyTop: new THREE.Color('#0f1f45'),
+    skyMid: new THREE.Color('#2c528c'),
+    skyHorizon: new THREE.Color('#f7a466'),
+    sunColor: new THREE.Color('#ffd391'),
+    sunElevation: 0.2,
+    sunAzimuth: 0.24,
+    sunIntensity: 2.3,
+    hemiSky: new THREE.Color('#80b4f2'),
+    hemiGround: new THREE.Color('#3b4664'),
+    rimColor: new THREE.Color('#5ce1e6'),
+    fogColor: new THREE.Color('#5e7294'),
+    fogDensity: 0.0034,
+    waterShallow: new THREE.Color('#1d688a'),
+    waterDeep: new THREE.Color('#0d274d'),
+    waterHighlight: new THREE.Color('#ffda99'),
+    trackBase: new THREE.Color('#a4adc0'),
+    trackCurbA: new THREE.Color('#fbbf24'),
+    trackCurbB: new THREE.Color('#1e293b'),
+    rockPrimary: new THREE.Color('#4d5e7a'),
+    rockSecondary: new THREE.Color('#2f3d54'),
+    foliagePrimary: new THREE.Color('#3b8a64'),
+    foliageSecondary: new THREE.Color('#225c47'),
+    accent: new THREE.Color('#fbbf24'),
+    cloudColor: new THREE.Color('#e8d9cf'),
+    cloudShadow: new THREE.Color('#5d6b8e'),
+  },
+  london: {
+    id: 'sunset',
+    name: 'LONDON · THAMES',
+    skyTop: new THREE.Color('#1b2e59'),
+    skyMid: new THREE.Color('#5577a3'),
+    skyHorizon: new THREE.Color('#e3bab0'),
+    sunColor: new THREE.Color('#ffe0bf'),
+    sunElevation: 0.24,
+    sunAzimuth: -0.26,
+    sunIntensity: 2.25,
+    hemiSky: new THREE.Color('#a8c7e8'),
+    hemiGround: new THREE.Color('#5e5768'),
+    rimColor: new THREE.Color('#f7a88f'),
+    fogColor: new THREE.Color('#95a6bd'),
+    fogDensity: 0.0039,
+    waterShallow: new THREE.Color('#2a6c82'),
+    waterDeep: new THREE.Color('#15344f'),
+    waterHighlight: new THREE.Color('#ffe8d6'),
+    trackBase: new THREE.Color('#b5bac4'),
+    trackCurbA: new THREE.Color('#c84444'),
+    trackCurbB: new THREE.Color('#f8f5ef'),
+    rockPrimary: new THREE.Color('#7a6c68'),
+    rockSecondary: new THREE.Color('#4e4852'),
+    foliagePrimary: new THREE.Color('#3d855d'),
+    foliageSecondary: new THREE.Color('#245940'),
+    accent: new THREE.Color('#e05252'),
+    cloudColor: new THREE.Color('#f2eceb'),
+    cloudShadow: new THREE.Color('#788ca8'),
+  },
+  india: {
+    id: 'sunset',
+    name: 'INDIA · HERITAGE',
+    skyTop: new THREE.Color('#2f3982'),
+    skyMid: new THREE.Color('#d9716b'),
+    skyHorizon: new THREE.Color('#ffd480'),
+    sunColor: new THREE.Color('#ffd285'),
+    sunElevation: 0.22,
+    sunAzimuth: 0.16,
+    sunIntensity: 2.5,
+    hemiSky: new THREE.Color('#ffb596'),
+    hemiGround: new THREE.Color('#94524c'),
+    rimColor: new THREE.Color('#ffd580'),
+    fogColor: new THREE.Color('#eab086'),
+    fogDensity: 0.0034,
+    waterShallow: new THREE.Color('#d98470'),
+    waterDeep: new THREE.Color('#383e75'),
+    waterHighlight: new THREE.Color('#ffebb0'),
+    trackBase: new THREE.Color('#e6c9ab'),
+    trackCurbA: new THREE.Color('#ff8c24'),
+    trackCurbB: new THREE.Color('#fff7eb'),
+    rockPrimary: new THREE.Color('#cc7254'),
+    rockSecondary: new THREE.Color('#9c4738'),
+    foliagePrimary: new THREE.Color('#3d9c61'),
+    foliageSecondary: new THREE.Color('#236647'),
+    accent: new THREE.Color('#ff981a'),
+    cloudColor: new THREE.Color('#ffe8cf'),
+    cloudShadow: new THREE.Color('#b86e70'),
+  },
+};
+
 export function sampleBiomePalette(progress: number, out: BiomePalette): void {
   const count = BIOMES.length;
   const wrapped = ((progress % count) + count) % count;
@@ -189,6 +279,36 @@ export function sampleBiomePalette(progress: number, out: BiomePalette): void {
   out.accent.copy(a.accent).lerp(b.accent, t);
   out.cloudColor.copy(a.cloudColor).lerp(b.cloudColor, t);
   out.cloudShadow.copy(a.cloudShadow).lerp(b.cloudShadow, t);
+}
+
+export function copyBiome(source: BiomePalette, out: BiomePalette): void {
+  out.id = source.id;
+  out.name = source.name;
+  out.skyTop.copy(source.skyTop);
+  out.skyMid.copy(source.skyMid);
+  out.skyHorizon.copy(source.skyHorizon);
+  out.sunColor.copy(source.sunColor);
+  out.sunElevation = source.sunElevation;
+  out.sunAzimuth = source.sunAzimuth;
+  out.sunIntensity = source.sunIntensity;
+  out.hemiSky.copy(source.hemiSky);
+  out.hemiGround.copy(source.hemiGround);
+  out.rimColor.copy(source.rimColor);
+  out.fogColor.copy(source.fogColor);
+  out.fogDensity = source.fogDensity;
+  out.waterShallow.copy(source.waterShallow);
+  out.waterDeep.copy(source.waterDeep);
+  out.waterHighlight.copy(source.waterHighlight);
+  out.trackBase.copy(source.trackBase);
+  out.trackCurbA.copy(source.trackCurbA);
+  out.trackCurbB.copy(source.trackCurbB);
+  out.rockPrimary.copy(source.rockPrimary);
+  out.rockSecondary.copy(source.rockSecondary);
+  out.foliagePrimary.copy(source.foliagePrimary);
+  out.foliageSecondary.copy(source.foliageSecondary);
+  out.accent.copy(source.accent);
+  out.cloudColor.copy(source.cloudColor);
+  out.cloudShadow.copy(source.cloudShadow);
 }
 
 export function cloneBiome(source: BiomePalette): BiomePalette {

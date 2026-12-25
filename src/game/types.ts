@@ -2,7 +2,9 @@ export type AppPage = 'home' | 'hangar' | 'tracks' | 'guide' | 'settings';
 
 export type GameMode = 'menu' | 'playing' | 'paused' | 'gameover';
 
-export type TrackModeId = 'classic' | 'sunset' | 'zen';
+export type TrackModeId = 'classic' | 'sunset' | 'zen' | 'newyork' | 'london' | 'india';
+
+export type TrackTheme = 'nature' | 'newyork' | 'london' | 'india';
 
 export type CraftId = 'valkyrie' | 'zephyr' | 'titan';
 
@@ -94,6 +96,8 @@ export interface LiveryDef {
 export interface TrackModeDef {
   id: TrackModeId;
   name: string;
+  shortLabel: string;
+  theme: TrackTheme;
   tagline: string;
   badge: string;
   scoreMul: number;
@@ -271,8 +275,52 @@ export const LIVERIES: readonly LiveryDef[] = [
 
 export const TRACK_MODES: readonly TrackModeDef[] = [
   {
+    id: 'newyork',
+    name: 'NEW YORK SKYWAY',
+    shortLabel: 'NEW YORK',
+    theme: 'newyork',
+    tagline: 'Manhattan twilight towers, glowing window grids & Liberty torch beacon.',
+    badge: 'NYC · 1.25× SCORE',
+    scoreMul: 1.25,
+    startBiomeProgress: 0,
+    baseSpeed: 20,
+    maxSpeed: 48,
+    autoShield: false,
+    gradient: 'linear-gradient(135deg, #0d1b3d 0%, #2c528c 52%, #f79d5c 100%)',
+  },
+  {
+    id: 'london',
+    name: 'LONDON THAMES',
+    shortLabel: 'LONDON',
+    theme: 'london',
+    tagline: 'Big Ben clock spire, Tower Bridge, The Shard & spinning London Eye.',
+    badge: 'UK · 1.2× SCORE',
+    scoreMul: 1.2,
+    startBiomeProgress: 0,
+    baseSpeed: 19,
+    maxSpeed: 46,
+    autoShield: false,
+    gradient: 'linear-gradient(135deg, #162a52 0%, #4b6f9e 54%, #e0b1a4 100%)',
+  },
+  {
+    id: 'india',
+    name: 'INDIA HERITAGE',
+    shortLabel: 'INDIA',
+    theme: 'india',
+    tagline: 'Taj marble dome & minarets, India Gate arch, chhatri forts & sunrise palms.',
+    badge: 'IND · 1.25× SCORE',
+    scoreMul: 1.25,
+    startBiomeProgress: 0,
+    baseSpeed: 20,
+    maxSpeed: 47,
+    autoShield: false,
+    gradient: 'linear-gradient(135deg, #323678 0%, #cf655f 52%, #ffd175 100%)',
+  },
+  {
     id: 'classic',
     name: 'CLASSIC SKYWAY',
+    shortLabel: 'CLASSIC',
+    theme: 'nature',
     tagline: 'Cycle through all 4 biomes from Canyon Noon to Starlight Dusk.',
     badge: '4 BIOMES · 1× SCORE',
     scoreMul: 1.0,
@@ -285,6 +333,8 @@ export const TRACK_MODES: readonly TrackModeDef[] = [
   {
     id: 'sunset',
     name: 'SUNSET SPRINT',
+    shortLabel: 'SUNSET',
+    theme: 'nature',
     tagline: 'High-speed golden-hour rush with elevated score rewards.',
     badge: 'FAST · 1.35× SCORE',
     scoreMul: 1.35,
@@ -297,6 +347,8 @@ export const TRACK_MODES: readonly TrackModeDef[] = [
   {
     id: 'zen',
     name: 'ZEN CRUISE',
+    shortLabel: 'ZEN',
+    theme: 'nature',
     tagline: 'Relaxed scenic tempo with an auto-recharging Aegis Shield.',
     badge: 'RELAXED · AUTO-SHIELD',
     scoreMul: 0.75,

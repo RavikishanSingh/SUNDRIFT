@@ -683,6 +683,19 @@ body,
   background: rgba(255, 196, 66, 0.2);
   color: var(--gold);
 }
+.craft-tag.preview {
+  background: rgba(56, 232, 245, 0.22);
+  color: #7efcff;
+}
+.craft-card.previewing {
+  border-color: var(--cyan);
+  background: rgba(56, 232, 245, 0.12);
+}
+.primary-btn.unlock-btn {
+  background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  color: #1c1917;
+  box-shadow: 0 5px 0 #b45309, 0 14px 30px rgba(245, 158, 11, 0.35);
+}
 .craft-bars {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -793,10 +806,13 @@ body,
   letter-spacing: 0.06em;
 }
 
+.tracks-card {
+  width: min(940px, 95vw);
+}
 .tracks-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  gap: 11px;
 }
 
 .track-card {
@@ -896,6 +912,9 @@ body,
   font-weight: 700;
   letter-spacing: 0.08em;
 }
+.biome-chip.ny { background: linear-gradient(135deg, #0d1b3d, #f79d5c); }
+.biome-chip.uk { background: linear-gradient(135deg, #162a52, #e05252); }
+.biome-chip.ind { background: linear-gradient(135deg, #323678, #ff981a); }
 .biome-chip.c1 { background: linear-gradient(135deg, #2078de, #dc774b); }
 .biome-chip.c2 { background: linear-gradient(135deg, #1cd1c4, #1a85d6); }
 .biome-chip.c3 { background: linear-gradient(135deg, #d96e7a, #ffc26b); color: #24192a; }
@@ -1305,6 +1324,16 @@ body,
   height: 100%;
   width: 0%;
   background: linear-gradient(90deg, var(--cyan), var(--gold));
+}
+.mobile-track-pill {
+  display: none;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 0.6rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: var(--cyan);
 }
 .powerups-row {
   display: flex;
@@ -1764,6 +1793,7 @@ kbd {
   .shard-pill { padding: 7px 11px; font-size: 0.88rem; }
   .icon-btn { width: 38px; height: 38px; }
   .biome-progress-pill { display: none; }
+  .mobile-track-pill { display: inline-flex; }
   .hud-center {
     position: fixed;
     top: calc(74px + env(safe-area-inset-top, 0px));

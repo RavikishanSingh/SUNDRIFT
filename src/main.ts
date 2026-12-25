@@ -51,6 +51,7 @@ const specRoleEl = byId<HTMLElement>('spec-role');
 const specSpanEl = byId<HTMLElement>('spec-span');
 const specDriveEl = byId<HTMLElement>('spec-drive');
 const hangarLiveryNameEl = byId<HTMLSpanElement>('hangar-livery-name');
+const hangarPlayBtn = byId<HTMLButtonElement>('btn-hangar-play');
 const hangarCraftsList = byId<HTMLDivElement>('hangar-crafts-list');
 const hangarLiveriesList = byId<HTMLDivElement>('hangar-liveries-list');
 const hangarUpgradesList = byId<HTMLDivElement>('hangar-upgrades-list');
@@ -84,6 +85,7 @@ const speedArcEl = document.getElementById('hud-speed-arc') as unknown as SVGCir
 const biomeChipEl = byId<HTMLSpanElement>('hud-biome-chip');
 const biomeNextEl = byId<HTMLSpanElement>('hud-biome-next');
 const biomeFillEl = byId<HTMLDivElement>('hud-biome-fill');
+const mobileTrackPillEl = byId<HTMLDivElement>('mobile-track-pill');
 const shardsEl = byId<HTMLSpanElement>('hud-shards');
 const comboEl = byId<HTMLDivElement>('hud-combo');
 const comboArcEl = document.getElementById('hud-combo-arc') as unknown as SVGCircleElement;
@@ -117,6 +119,7 @@ const SPEED_ARC_MAX = 84;
 let lastComboValue = 1;
 let lastPowerKey = '';
 let lastPageRendered: AppPage | null = null;
+let engineRef: GameEngine | null = null;
 
 const initialSave = loadSave();
 const audio = new SoundEngine(
@@ -174,27 +177,42 @@ function renderSaveUI(save: PlayerSave): void {
   homeModeBadge.textContent = modeDef.name;
   menuBestEl.textContent = save.bestScores[save.selectedMode].toLocaleString();
 
-  const activeCraft = getCraftDef(save.selectedCraft);
+  const shownCraftId = engineRef ? engineRef.getPreviewCraft() : save.selectedCraft;
+  const activeCraft = getCraftDef(shownCraftId);
+  const shownUnlocked = save.unlockedCrafts.includes(activeCraft.id);
   hangarTitle.textContent = activeCraft.name;
-  hangarTagline.textContent = activeCraft.tagline;
+  hangarTagline.textContent = shownUnlocked
+    ? activeCraft.tagline
+    : `${activeCraft.tagline} · PREVIEWING LOCKED CRAFT`;
   specRoleEl.textContent = activeCraft.role;
   specSpanEl.textContent = activeCraft.wingspan;
   specDriveEl.textContent = activeCraft.powerplant;
   const activeLiv = LIVERIES.find((l) => l.id === save.selectedLivery) ?? LIVERIES[0];
   hangarLiveryNameEl.textContent = activeLiv.name;
 
+  if (shownUnlocked) {
+    hangarPlayBtn.classList.remove('unlock-btn');
+    hangarPlayBtn.innerHTML = '<span>LAUNCH WITH CRAFT</span>';
+  } else {
+    hangarPlayBtn.classList.add('unlock-btn');
+    hangarPlayBtn.innerHTML = `<span>UNLOCK ${activeCraft.name} · ◆ ${activeCraft.cost}</span>`;
+  }
+
   hangarCraftsList.innerHTML = '';
   for (const c of CRAFTS) {
     const unlocked = save.unlockedCrafts.includes(c.id);
-    const selected = save.selectedCraft === c.id;
+    const equipped = save.selectedCraft === c.id;
+    const previewing = shownCraftId === c.id;
     const card = document.createElement('button');
     card.type = 'button';
-    card.className = `craft-card${selected ? ' selected' : ''}`;
-    const tag = selected
+    card.className = `craft-card${previewing ? ' selected' : ''}${!unlocked && previewing ? ' previewing' : ''}`;
+    const tag = equipped
       ? '<span class="craft-tag equipped">ACTIVE</span>'
       : unlocked
         ? '<span class="craft-tag">OWNED</span>'
-        : `<span class="craft-tag locked">◆ ${c.cost}</span>`;
+        : previewing
+          ? `<span class="craft-tag preview">PREVIEW · ◆ ${c.cost}</span>`
+          : `<span class="craft-tag locked">◆ ${c.cost}</span>`;
     card.innerHTML = `
       <div class="craft-top"><span>${c.name}</span>${tag}</div>
       <div class="craft-bars">
@@ -206,7 +224,12 @@ function renderSaveUI(save: PlayerSave): void {
     card.addEventListener('click', () => {
       const ok = engine.selectOrBuyCraft(c.id);
       if (!ok) {
-        renderToast({ id: Date.now(), text: `NEED ${c.cost} SHARDS`, sub: 'RACE TO EARN MORE', kind: 'smash' });
+        renderToast({
+          id: Date.now(),
+          text: `PREVIEWING ${c.name}`,
+          sub: save.shardBank >= c.cost ? `TAP UNLOCK FOR ◆ ${c.cost}` : `NEED ${c.cost - save.shardBank} MORE SHARDS`,
+          kind: 'biome',
+        });
       }
     });
     hangarCraftsList.appendChild(card);
@@ -374,6 +397,7 @@ function renderHud(snap: HudSnapshot): void {
     biomeChipEl.textContent = snap.biomeName;
     biomeNextEl.textContent = snap.nextBiomeName;
     biomeFillEl.style.width = `${Math.round(snap.biomeProgress01 * 100)}%`;
+    mobileTrackPillEl.textContent = snap.biomeName;
 
     shardsEl.textContent = String(snap.shards);
 
@@ -502,6 +526,7 @@ const engine = new GameEngine(canvas, audio, initialSave, {
     });
   },
 });
+engineRef = engine;
 
 renderSaveUI(initialSave);
 renderGlobalPlays();
@@ -545,7 +570,23 @@ camPills.forEach((btn) => {
 });
 
 byId('btn-play').addEventListener('click', () => engine.startRun());
-byId('btn-hangar-play').addEventListener('click', () => engine.startRun());
+byId('btn-hangar-play').addEventListener('click', () => {
+  const previewId = engine.getPreviewCraft();
+  if (!engine.save.unlockedCrafts.includes(previewId)) {
+    const ok = engine.unlockPreviewCraft();
+    if (!ok) {
+      const def = getCraftDef(previewId);
+      renderToast({
+        id: Date.now(),
+        text: `NEED ${def.cost - engine.save.shardBank} MORE SHARDS`,
+        sub: `RACE TO UNLOCK ${def.name}`,
+        kind: 'smash',
+      });
+    }
+    return;
+  }
+  engine.startRun();
+});
 byId('btn-tracks-play').addEventListener('click', () => engine.startRun());
 byId('btn-guide-play').addEventListener('click', () => engine.startRun());
 byId('btn-replay-tutorial').addEventListener('click', () => engine.replayTutorial());
