@@ -65,7 +65,7 @@ export function createSharedMaterials(tex: GameTextures): SharedMaterials {
   const trackDeck = new THREE.MeshStandardMaterial({
     map: tex.trackDeck,
     normalMap: tex.trackNormal,
-    normalScale: new THREE.Vector2(0.55, 0.55),
+    normalScale: new THREE.Vector2(0.28, 0.28),
     roughnessMap: tex.trackRoughness,
     color: new THREE.Color('#e6c9a8'),
     roughness: 0.54,

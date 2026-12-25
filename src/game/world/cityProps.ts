@@ -54,6 +54,10 @@ export interface CityMaterials {
   parisStone: THREE.MeshStandardMaterial;
   parisFacade: THREE.MeshStandardMaterial;
   indiaFacade: THREE.MeshStandardMaterial;
+  fujiRock: THREE.MeshStandardMaterial;
+  fujiSnow: THREE.MeshStandardMaterial;
+  bambooGreen: THREE.MeshStandardMaterial;
+  lavenderPurple: THREE.MeshStandardMaterial;
   foamMat: THREE.MeshBasicMaterial;
   dispose: () => void;
 }
@@ -236,6 +240,10 @@ export function createCityMaterials(tex: GameTextures): CityMaterials {
     roughness: 0.68,
     metalness: 0.08,
   });
+  const fujiRock = new THREE.MeshStandardMaterial({ color: '#465178', roughness: 0.9, metalness: 0.04 });
+  const fujiSnow = new THREE.MeshStandardMaterial({ color: '#fff0f5', roughness: 0.55, metalness: 0.04 });
+  const bambooGreen = new THREE.MeshStandardMaterial({ color: '#3b8c4e', roughness: 0.52, metalness: 0.05 });
+  const lavenderPurple = new THREE.MeshStandardMaterial({ color: '#8a62c9', roughness: 0.86, metalness: 0.02 });
   const foamMat = new THREE.MeshBasicMaterial({
     color: '#eefcff',
     transparent: true,
@@ -250,7 +258,8 @@ export function createCityMaterials(tex: GameTextures): CityMaterials {
     londonStone, londonSlate, londonBrick, londonFacade, clockMat, shardGlass, eyeSteel, eyePod, redBox, planeLeaf,
     marbleWhite, sandstoneWarm, sandstoneRed, sandstonePink, indiaFacade, goldFinial, marigoldGlow, archDark,
     palmTrunk, cypressDark, gulmoharRed, barkDark, lampWarm, cableMat,
-    sakuraPink, tokyoCyan, tokyoPink, dubaiGold, burjSilver, eiffelBronze, parisStone, parisFacade, foamMat,
+    sakuraPink, tokyoCyan, tokyoPink, dubaiGold, burjSilver, eiffelBronze, parisStone, parisFacade,
+    fujiRock, fujiSnow, bambooGreen, lavenderPurple, foamMat,
   ];
   for (const m of all) applyWorldCurve(m);
   const windCards = [
@@ -266,7 +275,8 @@ export function createCityMaterials(tex: GameTextures): CityMaterials {
     londonStone, londonSlate, londonBrick, londonFacade, clockMat, shardGlass, eyeSteel, eyePod, redBox, planeLeaf, planeLeafCard,
     marbleWhite, sandstoneWarm, sandstoneRed, sandstonePink, indiaFacade, goldFinial, marigoldGlow, archDark,
     palmTrunk, palmLeaf, cypressDark, cypressCard, gulmoharRed, gulmoharCard, barkDark, lampWarm, cableMat,
-    sakuraPink, sakuraCard, tokyoCyan, tokyoPink, dubaiGold, burjSilver, eiffelBronze, parisStone, parisFacade, foamMat,
+    sakuraPink, sakuraCard, tokyoCyan, tokyoPink, dubaiGold, burjSilver, eiffelBronze, parisStone, parisFacade,
+    fujiRock, fujiSnow, bambooGreen, lavenderPurple, foamMat,
     dispose: () => allWithCards.forEach((m) => m.dispose()),
   };
 }
@@ -1884,6 +1894,400 @@ export function buildParisPromenade(mats: CityMaterials): THREE.Group {
     globe.scale.setScalar(0.36);
     globe.position.set(-2.6, 3.4, lz);
     g.add(globe);
+  }
+  return g;
+}
+
+
+// === NEW YORK EXTRA STRUCTURES & NATURE ===
+
+/** Iconic wedge-shaped Beaux-Arts Flatiron Building with limestone cornice tiers. */
+export function buildFlatironBuilding(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const tri = new THREE.Shape();
+  tri.moveTo(0, 7.2);
+  tri.lineTo(5.6, -5.8);
+  tri.lineTo(-5.6, -5.8);
+  tri.closePath();
+
+  const bodyGeo = new THREE.ExtrudeGeometry(tri, { depth: 44, bevelEnabled: false });
+  bodyGeo.rotateX(-Math.PI / 2);
+  const body = new THREE.Mesh(bodyGeo, mats.parisFacade);
+  body.position.y = -18;
+  g.add(body);
+
+  for (const cy of [-6, 8, 22, 26]) {
+    const corniceGeo = new THREE.ExtrudeGeometry(tri, { depth: 1.0, bevelEnabled: false });
+    corniceGeo.rotateX(-Math.PI / 2);
+    corniceGeo.scale(1.06, 1, 1.06);
+    const c = new THREE.Mesh(corniceGeo, mats.londonStone);
+    c.position.y = cy;
+    g.add(c);
+  }
+  const pent = new THREE.Mesh(CITY_GEO.box, mats.nyDark);
+  pent.scale.set(4.5, 3.2, 4.2);
+  pent.position.set(0, 28.4, 2.2);
+  g.add(pent);
+  return g;
+}
+
+/** Central Park white-bark birch & glowing autumn maple grove with stone pond bank. */
+export function buildBirchAutumnGrove(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const bank = new THREE.Mesh(CITY_GEO.box, mats.nyStone);
+  bank.scale.set(11, 24, 30);
+  bank.position.y = -13;
+  g.add(bank);
+  const lawn = new THREE.Mesh(CITY_GEO.box, mats.parkGrass);
+  lawn.scale.set(10.2, 0.8, 29);
+  lawn.position.y = -0.8;
+  g.add(lawn);
+  const pond = new THREE.Mesh(CITY_GEO.cyl, mats.shardGlass);
+  pond.scale.set(3.4, 0.25, 5.8);
+  pond.position.set(0.6, -0.32, 0);
+  g.add(pond);
+  for (let i = 0; i < 4; i++) {
+    const bz = -11 + i * 7.2;
+    const bx = i % 2 === 0 ? -2.8 : 2.6;
+    const trunk = new THREE.Mesh(CITY_GEO.trunk, mats.marbleWhite);
+    trunk.scale.set(0.75, 1.25, 0.75);
+    trunk.position.set(bx, 2.1, bz);
+    trunk.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.08;
+    g.add(trunk);
+    const crown = new THREE.Mesh(
+      CITY_GEO.leafCardCluster,
+      i % 2 === 0 ? mats.mapleAmberCard : mats.mapleCrimsonCard,
+    );
+    crown.position.set(bx, 5.1, bz);
+    crown.rotation.y = i * 1.1;
+    crown.scale.set(1.3, 1.1, 1.25);
+    g.add(crown);
+  }
+  return g;
+}
+
+// === LONDON EXTRA STRUCTURES & NATURE ===
+
+/** Iconic red Routemaster double-decker bus parked by a Victorian glass Kew Palm House dome. */
+export function buildKewConservatoryBank(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(CITY_GEO.box, mats.londonStone);
+  base.scale.set(11.5, 24, 34);
+  base.position.y = -13.2;
+  g.add(base);
+  const lawn = new THREE.Mesh(CITY_GEO.box, mats.parkGrass);
+  lawn.scale.set(10.6, 0.8, 33);
+  lawn.position.y = -1.0;
+  g.add(lawn);
+
+  const glassDome = new THREE.Mesh(CITY_GEO.sphere, mats.shardGlass);
+  glassDome.scale.set(3.8, 4.4, 8.8);
+  glassDome.position.set(-1.4, -0.4, -5.5);
+  g.add(glassDome);
+  for (const rz of [-10, -5.5, -1]) {
+    const rib = new THREE.Mesh(CITY_GEO.cyl, mats.eyeSteel);
+    rib.scale.set(4.0, 0.35, 0.35);
+    rib.position.set(-1.4, 1.4, rz);
+    g.add(rib);
+  }
+
+  const bus = new THREE.Mesh(CITY_GEO.box, mats.redBox);
+  bus.scale.set(2.2, 3.6, 7.6);
+  bus.position.set(2.4, 1.25, 9.5);
+  g.add(bus);
+  const winBand = new THREE.Mesh(CITY_GEO.box, mats.shardGlass);
+  winBand.scale.set(2.3, 0.72, 6.8);
+  winBand.position.set(2.4, 2.25, 9.5);
+  g.add(winBand);
+  const winBandLow = new THREE.Mesh(CITY_GEO.box, mats.shardGlass);
+  winBandLow.scale.set(2.3, 0.65, 5.8);
+  winBandLow.position.set(2.4, 0.85, 9.2);
+  g.add(winBandLow);
+  const plane = buildLondonPlaneTree(mats);
+  plane.position.set(-1.8, -0.55, 11);
+  g.add(plane);
+  return g;
+}
+
+/** Iconic Dover-style bright White Chalk Cliff headland topped with meadow grass & coastal trees. */
+export function buildWhiteCliffsHeadland(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const cliff = new THREE.Mesh(CITY_GEO.box, mats.marbleWhite);
+  cliff.scale.set(22, 34, 34);
+  cliff.position.y = -7;
+  g.add(cliff);
+  const terrace = new THREE.Mesh(CITY_GEO.box, mats.londonStone);
+  terrace.scale.set(16, 20, 26);
+  terrace.position.set(4, 1, 2);
+  g.add(terrace);
+  const meadow = new THREE.Mesh(CITY_GEO.box, mats.parkGrass);
+  meadow.scale.set(22.4, 1.6, 34.4);
+  meadow.position.y = 10.6;
+  g.add(meadow);
+  for (let i = -1; i <= 1; i++) {
+    const tree = buildLondonPlaneTree(mats);
+    tree.position.set(-2 + i * 2.5, 11.2, i * 9);
+    tree.scale.setScalar(1.1);
+    g.add(tree);
+  }
+  const foam = new THREE.Mesh(CITY_GEO.foamRing, mats.foamMat);
+  foam.rotation.x = -Math.PI / 2;
+  foam.scale.setScalar(19);
+  foam.position.y = -23.1;
+  g.add(foam);
+  return g;
+}
+
+// === INDIA EXTRA STRUCTURES & NATURE ===
+
+/** Mumbai's iconic basalt Gateway of India triumphal arch with domed corner turrets. */
+export function buildGatewayOfIndia(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const shape = new THREE.Shape();
+  shape.moveTo(-12.5, -24);
+  shape.lineTo(12.5, -24);
+  shape.lineTo(12.5, 17.5);
+  shape.lineTo(-12.5, 17.5);
+  shape.closePath();
+
+  const hole = new THREE.Path();
+  hole.moveTo(4.6, -24);
+  hole.lineTo(4.6, 4.5);
+  hole.absarc(0, 4.5, 4.6, 0, Math.PI, false);
+  hole.lineTo(-4.6, -24);
+  hole.closePath();
+  shape.holes.push(hole);
+
+  const archGeo = new THREE.ExtrudeGeometry(shape, { depth: 7.4, bevelEnabled: false });
+  archGeo.translate(0, 0, -3.7);
+  g.add(new THREE.Mesh(archGeo, mats.sandstoneWarm));
+
+  const mainDome = new THREE.Mesh(CITY_GEO.onionDome, mats.sandstoneWarm);
+  mainDome.scale.setScalar(4.2);
+  mainDome.position.y = 17.5;
+  g.add(mainDome);
+
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const turret = new THREE.Mesh(CITY_GEO.cyl, mats.sandstoneRed);
+      turret.scale.set(1.8, 22, 1.8);
+      turret.position.set(sx * 11.4, 8, sz * 3.6);
+      g.add(turret);
+      const cap = new THREE.Mesh(CITY_GEO.onionDome, mats.sandstoneWarm);
+      cap.scale.setScalar(1.65);
+      cap.position.set(sx * 11.4, 19.2, sz * 3.6);
+      g.add(cap);
+    }
+  }
+  g.rotation.y = Math.PI / 2;
+  return g;
+}
+
+/** Giant sacred Indian Banyan Tree with aerial prop roots beside a blooming Lotus pond bank. */
+export function buildSacredBanyanGrove(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(CITY_GEO.box, mats.sandstoneWarm);
+  base.scale.set(12, 24, 34);
+  base.position.y = -13.2;
+  g.add(base);
+  const grass = new THREE.Mesh(CITY_GEO.box, mats.parkGrass);
+  grass.scale.set(11.2, 0.8, 33);
+  grass.position.y = -1.0;
+  g.add(grass);
+
+  const pool = new THREE.Mesh(CITY_GEO.cyl, mats.shardGlass);
+  pool.scale.set(3.2, 0.25, 6.2);
+  pool.position.set(1.2, -0.5, 9);
+  g.add(pool);
+  for (let i = 0; i < 6; i++) {
+    const petal = new THREE.Mesh(CITY_GEO.sphere, i % 2 === 0 ? mats.sakuraPink : mats.marbleWhite);
+    petal.scale.set(0.45, 0.18, 0.45);
+    petal.position.set(0.2 + (i % 2) * 1.8, -0.32, 5.2 + i * 1.45);
+    g.add(petal);
+  }
+
+  const trunk = new THREE.Mesh(CITY_GEO.trunk, mats.barkDark);
+  trunk.scale.set(2.4, 1.3, 2.4);
+  trunk.position.set(-1.2, 1.9, -4.5);
+  g.add(trunk);
+  for (let r = 0; r < 6; r++) {
+    const ra = (r * Math.PI * 2) / 6;
+    const propRoot = new THREE.Mesh(CITY_GEO.cyl, mats.barkDark);
+    propRoot.scale.set(0.14, 5.2, 0.14);
+    propRoot.position.set(-1.2 + Math.cos(ra) * 2.8, 1.8, -4.5 + Math.sin(ra) * 2.8);
+    g.add(propRoot);
+  }
+  for (let c = 0; c < 5; c++) {
+    const ca = (c * Math.PI * 2) / 5;
+    const canopy = new THREE.Mesh(CITY_GEO.leafCardCluster, c % 2 === 0 ? mats.planeLeafCard : mats.mapleGreenCard);
+    canopy.position.set(-1.2 + Math.cos(ca) * 2.8, 5.2 + (c % 2) * 0.6, -4.5 + Math.sin(ca) * 2.8);
+    canopy.rotation.y = ca;
+    canopy.scale.set(2.05, 1.25, 1.95);
+    g.add(canopy);
+  }
+  return g;
+}
+
+// === TOKYO EXTRA STRUCTURES & NATURE ===
+
+/** Unmistakable distant snow-capped Mount Fuji volcano silhouette rising behind Tokyo! */
+export function buildMountFujiHorizon(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.ConeGeometry(54, 72, 22), mats.fujiRock);
+  base.position.y = 14;
+  g.add(base);
+  const snow = new THREE.Mesh(new THREE.ConeGeometry(22, 30, 22), mats.fujiSnow);
+  snow.position.y = 35.8;
+  g.add(snow);
+  return g;
+}
+
+/** Arashiyama-inspired tall emerald Bamboo Grove with mossy stones & glowing Tōrō lantern. */
+export function buildBambooGrove(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const terrace = new THREE.Mesh(CITY_GEO.box, mats.nyStone);
+  terrace.scale.set(10, 24, 30);
+  terrace.position.y = -13.2;
+  g.add(terrace);
+  const moss = new THREE.Mesh(CITY_GEO.box, mats.parkGrass);
+  moss.scale.set(9.2, 0.8, 29);
+  moss.position.y = -1.0;
+  g.add(moss);
+  for (let i = 0; i < 16; i++) {
+    const bx = ((i % 4) - 1.5) * 2.0 + (Math.random() - 0.5) * 0.4;
+    const bz = -11 + Math.floor(i / 4) * 7.2 + (Math.random() - 0.5) * 2.2;
+    const bh = 10 + Math.random() * 8;
+    const stalk = new THREE.Mesh(CITY_GEO.cyl, mats.bambooGreen);
+    stalk.scale.set(0.24, bh, 0.24);
+    stalk.position.set(bx, bh * 0.5 - 0.6, bz);
+    stalk.rotation.z = (Math.random() - 0.5) * 0.09;
+    g.add(stalk);
+    const leaves = new THREE.Mesh(CITY_GEO.leafCardCluster, mats.planeLeafCard);
+    leaves.position.set(bx, bh - 0.8, bz);
+    leaves.scale.set(1.05, 0.72, 1.05);
+    g.add(leaves);
+  }
+  const post = new THREE.Mesh(CITY_GEO.cyl, mats.parisStone);
+  post.scale.set(0.32, 2.2, 0.32);
+  post.position.set(2.6, 0.4, 0);
+  g.add(post);
+  const glow = new THREE.Mesh(CITY_GEO.box, mats.lampWarm);
+  glow.scale.set(0.65, 0.65, 0.65);
+  glow.position.set(2.6, 1.75, 0);
+  g.add(glow);
+  const cap = new THREE.Mesh(CITY_GEO.cone, mats.parisStone);
+  cap.scale.set(0.95, 0.65, 0.95);
+  cap.position.set(2.6, 2.4, 0);
+  g.add(cap);
+  return g;
+}
+
+// === DUBAI EXTRA STRUCTURES & NATURE ===
+
+/** Iconic gleaming hollow torus ring Museum of the Future with glowing cyan calligraphy accent. */
+export function buildMuseumOfTheFuture(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const mound = new THREE.Mesh(CITY_GEO.cyl, mats.parkGrass);
+  mound.scale.set(18, 22, 13);
+  mound.position.y = -11;
+  g.add(mound);
+
+  const ringGeo = new THREE.TorusGeometry(13.5, 4.4, 16, 40);
+  ringGeo.scale(1.18, 0.92, 0.85);
+  const ring = new THREE.Mesh(ringGeo, mats.burjSilver);
+  ring.position.y = 13.5;
+  ring.rotation.y = Math.PI / 2;
+  g.add(ring);
+
+  const accentGeo = new THREE.TorusGeometry(13.6, 0.55, 8, 40);
+  accentGeo.scale(1.19, 0.93, 0.86);
+  const glow = new THREE.Mesh(accentGeo, mats.tokyoCyan);
+  glow.position.y = 13.5;
+  glow.rotation.y = Math.PI / 2;
+  g.add(glow);
+  return g;
+}
+
+/** Sweeping Arabian golden sand dunes cradling a turquoise Oasis lagoon ringed with date palms. */
+export function buildDesertOasisDunes(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  for (let i = 0; i < 3; i++) {
+    const dune = new THREE.Mesh(CITY_GEO.sphere, mats.sandstoneWarm);
+    const sx = 12 + (i === 1 ? 5 : 0);
+    dune.scale.set(sx, 7.5 + i * 2.2, 15);
+    dune.position.set((i - 1) * 8, -2, (i - 1) * 14);
+    g.add(dune);
+  }
+  const oasis = new THREE.Mesh(CITY_GEO.cyl, mats.shardGlass);
+  oasis.scale.set(6.5, 0.5, 10.5);
+  oasis.position.set(0, -0.2, 0);
+  g.add(oasis);
+  for (let p = 0; p < 4; p++) {
+    const pa = (p * Math.PI) / 2 + 0.4;
+    const palm = buildPalmTree(mats);
+    palm.position.set(Math.cos(pa) * 6.8, -0.2, Math.sin(pa) * 9.5);
+    palm.scale.setScalar(0.95 + (p % 2) * 0.28);
+    g.add(palm);
+  }
+  return g;
+}
+
+// === PARIS EXTRA STRUCTURES & NATURE ===
+
+/** White travertine Sacré-Cœur Basilica crowning Montmartre hill with ovoid domes & bell tower. */
+export function buildSacreCoeur(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const hill = new THREE.Mesh(CITY_GEO.cyl, mats.parkGrass);
+  hill.scale.set(22, 26, 20);
+  hill.position.y = -11;
+  g.add(hill);
+  const body = new THREE.Mesh(CITY_GEO.box, mats.marbleWhite);
+  body.scale.set(20, 14, 16);
+  body.position.y = 8;
+  g.add(body);
+  const mainDome = new THREE.Mesh(CITY_GEO.onionDome, mats.marbleWhite);
+  mainDome.scale.set(5.4, 8.6, 5.4);
+  mainDome.position.y = 14.5;
+  g.add(mainDome);
+  for (const sx of [-7.5, 7.5]) {
+    const sideDome = new THREE.Mesh(CITY_GEO.onionDome, mats.marbleWhite);
+    sideDome.scale.set(2.8, 5.0, 2.8);
+    sideDome.position.set(sx, 14.5, 4.5);
+    g.add(sideDome);
+  }
+  const bellTower = new THREE.Mesh(CITY_GEO.box, mats.marbleWhite);
+  bellTower.scale.set(4.5, 18, 4.5);
+  bellTower.position.set(0, 18, -9.5);
+  g.add(bellTower);
+  const spire = new THREE.Mesh(CITY_GEO.onionDome, mats.marbleWhite);
+  spire.scale.set(2.4, 4.8, 2.4);
+  spire.position.set(0, 26.8, -9.5);
+  g.add(spire);
+  return g;
+}
+
+/** Provence purple Lavender flower terrace lined with Mediterranean cypresses & warm Seine lamps. */
+export function buildLavenderGarden(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const wall = new THREE.Mesh(CITY_GEO.box, mats.parisStone);
+  wall.scale.set(10.5, 24, 34);
+  wall.position.y = -13.2;
+  g.add(wall);
+  const turf = new THREE.Mesh(CITY_GEO.box, mats.parkGrass);
+  turf.scale.set(9.8, 0.8, 33);
+  turf.position.y = -1.0;
+  g.add(turf);
+  for (let r = -1; r <= 1; r++) {
+    const row = new THREE.Mesh(CITY_GEO.box, mats.lavenderPurple);
+    row.scale.set(1.65, 0.95, 29);
+    row.position.set(r * 2.75, -0.35, 0);
+    g.add(row);
+  }
+  for (const cz of [-12, 0, 12]) {
+    const cy = buildCypressTree(mats);
+    cy.position.set(-3.2, -0.5, cz);
+    cy.scale.setScalar(1.05);
+    g.add(cy);
   }
   return g;
 }

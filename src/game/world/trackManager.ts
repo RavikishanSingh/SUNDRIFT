@@ -2,30 +2,41 @@ import * as THREE from 'three';
 import { CONFIG, ObstacleKind, PowerUpType, TrackTheme } from '../types';
 import {
   buildArcDeTriomphe,
+  buildBambooGrove,
   buildBigBen,
+  buildBirchAutumnGrove,
   buildBurjAlArab,
   buildBurjKhalifa,
   buildCentralParkTerrace,
   buildChhatriPavilion,
   buildChryslerTower,
+  buildDesertOasisDunes,
   buildDubaiFrame,
   buildDubaiPalmIsland,
   buildEiffelTower,
   buildEmpireSpire,
+  buildFlatironBuilding,
+  buildGatewayOfIndia,
   buildGherkinTower,
   buildHaussmannBlock,
   buildHawaMahalFacade,
   buildIndiaGate,
+  buildKewConservatoryBank,
+  buildLavenderGarden,
   buildLibertyBeacon,
   buildLondonEye,
   buildLondonTerrace,
   buildLotusTemple,
   buildLouvrePyramid,
+  buildMountFujiHorizon,
+  buildMuseumOfTheFuture,
   buildNeonTower,
   buildNotreDame,
   buildPagoda,
   buildParisPromenade,
   buildQutubMinar,
+  buildSacreCoeur,
+  buildSacredBanyanGrove,
   buildShardTower,
   buildSkyscraper,
   buildSkytree,
@@ -38,6 +49,7 @@ import {
   buildTokyoTower,
   buildToriiGate,
   buildTowerBridge,
+  buildWhiteCliffsHeadland,
   CityMaterials,
 } from './cityProps';
 import {
@@ -962,7 +974,9 @@ export class TrackManager {
     // Elevated Central Park-style waterfront park terraces + Manhattan skyscrapers
     for (const side of [-1, 1]) {
       if ((Math.abs(idx) + (side > 0 ? 1 : 0)) % 2 === 0) {
-        const park = buildCentralParkTerrace(this.cityMats);
+        const park = (Math.abs(idx) % 4 === 0)
+          ? buildBirchAutumnGrove(this.cityMats)
+          : buildCentralParkTerrace(this.cityMats);
         park.position.set(side * 16.5, 0, (Math.random() - 0.5) * 10);
         chunk.scenery.add(park);
       }
@@ -981,7 +995,7 @@ export class TrackManager {
       chunk.scenery.add(far);
     }
 
-    const mod = Math.abs(idx) % 5;
+    const mod = Math.abs(idx) % 6;
     if (mod === 0) {
       const chrysler = buildChryslerTower(this.cityMats);
       chrysler.position.set(-34, 0, -4);
@@ -999,6 +1013,10 @@ export class TrackManager {
       tower.position.set(22, 0, 0);
       tower.rotation.y = Math.PI / 2;
       chunk.scenery.add(tower);
+    } else if (mod === 4) {
+      const flat = buildFlatironBuilding(this.cityMats);
+      flat.position.set(-28, 0, -2);
+      chunk.scenery.add(flat);
     }
   }
 
@@ -1006,7 +1024,9 @@ export class TrackManager {
     // Thames garden embankments with Plane trees + red booths + iconic London architecture
     for (const side of [-1, 1]) {
       if ((Math.abs(idx) + (side > 0 ? 1 : 0)) % 2 === 0) {
-        const bank = buildThamesGardenBank(this.cityMats);
+        const bank = (Math.abs(idx) % 4 === 0)
+          ? buildKewConservatoryBank(this.cityMats)
+          : buildThamesGardenBank(this.cityMats);
         bank.position.set(side * 16.5, 0, 0);
         if (side > 0) bank.rotation.y = Math.PI;
         chunk.scenery.add(bank);
@@ -1022,7 +1042,7 @@ export class TrackManager {
       chunk.scenery.add(far);
     }
 
-    const mod = Math.abs(idx) % 6;
+    const mod = Math.abs(idx) % 7;
     if (mod === 0) {
       const bb = buildBigBen(this.cityMats);
       bb.position.set(-26, 0, -8);
@@ -1044,6 +1064,10 @@ export class TrackManager {
       const gherkin = buildGherkinTower(this.cityMats);
       gherkin.position.set(-34, 0, 2);
       chunk.scenery.add(gherkin);
+    } else if (mod === 5) {
+      const cliffs = buildWhiteCliffsHeadland(this.cityMats);
+      cliffs.position.set(-40, 0, 0);
+      chunk.scenery.add(cliffs);
     } else {
       const stPauls = buildStPaulsDome(this.cityMats);
       stPauls.position.set(32, 0, 0);
@@ -1054,7 +1078,9 @@ export class TrackManager {
   private populateIndiaScenery(chunk: TrackChunk, idx: number): void {
     // Stepped sandstone Yamuna ghats lined with Gulmohar flame trees, arched palms & diya lamps
     for (const side of [-1, 1]) {
-      const ghat = buildSteppedGhatBank(this.cityMats);
+      const ghat = ((Math.abs(idx) + (side > 0 ? 1 : 0)) % 3 === 0)
+        ? buildSacredBanyanGrove(this.cityMats)
+        : buildSteppedGhatBank(this.cityMats);
       ghat.position.set(side * 16.5, 0, (Math.random() - 0.5) * 8);
       if (side > 0) ghat.rotation.y = Math.PI;
       chunk.scenery.add(ghat);
@@ -1064,7 +1090,7 @@ export class TrackManager {
       chunk.scenery.add(pavilion);
     }
 
-    const mod = Math.abs(idx) % 5;
+    const mod = Math.abs(idx) % 6;
     if (mod === 0) {
       const hawa = buildHawaMahalFacade(this.cityMats);
       hawa.position.set(-28, 0, 0);
@@ -1081,6 +1107,10 @@ export class TrackManager {
       const lotus = buildLotusTemple(this.cityMats);
       lotus.position.set(30, 0, -2);
       chunk.scenery.add(lotus);
+    } else if (mod === 4) {
+      const gw = buildGatewayOfIndia(this.cityMats);
+      gw.position.set(28, 0, 0);
+      chunk.scenery.add(gw);
     } else {
       const qutub = buildQutubMinar(this.cityMats);
       qutub.position.set(28, 0, 4);
@@ -1091,7 +1121,9 @@ export class TrackManager {
   private populateTokyoScenery(chunk: TrackChunk, idx: number): void {
     for (const side of [-1, 1]) {
       if ((Math.abs(idx) + (side > 0 ? 1 : 0)) % 2 === 0) {
-        const garden = buildTokyoGardenBank(this.cityMats);
+        const garden = (Math.abs(idx) % 4 === 0)
+          ? buildBambooGrove(this.cityMats)
+          : buildTokyoGardenBank(this.cityMats);
         garden.position.set(side * 16.5, 0, 0);
         chunk.scenery.add(garden);
       }
@@ -1102,7 +1134,7 @@ export class TrackManager {
       }
     }
 
-    const mod = Math.abs(idx) % 4;
+    const mod = Math.abs(idx) % 5;
     if (mod === 0) {
       const tower = buildTokyoTower(this.cityMats);
       tower.position.set(34, 0, -4);
@@ -1115,6 +1147,10 @@ export class TrackManager {
       const torii = buildToriiGate(this.cityMats);
       torii.position.set(22, 0, 0);
       chunk.scenery.add(torii);
+    } else if (mod === 3) {
+      const fuji = buildMountFujiHorizon(this.cityMats);
+      fuji.position.set(-90, -14, -18);
+      chunk.scenery.add(fuji);
     } else {
       const pagoda = buildPagoda(this.cityMats);
       pagoda.position.set(-24, 0, -2);
@@ -1135,7 +1171,7 @@ export class TrackManager {
       }
     }
 
-    const mod = Math.abs(idx) % 4;
+    const mod = Math.abs(idx) % 6;
     if (mod === 0) {
       const burj = buildBurjKhalifa(this.cityMats);
       burj.position.set(40, 0, -4);
@@ -1148,13 +1184,23 @@ export class TrackManager {
       const frame = buildDubaiFrame(this.cityMats);
       frame.position.set(26, 0, 0);
       chunk.scenery.add(frame);
+    } else if (mod === 3) {
+      const museum = buildMuseumOfTheFuture(this.cityMats);
+      museum.position.set(-32, 0, 0);
+      chunk.scenery.add(museum);
+    } else if (mod === 4) {
+      const oasis = buildDesertOasisDunes(this.cityMats);
+      oasis.position.set(46, 0, -4);
+      chunk.scenery.add(oasis);
     }
   }
 
   private populateParisScenery(chunk: TrackChunk, idx: number): void {
     for (const side of [-1, 1]) {
       if ((Math.abs(idx) + (side > 0 ? 1 : 0)) % 2 === 0) {
-        const prom = buildParisPromenade(this.cityMats);
+        const prom = (Math.abs(idx) % 4 === 0)
+          ? buildLavenderGarden(this.cityMats)
+          : buildParisPromenade(this.cityMats);
         prom.position.set(side * 16.5, 0, 0);
         if (side > 0) prom.rotation.y = Math.PI;
         chunk.scenery.add(prom);
@@ -1167,7 +1213,7 @@ export class TrackManager {
       }
     }
 
-    const mod = Math.abs(idx) % 4;
+    const mod = Math.abs(idx) % 5;
     if (mod === 0) {
       const eiffel = buildEiffelTower(this.cityMats);
       eiffel.position.set(-30, 0, -4);
@@ -1180,6 +1226,10 @@ export class TrackManager {
       const louvre = buildLouvrePyramid(this.cityMats);
       louvre.position.set(-28, 0, 0);
       chunk.scenery.add(louvre);
+    } else if (mod === 3) {
+      const sacre = buildSacreCoeur(this.cityMats);
+      sacre.position.set(42, 0, -4);
+      chunk.scenery.add(sacre);
     } else {
       const notre = buildNotreDame(this.cityMats);
       notre.position.set(32, 0, -2);

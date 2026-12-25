@@ -240,11 +240,11 @@ function buildTrackBumpTexture(): THREE.CanvasTexture {
     ctx.fillStyle = '#303030';
     ctx.fillRect(0, y, 512, 6);
   }
-  // Micro-surface pebble grit
-  for (let i = 0; i < 2400; i++) {
-    const v = 104 + Math.floor(Math.random() * 56);
+  // Subtle micro-aggregate asphalt grain (silky architectural concrete feel)
+  for (let i = 0; i < 2000; i++) {
+    const v = 121 + Math.floor(Math.random() * 14);
     ctx.fillStyle = `rgb(${v},${v},${v})`;
-    ctx.fillRect(Math.random() * 512, Math.random() * 512, 2.2, 2.2);
+    ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.3, 1.3);
   }
   return setupTex(c, 1, 3, false);
 }
