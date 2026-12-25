@@ -58,6 +58,9 @@ interface InteriorHandles {
   buttons: ButtonHandle[];
   hudGlassMat: THREE.MeshBasicMaterial;
   shiftLeds: THREE.Mesh[];
+  dialNeedles: THREE.Group[];
+  paddles: THREE.Mesh[];
+  fluxMats: THREE.MeshBasicMaterial[];
   designHalfW: number;
   designHalfH: number;
   accentHex: string;
@@ -807,6 +810,9 @@ export function buildCockpitRig(initialCraft: CraftId, initialLivery: LiveryDef)
     const warnLamps: THREE.Mesh[] = [];
     const shiftLeds: THREE.Mesh[] = [];
     const buttons: ButtonHandle[] = [];
+    const dialNeedles: THREE.Group[] = [];
+    const paddles: THREE.Mesh[] = [];
+    const fluxMats: THREE.MeshBasicMaterial[] = [];
     const pfd = makeLivePfdSurface();
     let miniCanvas: HTMLCanvasElement | undefined;
     let miniCtx: CanvasRenderingContext2D | undefined;
@@ -862,6 +868,28 @@ export function buildCockpitRig(initialCraft: CraftId, initialLivery: LiveryDef)
         const face = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.052, 20)), makeDial(lbl, col));
         face.position.set(dx, dy, -0.792);
         root.add(face);
+        // Live rotating 3D analog needle pivoting around dial center!
+        const needlePivot = new THREE.Group();
+        needlePivot.position.set(dx, dy, -0.786);
+        const needle = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.006, 0.04, 0.004)), hullAccent);
+        needle.position.set(0, 0.017, 0);
+        needlePivot.add(needle);
+        const pin = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.008, 0.008, 0.008, 8)), brushedTitanium);
+        pin.rotation.x = Math.PI / 2;
+        needlePivot.add(pin);
+        root.add(needlePivot);
+        dialNeedles.push(needlePivot);
+      }
+
+      // Red missile flip-guard collar flanking center BOOST button + left avionics switch bank!
+      const guard = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.048, 0.012, 0.022)), hullAccent);
+      guard.position.set(0, -0.442, -0.742);
+      guard.rotation.x = -0.35;
+      root.add(guard);
+      for (let i = 0; i < 4; i++) {
+        const led = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.009, 8, 8)), i % 2 === 0 ? greenGlow : goldGlow);
+        led.position.set(-0.46 + i * 0.026, -0.32, -0.805);
+        root.add(led);
       }
 
       // Classic round military toggles + red safety-guarded BOOST push-cap!
@@ -893,7 +921,9 @@ export function buildCockpitRig(initialCraft: CraftId, initialLivery: LiveryDef)
       const tGrip = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.11, 0.06, 0.065)), alcantaraGrip);
       tGrip.position.set(0, 0.04, 0);
       throttleGroup.add(tGrip);
-      throttleGroup.add(buildPilotHand(-1, 'gripThrottle', greenGlow)).position.set(0, 0.065, 0.01);
+      const valkLeftHand = buildPilotHand(-1, 'gripThrottle', greenGlow);
+      valkLeftHand.position.set(0, 0.065, 0.01);
+      throttleGroup.add(valkLeftHand);
       throttleGroup.position.set(-0.38, -0.44, -0.68);
       root.add(throttleGroup);
 
@@ -1003,10 +1033,27 @@ export function buildCockpitRig(initialCraft: CraftId, initialLivery: LiveryDef)
         grip.position.set(side * 0.148, 0, 0.004);
         grip.rotation.z = side * 0.22;
         steerGroup.add(grip);
+        // Sculpted carbon F1 paddle shifters mounted behind butterfly wheel!
+        const paddle = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.056, 0.072, 0.009)), carbonDashMat);
+        paddle.position.set(side * 0.112, 0.018, -0.028);
+        paddle.rotation.y = side * -0.18;
+        steerGroup.add(paddle);
+        paddles.push(paddle);
         const hnd = buildPilotHand(side as -1 | 1, 'gripVertical', coralGlow);
         hnd.position.set(side * 0.15, -0.008, 0.014);
         hnd.rotation.z = side * 0.22;
         steerGroup.add(hnd);
+      }
+      // Subtle translucent wind-deflector glass lip above nose cowl + glowing aero intakes
+      const lipMat = trackMat(new THREE.MeshBasicMaterial({ color: '#bae6fd', transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }));
+      const windLip = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.46, 0.045)), lipMat);
+      windLip.position.set(0, -0.25, -0.84);
+      windLip.rotation.x = -0.35;
+      root.add(windLip);
+      for (const side of [-1, 1]) {
+        const scoop = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.04, 0.022, 0.24)), coralGlow);
+        scoop.position.set(side * 0.28, -0.42, -1.48);
+        root.add(scoop);
       }
       steerGroup.position.set(0, -0.39, -0.66);
       root.add(steerGroup);
@@ -1094,6 +1141,24 @@ export function buildCockpitRig(initialCraft: CraftId, initialLivery: LiveryDef)
         hnd.position.set(side * 0.16, -0.01, 0.01);
         steerGroup.add(hnd);
       }
+      const fluxMat = trackMat(new THREE.MeshBasicMaterial({ color: '#2be6b5', transparent: true, opacity: 0.42, depthWrite: false }));
+      fluxMats.push(fluxMat);
+      // Translucent magnetic plasma struts softly tethering the floating gyro yoke to the crescent!
+      for (const side of [-1, 1]) {
+        const strut = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.008, 0.016, 0.12, 8)), fluxMat);
+        strut.position.set(side * 0.11, -0.14, -0.02);
+        strut.rotation.z = side * -0.4;
+        steerGroup.add(strut);
+        const rib = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.032, 0.014, 0.22)), champagneGold);
+        rib.position.set(side * 0.56, -0.38, -0.76);
+        rib.rotation.y = side * -0.25;
+        root.add(rib);
+      }
+      // Ambient emerald floating ring compass hugging outer screen rim
+      const compRing = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.24, 0.006, 8, 48, Math.PI * 0.72)), fluxMat);
+      compRing.rotation.z = Math.PI * 0.14;
+      compRing.position.set(0, -0.35, -0.825);
+      root.add(compRing);
       steerGroup.position.set(0, -0.38, -0.68);
       root.add(steerGroup);
 
@@ -1121,6 +1186,11 @@ export function buildCockpitRig(initialCraft: CraftId, initialLivery: LiveryDef)
         const sw = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.06, 0.016, 0.028)), sx < 0 ? goldGlow : cyanGlow);
         sw.position.set(sx, 0.525, -0.72);
         root.add(sw);
+        // Protruding overhead metallic toggle stems!
+        const stem = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.005, 0.005, 0.028, 6)), brushedTitanium);
+        stem.position.set(sx, 0.51, -0.72);
+        stem.rotation.x = 0.25;
+        root.add(stem);
       }
 
       // Rich walnut/mahogany & champagne-gold wide executive bridge deck!
@@ -1181,6 +1251,16 @@ export function buildCockpitRig(initialCraft: CraftId, initialLivery: LiveryDef)
       const qBase = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.16, 0.06, 0.3)), woodTrimMat);
       qBase.position.set(0.45, -0.46, -0.68);
       root.add(qBase);
+      // Machined brass thrust detent notch ticks (IDLE / CRZ / MAX / OD)
+      for (let i = 0; i < 4; i++) {
+        const tick = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.11, 0.008, 0.01)), i === 3 ? magentaGlow : champagneGold);
+        tick.position.set(0.45, -0.428, -0.58 - i * 0.065);
+        root.add(tick);
+      }
+      // Subtle stitched leather coaming lip + far-right executive bridge trim bar
+      const stitchLip = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.58, 0.018, 0.024)), alcantaraGrip);
+      stitchLip.position.set(0, -0.34, -0.785);
+      root.add(stitchLip);
       for (const lx of [-0.032, 0.032]) {
         const st = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.014, 0.075, 0.016)), brushedTitanium);
         st.position.set(lx, 0.036, 0);
@@ -1347,6 +1427,29 @@ export function buildCockpitRig(initialCraft: CraftId, initialLivery: LiveryDef)
         hnd.rotation.z = side * -0.34;
         steerGroup.add(hnd);
       }
+      // Recessed stealth HUD projector lens + angled hexagonal intake vent louvers + trigger pod!
+      const lens = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.045, 0.055, 0.02, 16)), cyanGlow);
+      lens.position.set(0, -0.33, -0.84);
+      root.add(lens);
+      const lensRing = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.052, 0.008, 8, 16)), stealthGoldEdge);
+      lensRing.rotation.x = Math.PI / 2;
+      lensRing.position.set(0, -0.324, -0.84);
+      root.add(lensRing);
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 3; i++) {
+          const vent = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.075, 0.01, 0.02)), i === 1 ? magentaGlow : stealthGoldEdge);
+          vent.position.set(side * 0.56, -0.35 - i * 0.024, -0.79);
+          vent.rotation.y = side * -0.36;
+          root.add(vent);
+        }
+      }
+      // Gold-iridescent visor edge highlight strip along sawtooth bow
+      for (const side of [-1, 1]) {
+        const visor = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.84, 0.012, 0.018)), goldGlow);
+        visor.position.set(side * 0.39, 0.542, -0.808);
+        visor.rotation.z = side * -0.14;
+        root.add(visor);
+      }
       steerGroup.position.set(0, -0.385, -0.66);
       root.add(steerGroup);
     }
@@ -1366,6 +1469,9 @@ export function buildCockpitRig(initialCraft: CraftId, initialLivery: LiveryDef)
       buttons,
       hudGlassMat,
       shiftLeds,
+      dialNeedles,
+      paddles,
+      fluxMats,
       designHalfW,
       designHalfH,
       accentHex,
@@ -1487,6 +1593,27 @@ export function buildCockpitRig(initialCraft: CraftId, initialLivery: LiveryDef)
       for (let i = 0; i < h.shiftLeds.length; i++) {
         h.shiftLeds[i].material = i < lit ? (i >= 6 ? magentaGlow : i >= 3 ? goldGlow : greenGlow) : warnOffMat;
       }
+    }
+
+    // Live animated analog dial needles (Valkyrie KTS / ALT / BST / G-LD)
+    if (h.dialNeedles.length > 0) {
+      const vals = [speedRatio01, Math.min(1, state.distance / 1500), state.boostEnergy01, Math.min(1, Math.abs(steerSmooth))];
+      for (let i = 0; i < h.dialNeedles.length; i++) {
+        const targetAng = Math.PI * 0.72 - (vals[i] ?? 0.3) * Math.PI * 1.44;
+        h.dialNeedles[i].rotation.z = THREE.MathUtils.lerp(h.dialNeedles[i].rotation.z, targetAng, Math.min(1, dt * 8));
+      }
+    }
+
+    // F1 paddle shifter tactile flick on hard steering/boost (Zephyr)
+    if (h.paddles.length === 2) {
+      h.paddles[0].rotation.y = 0.18 + (steerSmooth < -0.25 ? 0.25 : 0);
+      h.paddles[1].rotation.y = -0.18 - (steerSmooth > 0.25 || overdrive ? 0.25 : 0);
+    }
+
+    // Breathing plasma flux struts & compass ring (Solaris)
+    for (const fm of h.fluxMats) {
+      fm.opacity = overdrive ? 0.78 : 0.3 + Math.sin(elapsed * 4.5) * 0.12 + state.boostEnergy01 * 0.2;
+      fm.color.set(overdrive ? '#ff6ec7' : '#2be6b5');
     }
 
     h.hudGlassMat.opacity = overdrive ? 0.13 : sonicZone ? 0.1 : 0.045;
