@@ -2,18 +2,25 @@ import * as THREE from 'three';
 import { CONFIG, ObstacleKind, PowerUpType, TrackTheme } from '../types';
 import {
   buildBigBen,
+  buildCentralParkTerrace,
   buildChhatriPavilion,
+  buildChryslerTower,
   buildEmpireSpire,
+  buildGherkinTower,
+  buildHawaMahalFacade,
   buildIndiaGate,
   buildLibertyBeacon,
   buildLondonEye,
   buildLondonTerrace,
   buildLotusTemple,
-  buildPalmTree,
+  buildQutubMinar,
   buildShardTower,
   buildSkyscraper,
+  buildStPaulsDome,
+  buildSteppedGhatBank,
   buildSuspensionTower,
   buildTajMonument,
+  buildThamesGardenBank,
   buildTowerBridge,
   CityMaterials,
 } from './cityProps';
@@ -24,6 +31,7 @@ import {
   buildBushCluster,
   buildCoastalCliff,
   buildMesaSpire,
+  buildObservatoryTower,
   buildObstacleMesh,
   buildPowerUpMesh,
   buildRampWithDeck,
@@ -829,6 +837,10 @@ export class TrackManager {
       aqueduct.position.set(side * 46, -1, 0);
       aqueduct.rotation.y = Math.PI / 2 + side * 0.14;
       chunk.scenery.add(aqueduct);
+    } else if (idx % 4 === 2) {
+      const obs = buildObservatoryTower(this.mats);
+      obs.position.set(idx % 2 === 0 ? 22 : -22, -0.8, 12);
+      chunk.scenery.add(obs);
     }
 
     // Lush foreground sculpted cliff islands sporting tree groves, bushes, boulders, solar arrays, or wind turbines
@@ -885,28 +897,36 @@ export class TrackManager {
   }
 
   private populateNewYorkScenery(chunk: TrackChunk, idx: number): void {
-    // Manhattan illuminated skyscraper canyon flanking the East River skyway
+    // Elevated Central Park-style waterfront park terraces + Manhattan skyscrapers
     for (const side of [-1, 1]) {
+      if ((Math.abs(idx) + (side > 0 ? 1 : 0)) % 2 === 0) {
+        const park = buildCentralParkTerrace(this.cityMats);
+        park.position.set(side * 16.5, 0, (Math.random() - 0.5) * 10);
+        chunk.scenery.add(park);
+      }
       for (let i = 0; i < 3; i++) {
         const z = (i - 1) * 20 + (Math.random() - 0.5) * 8;
         const w = 8 + Math.random() * 5.5;
         const h = 24 + Math.random() * 34;
         const b = buildSkyscraper(h, w, this.cityMats);
-        b.position.set(side * (24 + Math.random() * 14), 0, z);
+        b.position.set(side * (28 + Math.random() * 14), 0, z);
         chunk.scenery.add(b);
       }
-      // Tall distant skyline wall
       const farW = 10 + Math.random() * 7;
-      const farH = 38 + Math.random() * 32;
+      const farH = 40 + Math.random() * 32;
       const far = buildSkyscraper(farH, farW, this.cityMats);
-      far.position.set(side * (48 + Math.random() * 24), 0, (Math.random() - 0.5) * 44);
+      far.position.set(side * (52 + Math.random() * 24), 0, (Math.random() - 0.5) * 44);
       chunk.scenery.add(far);
     }
 
-    const mod = Math.abs(idx) % 4;
-    if (mod === 1) {
+    const mod = Math.abs(idx) % 5;
+    if (mod === 0) {
+      const chrysler = buildChryslerTower(this.cityMats);
+      chrysler.position.set(-34, 0, -4);
+      chunk.scenery.add(chrysler);
+    } else if (mod === 1) {
       const spire = buildEmpireSpire(this.cityMats);
-      spire.position.set(36, 0, 0);
+      spire.position.set(38, 0, 0);
       chunk.scenery.add(spire);
     } else if (mod === 2) {
       const liberty = buildLibertyBeacon(this.cityMats);
@@ -921,24 +941,29 @@ export class TrackManager {
   }
 
   private populateLondonScenery(chunk: TrackChunk, idx: number): void {
-    // Victorian brick embankments + iconic Thames landmarks
+    // Thames garden embankments with Plane trees + red booths + iconic London architecture
     for (const side of [-1, 1]) {
+      if ((Math.abs(idx) + (side > 0 ? 1 : 0)) % 2 === 0) {
+        const bank = buildThamesGardenBank(this.cityMats);
+        bank.position.set(side * 16.5, 0, 0);
+        if (side > 0) bank.rotation.y = Math.PI;
+        chunk.scenery.add(bank);
+      }
       for (let i = 0; i < 2; i++) {
         const t = buildLondonTerrace(this.cityMats);
-        t.position.set(side * (24 + Math.random() * 10), 0, (i - 0.5) * 28);
+        t.position.set(side * (28 + Math.random() * 10), 0, (i - 0.5) * 28);
         t.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
         chunk.scenery.add(t);
       }
-      // Distant misty cityscape silhouettes
-      const far = buildSkyscraper(20 + Math.random() * 18, 9 + Math.random() * 5, this.cityMats);
-      far.position.set(side * (48 + Math.random() * 22), 0, (Math.random() - 0.5) * 40);
+      const far = buildSkyscraper(20 + Math.random() * 20, 9 + Math.random() * 5, this.cityMats);
+      far.position.set(side * (52 + Math.random() * 22), 0, (Math.random() - 0.5) * 40);
       chunk.scenery.add(far);
     }
 
-    const mod = Math.abs(idx) % 4;
+    const mod = Math.abs(idx) % 6;
     if (mod === 0) {
       const bb = buildBigBen(this.cityMats);
-      bb.position.set(-24, 0, -6);
+      bb.position.set(-26, 0, -8);
       chunk.scenery.add(bb);
     } else if (mod === 1) {
       const eye = buildLondonEye(this.cityMats);
@@ -949,47 +974,55 @@ export class TrackManager {
       const bridge = buildTowerBridge(this.cityMats);
       bridge.position.set(-26, 0, 0);
       chunk.scenery.add(bridge);
-    } else {
+    } else if (mod === 3) {
       const shard = buildShardTower(this.cityMats);
-      shard.position.set(34, 0, -4);
+      shard.position.set(36, 0, -4);
       chunk.scenery.add(shard);
+    } else if (mod === 4) {
+      const gherkin = buildGherkinTower(this.cityMats);
+      gherkin.position.set(-34, 0, 2);
+      chunk.scenery.add(gherkin);
+    } else {
+      const stPauls = buildStPaulsDome(this.cityMats);
+      stPauls.position.set(32, 0, 0);
+      chunk.scenery.add(stPauls);
     }
   }
 
   private populateIndiaScenery(chunk: TrackChunk, idx: number): void {
-    // Palm-lined Yamuna riverbanks + Taj marble dome, India Gate, Chhatri forts & Lotus Temple
+    // Stepped sandstone Yamuna ghats lined with Gulmohar flame trees, arched palms & diya lamps
     for (const side of [-1, 1]) {
-      const z = (Math.random() - 0.5) * 26;
-      const island = buildCoastalCliff(this.mats);
-      island.position.set(side * 15.6, 0, z);
-      island.scale.setScalar(0.95);
-      chunk.scenery.add(island);
-
-      for (let p = 0; p < 2; p++) {
-        const palm = buildPalmTree(this.cityMats);
-        palm.position.set(side * (14.4 + p * 2.1), -0.4, z + (p - 0.5) * 2.8);
-        palm.scale.setScalar(0.92 + Math.random() * 0.25);
-        chunk.scenery.add(palm);
-      }
+      const ghat = buildSteppedGhatBank(this.cityMats);
+      ghat.position.set(side * 16.5, 0, (Math.random() - 0.5) * 8);
+      if (side > 0) ghat.rotation.y = Math.PI;
+      chunk.scenery.add(ghat);
 
       const pavilion = buildChhatriPavilion(this.cityMats);
-      pavilion.position.set(side * (36 + Math.random() * 14), 0, (Math.random() - 0.5) * 32);
+      pavilion.position.set(side * (38 + Math.random() * 14), 0, (Math.random() - 0.5) * 32);
       chunk.scenery.add(pavilion);
     }
 
-    const mod = Math.abs(idx) % 4;
-    if (mod === 1) {
+    const mod = Math.abs(idx) % 5;
+    if (mod === 0) {
+      const hawa = buildHawaMahalFacade(this.cityMats);
+      hawa.position.set(-28, 0, 0);
+      chunk.scenery.add(hawa);
+    } else if (mod === 1) {
       const taj = buildTajMonument(this.cityMats);
-      taj.position.set(34, 0, -4);
+      taj.position.set(38, 0, -4);
       chunk.scenery.add(taj);
     } else if (mod === 2) {
       const gate = buildIndiaGate(this.cityMats);
-      gate.position.set(-26, 0, 0);
+      gate.position.set(-28, 0, 0);
       chunk.scenery.add(gate);
     } else if (mod === 3) {
       const lotus = buildLotusTemple(this.cityMats);
-      lotus.position.set(28, 0, -2);
+      lotus.position.set(30, 0, -2);
       chunk.scenery.add(lotus);
+    } else {
+      const qutub = buildQutubMinar(this.cityMats);
+      qutub.position.set(28, 0, 4);
+      chunk.scenery.add(qutub);
     }
   }
 }

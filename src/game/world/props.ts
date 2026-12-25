@@ -1589,13 +1589,17 @@ const SHARED_GEO = {
   mesaLedge: displaceRockGeo(new THREE.CylinderGeometry(0.88, 0.76, 1, 10, 2), 0.1, 0.42),
   mesaFoam: markShared(new THREE.RingGeometry(1.18, 1.62, 16)),
   mesaTuft: markShared(new THREE.IcosahedronGeometry(0.45, 0)),
-  // Multi-silhouette trees & coastal foliage
-  treeTrunk: markShared(new THREE.CylinderGeometry(0.18, 0.42, 4.2, 6)),
-  pineTier1: markShared(new THREE.ConeGeometry(1.95, 3.4, 7)),
-  pineTier2: markShared(new THREE.ConeGeometry(1.48, 3.0, 7)),
-  pineTier3: markShared(new THREE.ConeGeometry(0.95, 2.4, 6)),
-  canopyPad: markShared(new THREE.IcosahedronGeometry(1.6, 1).scale(1.2, 0.46, 1.05)),
-  bushPuff: markShared(new THREE.IcosahedronGeometry(0.85, 0).scale(1.2, 0.78, 1.1)),
+  // Multi-silhouette branched trees & coastal foliage
+  treeTrunk: markShared(new THREE.CylinderGeometry(0.16, 0.42, 4.4, 7)),
+  treeBranch: markShared(new THREE.CylinderGeometry(0.08, 0.17, 2.4, 6)),
+  rootFlare: markShared(new THREE.ConeGeometry(0.68, 1.35, 6)),
+  leafCluster: displaceRockGeo(new THREE.IcosahedronGeometry(1.05, 1), 0.16),
+  pineTier1: displaceRockGeo(new THREE.ConeGeometry(2.1, 2.9, 8), 0.18),
+  pineTier2: displaceRockGeo(new THREE.ConeGeometry(1.68, 2.6, 8), 0.15),
+  pineTier3: displaceRockGeo(new THREE.ConeGeometry(1.24, 2.3, 7), 0.12),
+  pineTier4: displaceRockGeo(new THREE.ConeGeometry(0.76, 2.0, 6), 0.08),
+  canopyPad: displaceRockGeo(new THREE.IcosahedronGeometry(1.55, 1).scale(1.24, 0.46, 1.08), 0.12),
+  bushPuff: displaceRockGeo(new THREE.IcosahedronGeometry(0.85, 1).scale(1.22, 0.78, 1.1), 0.14),
   boulder: displaceRockGeo(new THREE.DodecahedronGeometry(1.0, 0), 0.18),
   grassBlade: markShared(new THREE.ConeGeometry(0.18, 1.15, 4)),
   // Viaduct piers, sleek lamp posts, coastal cliff islands
@@ -1851,45 +1855,108 @@ export function buildCoastalCliff(mats: SharedMaterials): THREE.Group {
   return g;
 }
 
-/** Multi-silhouette realistic tree: leaning conifer pine OR layered Mediterranean umbrella pine. */
+/** Natural organic trees: branched Broadleaf Oak, 4-tier drooping Spruce, OR branched Umbrella Pine. */
 export function buildRoadsideTree(mats: SharedMaterials): THREE.Group {
   const g = new THREE.Group();
-  const isUmbrella = Math.random() > 0.48;
+  const species = Math.floor(Math.random() * 3);
+
+  // Subtle flared root buttress anchoring tree organically into cliff soil
+  const roots = new THREE.Mesh(SHARED_GEO.rootFlare, mats.barkMat);
+  roots.position.y = 0.45;
+  roots.rotation.y = Math.random() * Math.PI;
+  g.add(roots);
 
   const trunk = new THREE.Mesh(SHARED_GEO.treeTrunk, mats.barkMat);
   trunk.position.y = 2.0;
-  trunk.rotation.z = (Math.random() - 0.5) * 0.18;
-  trunk.rotation.x = (Math.random() - 0.5) * 0.14;
+  trunk.rotation.z = (Math.random() - 0.5) * 0.16;
+  trunk.rotation.x = (Math.random() - 0.5) * 0.12;
   g.add(trunk);
 
-  if (isUmbrella) {
-    // Broad windswept umbrella canopy pads stacked asymmetrically
-    const pads = [
-      [0, 4.6, 0, 1.25, mats.foliagePrimary],
-      [-0.95, 4.05, 0.55, 0.88, mats.foliageSecondary],
-      [0.9, 4.18, -0.45, 0.92, mats.foliagePrimary],
-    ] as const;
-    for (const [x, y, z, s, mat] of pads) {
-      const p = new THREE.Mesh(SHARED_GEO.canopyPad, mat);
-      p.position.set(x, y, z);
-      p.scale.setScalar(s);
-      p.rotation.y = Math.random() * Math.PI;
-      g.add(p);
+  if (species === 0) {
+    // Branched Broadleaf Oak / Banyan with diverging Y-limbs & 7 lush leaf clusters
+    for (let i = 0; i < 3; i++) {
+      const a = (i * Math.PI * 2) / 3 + Math.random() * 0.5;
+      const limb = new THREE.Mesh(SHARED_GEO.treeBranch, mats.barkMat);
+      limb.position.set(Math.cos(a) * 0.58, 3.85, Math.sin(a) * 0.58);
+      limb.rotation.z = -Math.cos(a) * 0.56;
+      limb.rotation.x = Math.sin(a) * 0.56;
+      g.add(limb);
+
+      const leaf = new THREE.Mesh(SHARED_GEO.leafCluster, i === 0 ? mats.foliagePrimary : mats.foliageSecondary);
+      leaf.position.set(Math.cos(a) * 1.15, 4.95 + (i % 2) * 0.35, Math.sin(a) * 1.15);
+      leaf.scale.setScalar(0.95 + Math.random() * 0.35);
+      g.add(leaf);
+    }
+    const crown = new THREE.Mesh(SHARED_GEO.leafCluster, mats.foliagePrimary);
+    crown.position.set(0, 5.85, 0);
+    crown.scale.set(1.38, 1.08, 1.28);
+    g.add(crown);
+    const subA = new THREE.Mesh(SHARED_GEO.leafCluster, mats.foliageSecondary);
+    subA.position.set(-0.55, 5.3, -0.5);
+    subA.scale.setScalar(0.88);
+    g.add(subA);
+  } else if (species === 1) {
+    // Asymmetric 4-tier drooping Coastal Spruce / Alpine Pine
+    const tiers: [THREE.BufferGeometry, number, number, number, THREE.Material][] = [
+      [SHARED_GEO.pineTier1, 3.25, 0.08, 0, mats.foliageSecondary],
+      [SHARED_GEO.pineTier2, 4.65, -0.06, 0.06, mats.foliagePrimary],
+      [SHARED_GEO.pineTier3, 6.0, 0.05, -0.05, mats.foliageSecondary],
+      [SHARED_GEO.pineTier4, 7.25, -0.03, 0.03, mats.foliagePrimary],
+    ];
+    for (const [geo, y, ox, oz, mat] of tiers) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(ox, y, oz);
+      m.rotation.y = Math.random() * Math.PI * 2;
+      m.rotation.z = (Math.random() - 0.5) * 0.09;
+      g.add(m);
     }
   } else {
-    // Three-tier asymmetric coastal conifer pine
-    const t1 = new THREE.Mesh(SHARED_GEO.pineTier1, mats.foliageSecondary);
-    t1.position.set(0.08, 3.6, 0);
-    g.add(t1);
+    // Branched Mediterranean Umbrella Pine with sculpted wide layered canopy pads
+    for (let i = 0; i < 3; i++) {
+      const a = (i * Math.PI * 2) / 3;
+      const limb = new THREE.Mesh(SHARED_GEO.treeBranch, mats.barkMat);
+      limb.position.set(Math.cos(a) * 0.65, 3.7, Math.sin(a) * 0.65);
+      limb.rotation.z = -Math.cos(a) * 0.68;
+      limb.rotation.x = Math.sin(a) * 0.68;
+      g.add(limb);
 
-    const t2 = new THREE.Mesh(SHARED_GEO.pineTier2, mats.foliagePrimary);
-    t2.position.set(-0.08, 5.2, 0.05);
-    g.add(t2);
-
-    const t3 = new THREE.Mesh(SHARED_GEO.pineTier3, mats.foliagePrimary);
-    t3.position.set(0.04, 6.7, -0.04);
-    g.add(t3);
+      const pad = new THREE.Mesh(SHARED_GEO.canopyPad, i % 2 === 0 ? mats.foliagePrimary : mats.foliageSecondary);
+      pad.position.set(Math.cos(a) * 1.15, 4.55 + (i % 2) * 0.25, Math.sin(a) * 1.15);
+      pad.scale.setScalar(0.85 + Math.random() * 0.22);
+      g.add(pad);
+    }
+    const topPad = new THREE.Mesh(SHARED_GEO.canopyPad, mats.foliagePrimary);
+    topPad.position.set(0, 5.2, 0);
+    topPad.scale.set(1.32, 1.05, 1.2);
+    g.add(topPad);
   }
+
+  return g;
+}
+
+/** Sunlit coastal/canyon Solar Observatory tower with white dome & viewing deck balcony. */
+export function buildObservatoryTower(mats: SharedMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 3.2, 6.2, 10), mats.whiteTrim);
+  base.position.y = 2.6;
+  g.add(base);
+
+  const balcony = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.8, 0.45, 12), mats.steelTrim);
+  balcony.position.y = 5.65;
+  g.add(balcony);
+
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(2.35, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), mats.whiteTrim);
+  dome.position.y = 5.85;
+  g.add(dome);
+
+  const slit = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.85, 2.5), mats.barrierDark);
+  slit.position.set(0, 6.9, -0.5);
+  slit.rotation.x = -0.35;
+  g.add(slit);
+
+  const beacon = new THREE.Mesh(SHARED_GEO.beacon, mats.lampGlow);
+  beacon.position.y = 8.45;
+  g.add(beacon);
 
   return g;
 }
