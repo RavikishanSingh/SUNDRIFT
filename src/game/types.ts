@@ -4,7 +4,7 @@ export type GameMode = 'menu' | 'playing' | 'paused' | 'gameover';
 
 export type TrackModeId = 'classic' | 'sunset' | 'zen' | 'newyork' | 'london' | 'india';
 
-export type TrackTheme = 'nature' | 'newyork' | 'london' | 'india';
+export type TrackTheme = 'nature' | 'newyork' | 'london' | 'india' | 'tokyo' | 'dubai' | 'paris';
 
 export type CraftId = 'valkyrie' | 'zephyr' | 'titan';
 
@@ -318,45 +318,45 @@ export const TRACK_MODES: readonly TrackModeDef[] = [
   },
   {
     id: 'classic',
-    name: 'CLASSIC SKYWAY',
-    shortLabel: 'CLASSIC',
-    theme: 'nature',
-    tagline: 'Cycle through all 4 biomes from Canyon Noon to Starlight Dusk.',
-    badge: '4 BIOMES · 1× SCORE',
+    name: 'TOKYO NEON',
+    shortLabel: 'TOKYO',
+    theme: 'tokyo',
+    tagline: 'Tokyo Tower, Skytree spire, five-tier pagodas, torii gates & sakura blooms.',
+    badge: 'JPN · 1× SCORE',
     scoreMul: 1.0,
     startBiomeProgress: 0,
     baseSpeed: 19,
     maxSpeed: 46,
     autoShield: false,
-    gradient: 'linear-gradient(135deg, #2782e3 0%, #6dbef7 50%, #ffbe76 100%)',
+    gradient: 'linear-gradient(135deg, #1b1f4d 0%, #c94b7d 52%, #38e8f5 100%)',
   },
   {
     id: 'sunset',
-    name: 'SUNSET SPRINT',
-    shortLabel: 'SUNSET',
-    theme: 'nature',
-    tagline: 'High-speed golden-hour rush with elevated score rewards.',
-    badge: 'FAST · 1.35× SCORE',
+    name: 'DUBAI GOLD',
+    shortLabel: 'DUBAI',
+    theme: 'dubai',
+    tagline: 'Burj Khalifa, Burj Al Arab sail, golden Dubai Frame & high-speed Marina rush.',
+    badge: 'UAE · FAST 1.35×',
     scoreMul: 1.35,
     startBiomeProgress: 2.05,
     baseSpeed: 22,
     maxSpeed: 50,
     autoShield: false,
-    gradient: 'linear-gradient(135deg, #4b53a8 0%, #d9717c 52%, #ffc46e 100%)',
+    gradient: 'linear-gradient(135deg, #3b2d6b 0%, #d97e4a 52%, #ffd76b 100%)',
   },
   {
     id: 'zen',
-    name: 'ZEN CRUISE',
-    shortLabel: 'ZEN',
-    theme: 'nature',
-    tagline: 'Relaxed scenic tempo with an auto-recharging Aegis Shield.',
-    badge: 'RELAXED · AUTO-SHIELD',
+    name: 'PARIS SEINE',
+    shortLabel: 'PARIS',
+    theme: 'paris',
+    tagline: 'Eiffel Tower, Arc de Triomphe, Louvre pyramid & relaxed auto-shield cruise.',
+    badge: 'FRA · AUTO-SHIELD',
     scoreMul: 0.75,
     startBiomeProgress: 1.0,
     baseSpeed: 17,
     maxSpeed: 31,
     autoShield: true,
-    gradient: 'linear-gradient(135deg, #1e88d6 0%, #20d0c2 60%, #ffe8d6 100%)',
+    gradient: 'linear-gradient(135deg, #2b487a 0%, #c78b8e 54%, #ffe5be 100%)',
   },
 ];
 

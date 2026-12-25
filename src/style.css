@@ -915,6 +915,9 @@ body,
 .biome-chip.ny { background: linear-gradient(135deg, #0d1b3d, #f79d5c); }
 .biome-chip.uk { background: linear-gradient(135deg, #162a52, #e05252); }
 .biome-chip.ind { background: linear-gradient(135deg, #323678, #ff981a); }
+.biome-chip.jpn { background: linear-gradient(135deg, #1b1f4d, #ff4d94); }
+.biome-chip.uae { background: linear-gradient(135deg, #3b2d6b, #f5b942); color: #1c1917; }
+.biome-chip.fra { background: linear-gradient(135deg, #2b487a, #e0a388); }
 .biome-chip.c1 { background: linear-gradient(135deg, #2078de, #dc774b); }
 .biome-chip.c2 { background: linear-gradient(135deg, #1cd1c4, #1a85d6); }
 .biome-chip.c3 { background: linear-gradient(135deg, #d96e7a, #ffc26b); color: #24192a; }

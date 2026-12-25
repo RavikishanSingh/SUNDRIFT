@@ -1,26 +1,42 @@
 import * as THREE from 'three';
 import { CONFIG, ObstacleKind, PowerUpType, TrackTheme } from '../types';
 import {
+  buildArcDeTriomphe,
   buildBigBen,
+  buildBurjAlArab,
+  buildBurjKhalifa,
   buildCentralParkTerrace,
   buildChhatriPavilion,
   buildChryslerTower,
+  buildDubaiFrame,
+  buildDubaiPalmIsland,
+  buildEiffelTower,
   buildEmpireSpire,
   buildGherkinTower,
+  buildHaussmannBlock,
   buildHawaMahalFacade,
   buildIndiaGate,
   buildLibertyBeacon,
   buildLondonEye,
   buildLondonTerrace,
   buildLotusTemple,
+  buildLouvrePyramid,
+  buildNeonTower,
+  buildNotreDame,
+  buildPagoda,
+  buildParisPromenade,
   buildQutubMinar,
   buildShardTower,
   buildSkyscraper,
+  buildSkytree,
   buildStPaulsDome,
   buildSteppedGhatBank,
   buildSuspensionTower,
   buildTajMonument,
   buildThamesGardenBank,
+  buildTokyoGardenBank,
+  buildTokyoTower,
+  buildToriiGate,
   buildTowerBridge,
   CityMaterials,
 } from './cityProps';
@@ -806,6 +822,18 @@ export class TrackManager {
       this.populateIndiaScenery(chunk, idx);
       return;
     }
+    if (this.theme === 'tokyo') {
+      this.populateTokyoScenery(chunk, idx);
+      return;
+    }
+    if (this.theme === 'dubai') {
+      this.populateDubaiScenery(chunk, idx);
+      return;
+    }
+    if (this.theme === 'paris') {
+      this.populateParisScenery(chunk, idx);
+      return;
+    }
 
     // Multi-depth sculpted mesas: midground canyon cliffs + towering distant horizon massifs
     for (let i = 0; i < 4; i++) {
@@ -1023,6 +1051,105 @@ export class TrackManager {
       const qutub = buildQutubMinar(this.cityMats);
       qutub.position.set(28, 0, 4);
       chunk.scenery.add(qutub);
+    }
+  }
+
+  private populateTokyoScenery(chunk: TrackChunk, idx: number): void {
+    for (const side of [-1, 1]) {
+      if ((Math.abs(idx) + (side > 0 ? 1 : 0)) % 2 === 0) {
+        const garden = buildTokyoGardenBank(this.cityMats);
+        garden.position.set(side * 16.5, 0, 0);
+        chunk.scenery.add(garden);
+      }
+      for (let i = 0; i < 3; i++) {
+        const n = buildNeonTower(22 + Math.random() * 34, 8 + Math.random() * 5, this.cityMats);
+        n.position.set(side * (28 + Math.random() * 14), 0, (i - 1) * 20);
+        chunk.scenery.add(n);
+      }
+    }
+
+    const mod = Math.abs(idx) % 4;
+    if (mod === 0) {
+      const tower = buildTokyoTower(this.cityMats);
+      tower.position.set(34, 0, -4);
+      chunk.scenery.add(tower);
+    } else if (mod === 1) {
+      const skytree = buildSkytree(this.cityMats);
+      skytree.position.set(-34, 0, 0);
+      chunk.scenery.add(skytree);
+    } else if (mod === 2) {
+      const torii = buildToriiGate(this.cityMats);
+      torii.position.set(22, 0, 0);
+      chunk.scenery.add(torii);
+    } else {
+      const pagoda = buildPagoda(this.cityMats);
+      pagoda.position.set(-24, 0, -2);
+      chunk.scenery.add(pagoda);
+    }
+  }
+
+  private populateDubaiScenery(chunk: TrackChunk, idx: number): void {
+    for (const side of [-1, 1]) {
+      const island = buildDubaiPalmIsland(this.cityMats);
+      island.position.set(side * 17.5, 0, (Math.random() - 0.5) * 14);
+      chunk.scenery.add(island);
+
+      for (let i = 0; i < 2; i++) {
+        const t = buildSkyscraper(30 + Math.random() * 36, 9 + Math.random() * 5.5, this.cityMats);
+        t.position.set(side * (34 + Math.random() * 18), 0, (i - 0.5) * 28);
+        chunk.scenery.add(t);
+      }
+    }
+
+    const mod = Math.abs(idx) % 4;
+    if (mod === 0) {
+      const burj = buildBurjKhalifa(this.cityMats);
+      burj.position.set(40, 0, -4);
+      chunk.scenery.add(burj);
+    } else if (mod === 1) {
+      const sail = buildBurjAlArab(this.cityMats);
+      sail.position.set(-28, 0, 0);
+      chunk.scenery.add(sail);
+    } else if (mod === 2) {
+      const frame = buildDubaiFrame(this.cityMats);
+      frame.position.set(26, 0, 0);
+      chunk.scenery.add(frame);
+    }
+  }
+
+  private populateParisScenery(chunk: TrackChunk, idx: number): void {
+    for (const side of [-1, 1]) {
+      if ((Math.abs(idx) + (side > 0 ? 1 : 0)) % 2 === 0) {
+        const prom = buildParisPromenade(this.cityMats);
+        prom.position.set(side * 16.5, 0, 0);
+        if (side > 0) prom.rotation.y = Math.PI;
+        chunk.scenery.add(prom);
+      }
+      for (let i = 0; i < 2; i++) {
+        const block = buildHaussmannBlock(this.cityMats);
+        block.position.set(side * (28 + Math.random() * 10), 0, (i - 0.5) * 28);
+        block.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+        chunk.scenery.add(block);
+      }
+    }
+
+    const mod = Math.abs(idx) % 4;
+    if (mod === 0) {
+      const eiffel = buildEiffelTower(this.cityMats);
+      eiffel.position.set(-30, 0, -4);
+      chunk.scenery.add(eiffel);
+    } else if (mod === 1) {
+      const arc = buildArcDeTriomphe(this.cityMats);
+      arc.position.set(26, 0, 0);
+      chunk.scenery.add(arc);
+    } else if (mod === 2) {
+      const louvre = buildLouvrePyramid(this.cityMats);
+      louvre.position.set(-28, 0, 0);
+      chunk.scenery.add(louvre);
+    } else {
+      const notre = buildNotreDame(this.cityMats);
+      notre.position.set(32, 0, -2);
+      chunk.scenery.add(notre);
     }
   }
 }

@@ -37,6 +37,13 @@ export interface CityMaterials {
   barkDark: THREE.MeshStandardMaterial;
   lampWarm: THREE.MeshBasicMaterial;
   cableMat: THREE.LineBasicMaterial;
+  sakuraPink: THREE.MeshStandardMaterial;
+  tokyoCyan: THREE.MeshBasicMaterial;
+  tokyoPink: THREE.MeshBasicMaterial;
+  dubaiGold: THREE.MeshStandardMaterial;
+  burjSilver: THREE.MeshStandardMaterial;
+  eiffelBronze: THREE.MeshStandardMaterial;
+  parisStone: THREE.MeshStandardMaterial;
   foamMat: THREE.MeshBasicMaterial;
   dispose: () => void;
 }
@@ -91,6 +98,19 @@ export function createCityMaterials(tex: GameTextures): CityMaterials {
   const barkDark = new THREE.MeshStandardMaterial({ color: '#4d3627', roughness: 0.94 });
   const lampWarm = new THREE.MeshBasicMaterial({ color: '#ffe299' });
   const cableMat = new THREE.LineBasicMaterial({ color: '#cbd5e1', transparent: true, opacity: 0.78 });
+  const sakuraPink = new THREE.MeshStandardMaterial({ color: '#ff9ec4', flatShading: true, roughness: 0.8 });
+  const tokyoCyan = new THREE.MeshBasicMaterial({ color: '#38e8f5' });
+  const tokyoPink = new THREE.MeshBasicMaterial({ color: '#ff4d94' });
+  const dubaiGold = new THREE.MeshStandardMaterial({ color: '#f5b942', roughness: 0.22, metalness: 0.88 });
+  const burjSilver = new THREE.MeshStandardMaterial({
+    color: '#cce3f5',
+    emissive: '#1e3a5f',
+    emissiveIntensity: 0.16,
+    roughness: 0.18,
+    metalness: 0.86,
+  });
+  const eiffelBronze = new THREE.MeshStandardMaterial({ color: '#6e5847', roughness: 0.56, metalness: 0.62 });
+  const parisStone = new THREE.MeshStandardMaterial({ color: '#e6dccb', roughness: 0.76, metalness: 0.06 });
   const foamMat = new THREE.MeshBasicMaterial({
     color: '#eefcff',
     transparent: true,
@@ -104,7 +124,8 @@ export function createCityMaterials(tex: GameTextures): CityMaterials {
     parkGrass, mapleGreen, mapleAmber, mapleCrimson,
     londonStone, londonSlate, londonBrick, clockMat, shardGlass, eyeSteel, eyePod, redBox, planeLeaf,
     marbleWhite, sandstoneWarm, sandstoneRed, sandstonePink, goldFinial, marigoldGlow, archDark,
-    palmTrunk, palmLeaf, cypressDark, gulmoharRed, barkDark, lampWarm, cableMat, foamMat,
+    palmTrunk, palmLeaf, cypressDark, gulmoharRed, barkDark, lampWarm, cableMat,
+    sakuraPink, tokyoCyan, tokyoPink, dubaiGold, burjSilver, eiffelBronze, parisStone, foamMat,
   ];
   for (const m of all) applyWorldCurve(m);
 
@@ -113,7 +134,8 @@ export function createCityMaterials(tex: GameTextures): CityMaterials {
     parkGrass, mapleGreen, mapleAmber, mapleCrimson,
     londonStone, londonSlate, londonBrick, clockMat, shardGlass, eyeSteel, eyePod, redBox, planeLeaf,
     marbleWhite, sandstoneWarm, sandstoneRed, sandstonePink, goldFinial, marigoldGlow, archDark,
-    palmTrunk, palmLeaf, cypressDark, gulmoharRed, barkDark, lampWarm, cableMat, foamMat,
+    palmTrunk, palmLeaf, cypressDark, gulmoharRed, barkDark, lampWarm, cableMat,
+    sakuraPink, tokyoCyan, tokyoPink, dubaiGold, burjSilver, eiffelBronze, parisStone, foamMat,
     dispose: () => all.forEach((m) => m.dispose()),
   };
 }
@@ -1126,5 +1148,458 @@ export function buildLotusTemple(mats: CityMaterials): THREE.Group {
   inner.scale.setScalar(3.6);
   inner.position.y = 2.0;
   g.add(inner);
+  return g;
+}
+
+// === TOKYO NEON LANDMARKS & SAKURA TREES ===
+
+/** Branched Japanese Cherry Blossom (Sakura) tree in full spring pink bloom. */
+export function buildSakuraTree(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const root = new THREE.Mesh(CITY_GEO.rootFlare, mats.barkDark);
+  root.position.y = 0.38;
+  g.add(root);
+  const trunk = new THREE.Mesh(CITY_GEO.trunk, mats.barkDark);
+  trunk.position.y = 1.9;
+  trunk.rotation.z = (Math.random() - 0.5) * 0.22;
+  g.add(trunk);
+
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI * 2) / 3 + 0.2;
+    const br = new THREE.Mesh(CITY_GEO.branch, mats.barkDark);
+    br.position.set(Math.cos(a) * 0.55, 3.6, Math.sin(a) * 0.55);
+    br.rotation.z = -Math.cos(a) * 0.58;
+    br.rotation.x = Math.sin(a) * 0.58;
+    g.add(br);
+
+    const bloom = new THREE.Mesh(CITY_GEO.leafBlob, mats.sakuraPink);
+    bloom.position.set(Math.cos(a) * 1.15, 4.65 + (i % 2) * 0.3, Math.sin(a) * 1.15);
+    bloom.scale.set(1.18, 0.72, 1.12);
+    g.add(bloom);
+  }
+  const crown = new THREE.Mesh(CITY_GEO.leafBlob, mats.sakuraPink);
+  crown.position.set(0, 5.4, 0);
+  crown.scale.set(1.4, 0.85, 1.3);
+  g.add(crown);
+  return g;
+}
+
+export function buildNeonTower(h: number, w: number, mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(CITY_GEO.box, mats.nyGlass);
+  body.scale.set(w, h + 24, w * 0.92);
+  body.position.y = h * 0.5 - 12;
+  g.add(body);
+
+  // Glowing cyan/pink Shibuya vertical neon billboard strips
+  for (let i = 0; i < 2; i++) {
+    const neon = new THREE.Mesh(CITY_GEO.box, i === 0 ? mats.tokyoCyan : mats.tokyoPink);
+    neon.scale.set(0.55, h * 0.55, w * 0.98);
+    neon.position.set((i === 0 ? -1 : 1) * w * 0.42, h * 0.55, 0);
+    g.add(neon);
+  }
+  const roofBand = new THREE.Mesh(CITY_GEO.box, Math.random() > 0.5 ? mats.tokyoPink : mats.tokyoCyan);
+  roofBand.scale.set(w * 1.04, 0.85, w * 0.98);
+  roofBand.position.y = h + 0.4;
+  g.add(roofBand);
+  return g;
+}
+
+export function buildTokyoTower(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  // Iconic red-and-white banded Eiffel-inspired communications tower
+  const bands: [number, number, number, THREE.Material][] = [
+    [9.2, 6.4, 22, mats.redBox],
+    [6.4, 4.2, 16, mats.marbleWhite],
+    [4.2, 2.5, 14, mats.redBox],
+    [2.5, 1.4, 10, mats.marbleWhite],
+    [1.4, 0.5, 12, mats.redBox],
+  ];
+  let curY = -12;
+  for (const [rb, rt, h, mat] of bands) {
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 4), mat);
+    seg.position.y = curY + h * 0.5;
+    seg.rotation.y = Math.PI / 4;
+    g.add(seg);
+    curY += h;
+  }
+  // Glowing lower & upper observation decks
+  for (const [dy, dw] of [[16, 8.8], [39, 4.8]] as const) {
+    const deck = new THREE.Mesh(CITY_GEO.box, mats.nyDark);
+    deck.scale.set(dw, 2.6, dw);
+    deck.position.y = dy;
+    g.add(deck);
+    const glow = new THREE.Mesh(CITY_GEO.box, mats.torchGlow);
+    glow.scale.set(dw + 0.35, 0.7, dw + 0.35);
+    glow.position.y = dy;
+    g.add(glow);
+  }
+  const tip = new THREE.Mesh(CITY_GEO.sphere, mats.nyBeacon);
+  tip.scale.setScalar(0.65);
+  tip.position.y = curY + 0.8;
+  g.add(tip);
+  return g;
+}
+
+export function buildSkytree(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 8.2, 34, 12), mats.eyeSteel);
+  base.position.y = -3;
+  g.add(base);
+  const mid = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 4.5, 36, 12), mats.eyeSteel);
+  mid.position.y = 32;
+  g.add(mid);
+  const deck1 = new THREE.Mesh(CITY_GEO.cyl, mats.tokyoCyan);
+  deck1.scale.set(4.8, 1.8, 4.8);
+  deck1.position.y = 34;
+  g.add(deck1);
+  const deck2 = new THREE.Mesh(CITY_GEO.cyl, mats.tokyoPink);
+  deck2.scale.set(3.4, 1.4, 3.4);
+  deck2.position.y = 50;
+  g.add(deck2);
+  const needle = new THREE.Mesh(CITY_GEO.cyl, mats.nyChrome);
+  needle.scale.set(0.5, 22, 0.5);
+  needle.position.y = 61;
+  g.add(needle);
+  return g;
+}
+
+export function buildToriiGate(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const deck = new THREE.Mesh(CITY_GEO.box, mats.nyStone);
+  deck.scale.set(14, 24, 12);
+  deck.position.y = -12;
+  g.add(deck);
+
+  for (const sx of [-3.6, 3.6]) {
+    const col = new THREE.Mesh(CITY_GEO.cyl, mats.redBox);
+    col.scale.set(0.58, 11.5, 0.58);
+    col.position.set(sx, 5.5, 0);
+    g.add(col);
+  }
+  const nuki = new THREE.Mesh(CITY_GEO.box, mats.redBox);
+  nuki.scale.set(10.5, 0.9, 0.85);
+  nuki.position.y = 9.0;
+  g.add(nuki);
+  const kasagi = new THREE.Mesh(CITY_GEO.box, mats.redBox);
+  kasagi.scale.set(13.2, 1.25, 1.45);
+  kasagi.position.y = 11.6;
+  g.add(kasagi);
+  const cap = new THREE.Mesh(CITY_GEO.box, mats.nyDark);
+  cap.scale.set(13.8, 0.45, 1.6);
+  cap.position.y = 12.35;
+  g.add(cap);
+
+  g.rotation.y = Math.PI / 2;
+  return g;
+}
+
+export function buildPagoda(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(CITY_GEO.box, mats.nyStone);
+  base.scale.set(12, 24, 12);
+  base.position.y = -12;
+  g.add(base);
+
+  for (let i = 0; i < 5; i++) {
+    const s = 1 - i * 0.12;
+    const y = i * 4.4;
+    const wall = new THREE.Mesh(CITY_GEO.box, mats.redBox);
+    wall.scale.set(7.2 * s, 3.2, 7.2 * s);
+    wall.position.y = y + 1.6;
+    g.add(wall);
+    const eave = new THREE.Mesh(CITY_GEO.cone, mats.nyDark);
+    eave.scale.set(7.4 * s, 2.2, 7.4 * s);
+    eave.position.y = y + 3.8;
+    eave.rotation.y = Math.PI / 4;
+    g.add(eave);
+    const trim = new THREE.Mesh(CITY_GEO.box, mats.lampWarm);
+    trim.scale.set(7.4 * s, 0.25, 7.4 * s);
+    trim.position.y = y + 2.8;
+    g.add(trim);
+  }
+  const spire = new THREE.Mesh(CITY_GEO.cyl, mats.goldFinial);
+  spire.scale.set(0.24, 6.2, 0.24);
+  spire.position.y = 25.0;
+  g.add(spire);
+  return g;
+}
+
+export function buildTokyoGardenBank(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const wall = new THREE.Mesh(CITY_GEO.box, mats.nyStone);
+  wall.scale.set(9.5, 24, 34);
+  wall.position.y = -13.2;
+  g.add(wall);
+  const grass = new THREE.Mesh(CITY_GEO.box, mats.parkGrass);
+  grass.scale.set(8.8, 0.8, 33.2);
+  grass.position.y = -1.0;
+  g.add(grass);
+  for (let i = 0; i < 3; i++) {
+    const s = buildSakuraTree(mats);
+    s.position.set((Math.random() - 0.5) * 3.6, -0.55, (i - 1) * 10.5);
+    s.scale.setScalar(0.95 + Math.random() * 0.25);
+    g.add(s);
+  }
+  return g;
+}
+
+// === DUBAI GOLD LANDMARKS ===
+
+export function buildBurjKhalifa(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  // Soaring stepped spiraling silver-blue mega-tower reaching 98m!
+  const tiers: [number, number, number][] = [
+    [13.5, 28, -4],
+    [10.2, 24, 18],
+    [7.5, 20, 36],
+    [5.2, 18, 52],
+    [3.2, 16, 66],
+    [1.6, 14, 78],
+  ];
+  for (let i = 0; i < tiers.length; i++) {
+    const [r, h, yc] = tiers[i];
+    const seg = new THREE.Mesh(CITY_GEO.cyl, mats.burjSilver);
+    seg.scale.set(r, h, r * 0.88);
+    seg.position.set(i % 2 === 0 ? 0.6 : -0.6, yc, 0);
+    seg.rotation.y = i * 0.7;
+    g.add(seg);
+  }
+  const needle = new THREE.Mesh(CITY_GEO.cyl, mats.nyChrome);
+  needle.scale.set(0.35, 22, 0.35);
+  needle.position.y = 92;
+  g.add(needle);
+  const tip = new THREE.Mesh(CITY_GEO.sphere, mats.torchGlow);
+  tip.scale.setScalar(0.8);
+  tip.position.y = 103.5;
+  g.add(tip);
+  return g;
+}
+
+export function buildBurjAlArab(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const island = new THREE.Mesh(CITY_GEO.cyl, mats.sandstoneWarm);
+  island.scale.set(16, 24, 16);
+  island.position.y = -12;
+  g.add(island);
+
+  // Iconic billowing white sail curved profile
+  const sailShape = new THREE.Shape();
+  sailShape.moveTo(0, 0);
+  sailShape.lineTo(14, 0);
+  sailShape.quadraticCurveTo(21, 22, 6, 48);
+  sailShape.lineTo(0, 50);
+  sailShape.closePath();
+  const sailGeo = new THREE.ExtrudeGeometry(sailShape, { depth: 7.5, bevelEnabled: false });
+  sailGeo.translate(0, 0, -3.75);
+  g.add(new THREE.Mesh(sailGeo, mats.marbleWhite));
+
+  // Diagonal structural exoskeleton mast & sky helipad disc
+  const mast = new THREE.Mesh(CITY_GEO.box, mats.nyChrome);
+  mast.scale.set(1.6, 54, 1.8);
+  mast.position.set(-0.6, 26, 0);
+  g.add(mast);
+  const pad = new THREE.Mesh(CITY_GEO.cyl, mats.dubaiGold);
+  pad.scale.set(3.2, 0.8, 3.2);
+  pad.position.set(11.5, 42.5, 0);
+  g.add(pad);
+
+  const foam = new THREE.Mesh(CITY_GEO.foamRing, mats.foamMat);
+  foam.rotation.x = -Math.PI / 2;
+  foam.scale.setScalar(16.8);
+  foam.position.y = -23.1;
+  g.add(foam);
+  return g;
+}
+
+export function buildDubaiFrame(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const shape = new THREE.Shape();
+  shape.moveTo(-13, -12);
+  shape.lineTo(13, -12);
+  shape.lineTo(13, 44);
+  shape.lineTo(-13, 44);
+  shape.closePath();
+
+  const hole = new THREE.Path();
+  hole.moveTo(-8.8, -12);
+  hole.lineTo(8.8, -12);
+  hole.lineTo(8.8, 39.2);
+  hole.lineTo(-8.8, 39.2);
+  hole.closePath();
+  shape.holes.push(hole);
+
+  const frameGeo = new THREE.ExtrudeGeometry(shape, { depth: 3.4, bevelEnabled: false });
+  frameGeo.translate(0, 0, -1.7);
+  g.add(new THREE.Mesh(frameGeo, mats.dubaiGold));
+  g.rotation.y = Math.PI / 2;
+  return g;
+}
+
+export function buildDubaiPalmIsland(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const sand = new THREE.Mesh(CITY_GEO.cyl, mats.sandstoneWarm);
+  sand.scale.set(8.5, 24, 16);
+  sand.position.y = -12.6;
+  g.add(sand);
+  for (let i = -1; i <= 1; i++) {
+    const palm = buildPalmTree(mats);
+    palm.position.set((i === 0 ? -1.5 : 1.5), -0.45, i * 8.5);
+    palm.scale.setScalar(0.95 + Math.random() * 0.25);
+    g.add(palm);
+  }
+  const foam = new THREE.Mesh(CITY_GEO.foamRing, mats.foamMat);
+  foam.rotation.x = -Math.PI / 2;
+  foam.scale.setScalar(10.5);
+  foam.position.y = -23.1;
+  g.add(foam);
+  return g;
+}
+
+// === PARIS SEINE LANDMARKS ===
+
+export function buildEiffelTower(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  // Iconic four-legged iron-bronze tapering tower with lower arch & 2 viewing decks
+  const tiers: [number, number, number][] = [
+    [13.5, 7.6, 20],
+    [7.6, 3.8, 22],
+    [3.8, 1.3, 28],
+    [1.3, 0.35, 18],
+  ];
+  let curY = -12;
+  for (const [rb, rt, h] of tiers) {
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 4), mats.eiffelBronze);
+    seg.position.y = curY + h * 0.5;
+    seg.rotation.y = Math.PI / 4;
+    g.add(seg);
+    curY += h;
+  }
+  // Golden warm illuminated observation platforms
+  for (const [dy, dw] of [[8, 13.8], [30, 8.2]] as const) {
+    const deck = new THREE.Mesh(CITY_GEO.box, mats.eiffelBronze);
+    deck.scale.set(dw, 2.2, dw);
+    deck.position.y = dy;
+    g.add(deck);
+    const glow = new THREE.Mesh(CITY_GEO.box, mats.lampWarm);
+    glow.scale.set(dw + 0.3, 0.65, dw + 0.3);
+    glow.position.y = dy;
+    g.add(glow);
+  }
+  const beacon = new THREE.Mesh(CITY_GEO.sphere, mats.torchGlow);
+  beacon.scale.setScalar(0.95);
+  beacon.position.y = curY + 0.6;
+  g.add(beacon);
+  return g;
+}
+
+export function buildArcDeTriomphe(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const shape = new THREE.Shape();
+  shape.moveTo(-12, -24);
+  shape.lineTo(12, -24);
+  shape.lineTo(12, 20);
+  shape.lineTo(-12, 20);
+  shape.closePath();
+
+  const hole = new THREE.Path();
+  hole.moveTo(5.0, -24);
+  hole.lineTo(5.0, 5.5);
+  hole.absarc(0, 5.5, 5.0, 0, Math.PI, false);
+  hole.lineTo(-5.0, -24);
+  hole.closePath();
+  shape.holes.push(hole);
+
+  const archGeo = new THREE.ExtrudeGeometry(shape, { depth: 7.4, bevelEnabled: false });
+  archGeo.translate(0, 0, -3.7);
+  g.add(new THREE.Mesh(archGeo, mats.parisStone));
+
+  const attic = new THREE.Mesh(CITY_GEO.box, mats.parisStone);
+  attic.scale.set(25.2, 4.2, 8.2);
+  attic.position.y = 21.8;
+  g.add(attic);
+
+  g.rotation.y = Math.PI / 2;
+  return g;
+}
+
+export function buildLouvrePyramid(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const plaza = new THREE.Mesh(CITY_GEO.box, mats.parisStone);
+  plaza.scale.set(28, 24, 28);
+  plaza.position.y = -12;
+  g.add(plaza);
+
+  const pyr = new THREE.Mesh(new THREE.ConeGeometry(10.5, 13.5, 4), mats.shardGlass);
+  pyr.position.y = 6.75;
+  pyr.rotation.y = Math.PI / 4;
+  g.add(pyr);
+
+  const pool = new THREE.Mesh(CITY_GEO.box, mats.eyePod);
+  pool.scale.set(21, 0.3, 21);
+  pool.position.y = 0.2;
+  g.add(pool);
+  return g;
+}
+
+export function buildNotreDame(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const main = new THREE.Mesh(CITY_GEO.box, mats.parisStone);
+  main.scale.set(19, 24, 26);
+  main.position.y = -4;
+  g.add(main);
+  for (const sx of [-6.4, 6.4]) {
+    const tower = new THREE.Mesh(CITY_GEO.box, mats.parisStone);
+    tower.scale.set(6.2, 22, 7.2);
+    tower.position.set(sx, 18, 9.2);
+    g.add(tower);
+  }
+  const rose = new THREE.Mesh(CITY_GEO.cyl, mats.lampWarm);
+  rose.rotation.x = Math.PI / 2;
+  rose.scale.set(3.2, 0.4, 3.2);
+  rose.position.set(0, 13, 13.1);
+  g.add(rose);
+  return g;
+}
+
+export function buildHaussmannBlock(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const wall = new THREE.Mesh(CITY_GEO.box, mats.parisStone);
+  wall.scale.set(15, 26, 9);
+  wall.position.y = -11;
+  g.add(wall);
+  const roof = new THREE.Mesh(CITY_GEO.box, mats.londonSlate);
+  roof.scale.set(15.6, 3.6, 9.6);
+  roof.position.y = 3.6;
+  g.add(roof);
+  return g;
+}
+
+export function buildParisPromenade(mats: CityMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const wall = new THREE.Mesh(CITY_GEO.box, mats.parisStone);
+  wall.scale.set(9.5, 24, 34);
+  wall.position.y = -13.2;
+  g.add(wall);
+  const lawn = new THREE.Mesh(CITY_GEO.box, mats.parkGrass);
+  lawn.scale.set(8.8, 0.8, 33.2);
+  lawn.position.y = -1.0;
+  g.add(lawn);
+  for (let i = 0; i < 3; i++) {
+    const t = buildLondonPlaneTree(mats);
+    t.position.set((Math.random() - 0.5) * 3.4, -0.55, (i - 1) * 11);
+    t.scale.setScalar(0.9 + Math.random() * 0.25);
+    g.add(t);
+  }
+  for (const lz of [-8, 8]) {
+    const post = new THREE.Mesh(CITY_GEO.cyl, mats.eiffelBronze);
+    post.scale.set(0.12, 3.8, 0.12);
+    post.position.set(-2.6, 1.3, lz);
+    g.add(post);
+    const globe = new THREE.Mesh(CITY_GEO.sphere, mats.lampWarm);
+    globe.scale.setScalar(0.36);
+    globe.position.set(-2.6, 3.4, lz);
+    g.add(globe);
+  }
   return g;
 }
