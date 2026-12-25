@@ -20,6 +20,7 @@ export interface CityMaterials {
   londonStone: THREE.MeshStandardMaterial;
   londonSlate: THREE.MeshStandardMaterial;
   londonBrick: THREE.MeshStandardMaterial;
+  londonFacade: THREE.MeshStandardMaterial;
   clockMat: THREE.MeshBasicMaterial;
   shardGlass: THREE.MeshStandardMaterial;
   eyeSteel: THREE.MeshStandardMaterial;
@@ -37,6 +38,7 @@ export interface CityMaterials {
   palmTrunk: THREE.MeshStandardMaterial;
   palmLeaf: THREE.MeshStandardMaterial;
   cypressDark: THREE.MeshStandardMaterial;
+  cypressCard: THREE.MeshStandardMaterial;
   gulmoharRed: THREE.MeshStandardMaterial;
   gulmoharCard: THREE.MeshStandardMaterial;
   barkDark: THREE.MeshStandardMaterial;
@@ -50,6 +52,8 @@ export interface CityMaterials {
   burjSilver: THREE.MeshStandardMaterial;
   eiffelBronze: THREE.MeshStandardMaterial;
   parisStone: THREE.MeshStandardMaterial;
+  parisFacade: THREE.MeshStandardMaterial;
+  indiaFacade: THREE.MeshStandardMaterial;
   foamMat: THREE.MeshBasicMaterial;
   dispose: () => void;
 }
@@ -57,14 +61,23 @@ export interface CityMaterials {
 export function createCityMaterials(tex: GameTextures): CityMaterials {
   const nyGlass = new THREE.MeshStandardMaterial({
     map: tex.cityWindows,
+    normalMap: tex.cityWindowsNormal,
+    normalScale: new THREE.Vector2(0.7, 0.7),
     emissive: new THREE.Color('#ffd380'),
     emissiveMap: tex.cityWindows,
-    emissiveIntensity: 0.48,
-    roughness: 0.18,
-    metalness: 0.78,
-    envMapIntensity: 1.45,
+    emissiveIntensity: 0.44,
+    roughness: 0.16,
+    metalness: 0.8,
+    envMapIntensity: 1.48,
   });
-  const nyStone = new THREE.MeshStandardMaterial({ color: '#4d5b73', roughness: 0.68, metalness: 0.22 });
+  const nyStone = new THREE.MeshStandardMaterial({
+    color: '#5a6880',
+    map: tex.masonryStone,
+    normalMap: tex.masonryNormal,
+    normalScale: new THREE.Vector2(0.6, 0.6),
+    roughness: 0.68,
+    metalness: 0.18,
+  });
   const nyDark = new THREE.MeshStandardMaterial({ color: '#1f293d', roughness: 0.5, metalness: 0.54 });
   const nyChrome = new THREE.MeshStandardMaterial({ color: '#d8e3f0', roughness: 0.18, metalness: 0.92, envMapIntensity: 1.6 });
   const nyBeacon = new THREE.MeshBasicMaterial({ color: '#ff3b5c' });
@@ -78,9 +91,31 @@ export function createCityMaterials(tex: GameTextures): CityMaterials {
   const mapleAmberCard = new THREE.MeshStandardMaterial({ color: '#f29f3a', map: tex.foliageCard, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.7 });
   const mapleCrimsonCard = new THREE.MeshStandardMaterial({ color: '#e05344', map: tex.foliageCard, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.72 });
 
-  const londonStone = new THREE.MeshStandardMaterial({ color: '#c9b697', roughness: 0.74, metalness: 0.08 });
+  const londonStone = new THREE.MeshStandardMaterial({
+    color: '#d4c2a3',
+    map: tex.masonryStone,
+    normalMap: tex.masonryNormal,
+    normalScale: new THREE.Vector2(0.65, 0.65),
+    roughness: 0.72,
+    metalness: 0.08,
+  });
   const londonSlate = new THREE.MeshStandardMaterial({ color: '#2b405c', roughness: 0.46, metalness: 0.4 });
-  const londonBrick = new THREE.MeshStandardMaterial({ color: '#8f4f47', roughness: 0.86, metalness: 0.05 });
+  const londonBrick = new THREE.MeshStandardMaterial({
+    color: '#9e594f',
+    map: tex.masonryStone,
+    normalMap: tex.masonryNormal,
+    normalScale: new THREE.Vector2(0.7, 0.7),
+    roughness: 0.82,
+    metalness: 0.06,
+  });
+  const londonFacade = new THREE.MeshStandardMaterial({
+    color: '#a8655a',
+    map: tex.heritageFacade,
+    normalMap: tex.heritageNormal,
+    normalScale: new THREE.Vector2(0.78, 0.78),
+    roughness: 0.68,
+    metalness: 0.12,
+  });
   const clockMat = new THREE.MeshBasicMaterial({ map: tex.clockFace });
   const shardGlass = new THREE.MeshStandardMaterial({
     color: '#8cc4e8',
@@ -96,19 +131,79 @@ export function createCityMaterials(tex: GameTextures): CityMaterials {
   const planeLeaf = new THREE.MeshStandardMaterial({ color: '#367d4f', flatShading: true, roughness: 0.85 });
   const planeLeafCard = new THREE.MeshStandardMaterial({ color: '#4ca66c', map: tex.foliageCard, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.74 });
 
-  const marbleWhite = new THREE.MeshStandardMaterial({ color: '#fffbf2', roughness: 0.36, metalness: 0.08 });
-  const sandstoneWarm = new THREE.MeshStandardMaterial({ color: '#dc9367', roughness: 0.78, metalness: 0.06 });
-  const sandstoneRed = new THREE.MeshStandardMaterial({ color: '#b04e40', roughness: 0.8, metalness: 0.06 });
-  const sandstonePink = new THREE.MeshStandardMaterial({ color: '#e38276', roughness: 0.78, metalness: 0.05 });
+  const marbleWhite = new THREE.MeshStandardMaterial({
+    color: '#fffdf8',
+    normalMap: tex.masonryNormal,
+    normalScale: new THREE.Vector2(0.14, 0.14),
+    roughness: 0.3,
+    metalness: 0.08,
+  });
+  const sandstoneWarm = new THREE.MeshStandardMaterial({
+    color: '#e09a6e',
+    map: tex.masonryStone,
+    normalMap: tex.masonryNormal,
+    normalScale: new THREE.Vector2(0.72, 0.72),
+    roughness: 0.76,
+    metalness: 0.06,
+  });
+  const sandstoneRed = new THREE.MeshStandardMaterial({
+    color: '#ba5646',
+    map: tex.masonryStone,
+    normalMap: tex.masonryNormal,
+    normalScale: new THREE.Vector2(0.78, 0.78),
+    roughness: 0.78,
+    metalness: 0.06,
+  });
+  const sandstonePink = new THREE.MeshStandardMaterial({
+    color: '#eb8d80',
+    map: tex.masonryStone,
+    normalMap: tex.masonryNormal,
+    normalScale: new THREE.Vector2(0.72, 0.72),
+    roughness: 0.76,
+    metalness: 0.05,
+  });
+  const indiaFacade = new THREE.MeshStandardMaterial({
+    color: '#cf6b58',
+    map: tex.heritageFacade,
+    normalMap: tex.heritageNormal,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughness: 0.72,
+    metalness: 0.08,
+  });
   const goldFinial = new THREE.MeshStandardMaterial({ color: '#f5b942', roughness: 0.24, metalness: 0.88 });
   const marigoldGlow = new THREE.MeshBasicMaterial({ color: '#ffb32e' });
   const archDark = new THREE.MeshBasicMaterial({ color: '#3b2421' });
-  const palmTrunk = new THREE.MeshStandardMaterial({ color: '#6b4d37', roughness: 0.94 });
-  const palmLeaf = new THREE.MeshStandardMaterial({ color: '#2d8a56', roughness: 0.78, side: THREE.DoubleSide });
+  const palmTrunk = new THREE.MeshStandardMaterial({
+    color: '#825f45',
+    map: tex.barkTex,
+    normalMap: tex.barkNormal,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughness: 0.9,
+  });
+  const palmLeaf = new THREE.MeshStandardMaterial({
+    color: '#46a868',
+    map: tex.palmFrond,
+    alphaTest: 0.4,
+    roughness: 0.7,
+    side: THREE.DoubleSide,
+  });
   const cypressDark = new THREE.MeshStandardMaterial({ color: '#1f5e3e', flatShading: true, roughness: 0.88 });
+  const cypressCard = new THREE.MeshStandardMaterial({
+    color: '#2c7d51',
+    map: tex.foliageCard,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    roughness: 0.74,
+  });
   const gulmoharRed = new THREE.MeshStandardMaterial({ color: '#e65539', flatShading: true, roughness: 0.82 });
   const gulmoharCard = new THREE.MeshStandardMaterial({ color: '#f76445', map: tex.foliageCard, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.7 });
-  const barkDark = new THREE.MeshStandardMaterial({ color: '#4d3627', roughness: 0.94 });
+  const barkDark = new THREE.MeshStandardMaterial({
+    color: '#634634',
+    map: tex.barkTex,
+    normalMap: tex.barkNormal,
+    normalScale: new THREE.Vector2(0.9, 0.9),
+    roughness: 0.92,
+  });
   const lampWarm = new THREE.MeshBasicMaterial({ color: '#ffe299' });
   const cableMat = new THREE.LineBasicMaterial({ color: '#cbd5e1', transparent: true, opacity: 0.78 });
   const sakuraPink = new THREE.MeshStandardMaterial({ color: '#ff9ec4', flatShading: true, roughness: 0.8 });
@@ -125,7 +220,22 @@ export function createCityMaterials(tex: GameTextures): CityMaterials {
     envMapIntensity: 1.65,
   });
   const eiffelBronze = new THREE.MeshStandardMaterial({ color: '#6e5847', roughness: 0.56, metalness: 0.62 });
-  const parisStone = new THREE.MeshStandardMaterial({ color: '#e6dccb', roughness: 0.76, metalness: 0.06 });
+  const parisStone = new THREE.MeshStandardMaterial({
+    color: '#ede3d2',
+    map: tex.masonryStone,
+    normalMap: tex.masonryNormal,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughness: 0.74,
+    metalness: 0.06,
+  });
+  const parisFacade = new THREE.MeshStandardMaterial({
+    color: '#f0e7d8',
+    map: tex.heritageFacade,
+    normalMap: tex.heritageNormal,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughness: 0.68,
+    metalness: 0.08,
+  });
   const foamMat = new THREE.MeshBasicMaterial({
     color: '#eefcff',
     transparent: true,
@@ -137,23 +247,26 @@ export function createCityMaterials(tex: GameTextures): CityMaterials {
   const all = [
     nyGlass, nyStone, nyDark, nyChrome, nyBeacon, libertyCopper, torchGlow,
     parkGrass, mapleGreen, mapleAmber, mapleCrimson,
-    londonStone, londonSlate, londonBrick, clockMat, shardGlass, eyeSteel, eyePod, redBox, planeLeaf,
-    marbleWhite, sandstoneWarm, sandstoneRed, sandstonePink, goldFinial, marigoldGlow, archDark,
-    palmTrunk, palmLeaf, cypressDark, gulmoharRed, barkDark, lampWarm, cableMat,
-    sakuraPink, tokyoCyan, tokyoPink, dubaiGold, burjSilver, eiffelBronze, parisStone, foamMat,
+    londonStone, londonSlate, londonBrick, londonFacade, clockMat, shardGlass, eyeSteel, eyePod, redBox, planeLeaf,
+    marbleWhite, sandstoneWarm, sandstoneRed, sandstonePink, indiaFacade, goldFinial, marigoldGlow, archDark,
+    palmTrunk, cypressDark, gulmoharRed, barkDark, lampWarm, cableMat,
+    sakuraPink, tokyoCyan, tokyoPink, dubaiGold, burjSilver, eiffelBronze, parisStone, parisFacade, foamMat,
   ];
   for (const m of all) applyWorldCurve(m);
-  const windCards = [mapleGreenCard, mapleAmberCard, mapleCrimsonCard, planeLeafCard, gulmoharCard, sakuraCard];
+  const windCards = [
+    mapleGreenCard, mapleAmberCard, mapleCrimsonCard, planeLeafCard,
+    gulmoharCard, sakuraCard, cypressCard, palmLeaf,
+  ];
   for (const m of windCards) applyFoliageWind(m);
   const allWithCards = [...all, ...windCards];
 
   return {
     nyGlass, nyStone, nyDark, nyChrome, nyBeacon, libertyCopper, torchGlow,
     parkGrass, mapleGreen, mapleAmber, mapleCrimson, mapleGreenCard, mapleAmberCard, mapleCrimsonCard,
-    londonStone, londonSlate, londonBrick, clockMat, shardGlass, eyeSteel, eyePod, redBox, planeLeaf, planeLeafCard,
-    marbleWhite, sandstoneWarm, sandstoneRed, sandstonePink, goldFinial, marigoldGlow, archDark,
-    palmTrunk, palmLeaf, cypressDark, gulmoharRed, gulmoharCard, barkDark, lampWarm, cableMat,
-    sakuraPink, sakuraCard, tokyoCyan, tokyoPink, dubaiGold, burjSilver, eiffelBronze, parisStone, foamMat,
+    londonStone, londonSlate, londonBrick, londonFacade, clockMat, shardGlass, eyeSteel, eyePod, redBox, planeLeaf, planeLeafCard,
+    marbleWhite, sandstoneWarm, sandstoneRed, sandstonePink, indiaFacade, goldFinial, marigoldGlow, archDark,
+    palmTrunk, palmLeaf, cypressDark, cypressCard, gulmoharRed, gulmoharCard, barkDark, lampWarm, cableMat,
+    sakuraPink, sakuraCard, tokyoCyan, tokyoPink, dubaiGold, burjSilver, eiffelBronze, parisStone, parisFacade, foamMat,
     dispose: () => allWithCards.forEach((m) => m.dispose()),
   };
 }
@@ -176,25 +289,29 @@ function displaceLeaf<T extends THREE.BufferGeometry>(geo: T, amp: number): T {
   return share(geo);
 }
 
-// Graceful arched drooping palm frond ribbon (ExtrudeGeometry along curve!)
+// Graceful arched drooping palm frond ribbon with exact (0..1) UVs for serrated alpha leaflets!
 function makePalmFrondGeo(): THREE.BufferGeometry {
-  const shape = new THREE.Shape();
-  shape.moveTo(0, 0);
-  shape.quadraticCurveTo(0.42, 1.35, 0.28, 3.0);
-  shape.quadraticCurveTo(0.08, 4.1, 0, 4.75);
-  shape.quadraticCurveTo(-0.08, 4.1, -0.28, 3.0);
-  shape.quadraticCurveTo(-0.42, 1.35, 0, 0);
-  const geo = new THREE.ShapeGeometry(shape, 10);
-  const pos = geo.getAttribute('position') as THREE.BufferAttribute;
-  // Bend gracefully downward along its length like a real coconut palm frond!
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    const t = y / 4.75;
-    const droop = -t * t * 2.35;
-    const z = y * 0.88;
-    const ny = Math.sin(t * 1.4) * 1.05 + droop;
-    pos.setXYZ(i, pos.getX(i), ny, z);
+  const segs = 10;
+  const hw = 0.96;
+  const length = 4.95;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const z = t * length * 0.88;
+    const y = Math.sin(t * 1.4) * 1.15 - t * t * 2.45;
+    positions.push(-hw, y, z, hw, y, z);
+    uvs.push(0, t, 1, t);
+    if (i < segs) {
+      const b = i * 2;
+      indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+    }
   }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
   geo.computeVertexNormals();
   return share(geo);
 }
@@ -395,17 +512,28 @@ export function buildPalmTree(mats: CityMaterials): THREE.Group {
   return g;
 }
 
-/** Slender Mughal Charbagh garden cypress tree flanking Taj Mahal terraces. */
+/** Slender Mughal Charbagh garden cypress built from stacked tapering botanical leaf-card tufts. */
 export function buildCypressTree(mats: CityMaterials): THREE.Group {
   const g = new THREE.Group();
   const stem = new THREE.Mesh(CITY_GEO.cyl, mats.barkDark);
-  stem.scale.set(0.14, 1.4, 0.14);
-  stem.position.y = 0.65;
+  stem.scale.set(0.16, 1.6, 0.16);
+  stem.position.y = 0.72;
   g.add(stem);
 
-  const spire = new THREE.Mesh(CITY_GEO.cypressGeo, mats.cypressDark);
-  spire.position.y = 3.85;
-  g.add(spire);
+  const tiers: [number, number, number][] = [
+    [1.8, 0.62, 1.15],
+    [3.15, 0.56, 1.25],
+    [4.55, 0.44, 1.18],
+    [5.75, 0.3, 0.96],
+  ];
+  for (let i = 0; i < tiers.length; i++) {
+    const [y, sx, sy] = tiers[i];
+    const tuft = new THREE.Mesh(CITY_GEO.leafCardCluster, mats.cypressCard);
+    tuft.position.y = y;
+    tuft.rotation.y = i * 0.75;
+    tuft.scale.set(sx, sy, sx);
+    g.add(tuft);
+  }
   return g;
 }
 
@@ -913,14 +1041,43 @@ export function buildShardTower(mats: CityMaterials): THREE.Group {
 
 export function buildLondonTerrace(mats: CityMaterials): THREE.Group {
   const g = new THREE.Group();
-  const block = new THREE.Mesh(CITY_GEO.box, mats.londonBrick);
-  block.scale.set(14, 26, 8);
-  block.position.y = -11;
+  // Ground-floor stone shopfront podium
+  const base = new THREE.Mesh(CITY_GEO.box, mats.londonStone);
+  base.scale.set(14.3, 14, 8.3);
+  base.position.y = -17;
+  g.add(base);
+  // Brick & tall-window Victorian terrace facade
+  const block = new THREE.Mesh(CITY_GEO.box, mats.londonFacade);
+  block.scale.set(14, 14.5, 8);
+  block.position.y = -2.8;
   g.add(block);
+  // Carved limestone cornice ledge
+  const cornice = new THREE.Mesh(CITY_GEO.box, mats.londonStone);
+  cornice.scale.set(14.9, 0.85, 8.8);
+  cornice.position.y = 4.65;
+  g.add(cornice);
+  // Pitched slate mansard roof
   const roof = new THREE.Mesh(CITY_GEO.box, mats.londonSlate);
-  roof.scale.set(14.8, 3.2, 8.6);
-  roof.position.y = 3.2;
+  roof.scale.set(14.4, 2.8, 8.2);
+  roof.position.y = 6.2;
   g.add(roof);
+  // Twin classic London brick chimney stacks + dormer accents
+  for (const cx of [-4.6, 4.6]) {
+    const chim = new THREE.Mesh(CITY_GEO.box, mats.londonBrick);
+    chim.scale.set(1.5, 2.8, 1.2);
+    chim.position.set(cx, 8.6, -1.8);
+    g.add(chim);
+    const pot = new THREE.Mesh(CITY_GEO.cyl, mats.sandstoneWarm);
+    pot.scale.set(0.28, 0.85, 0.28);
+    pot.position.set(cx, 10.2, -1.8);
+    g.add(pot);
+  }
+  for (const dx of [-3.8, 0, 3.8]) {
+    const dormer = new THREE.Mesh(CITY_GEO.box, mats.londonStone);
+    dormer.scale.set(1.4, 1.35, 0.9);
+    dormer.position.set(dx, 6.2, 4.1);
+    g.add(dormer);
+  }
   return g;
 }
 
@@ -989,16 +1146,34 @@ export function buildTajMonument(mats: CityMaterials): THREE.Group {
     }
   }
 
-  // Flanking red-sandstone Mosque / Jawab wings + Mughal cypress rows!
+  // Flanking red-sandstone Mosque / Jawab wings with carved arches, cornice & pinnacles!
   for (const sz of [-19, 19]) {
-    const mosque = new THREE.Mesh(CITY_GEO.box, mats.sandstoneRed);
-    mosque.scale.set(12, 10, 8);
+    const mosque = new THREE.Mesh(CITY_GEO.box, mats.indiaFacade);
+    mosque.scale.set(12.2, 10.2, 8.2);
     mosque.position.set(-4, 7, sz);
     g.add(mosque);
+    const mTrim = new THREE.Mesh(CITY_GEO.box, mats.marbleWhite);
+    mTrim.scale.set(12.8, 0.9, 8.8);
+    mTrim.position.set(-4, 12.1, sz);
+    g.add(mTrim);
+    const mIwan = new THREE.Mesh(CITY_GEO.box, mats.archDark);
+    mIwan.scale.set(0.4, 6.2, 3.6);
+    mIwan.position.set(-10.1, 6.2, sz);
+    g.add(mIwan);
+    const mIwan2 = new THREE.Mesh(CITY_GEO.box, mats.archDark);
+    mIwan2.scale.set(3.8, 6.2, 0.4);
+    mIwan2.position.set(-4, 6.2, sz > 0 ? sz - 4.1 : sz + 4.1);
+    g.add(mIwan2);
     const mdome = new THREE.Mesh(CITY_GEO.onionDome, mats.marbleWhite);
-    mdome.scale.setScalar(2.4);
-    mdome.position.set(-4, 12, sz);
+    mdome.scale.setScalar(2.5);
+    mdome.position.set(-4, 12.3, sz);
     g.add(mdome);
+    for (const px of [-9.4, 1.4]) {
+      const fin = new THREE.Mesh(CITY_GEO.cyl, mats.marbleWhite);
+      fin.scale.set(0.42, 3.6, 0.42);
+      fin.position.set(px, 13.8, sz);
+      g.add(fin);
+    }
   }
   for (let c = -2; c <= 2; c++) {
     const cy = buildCypressTree(mats);
@@ -1250,18 +1425,40 @@ export function buildSakuraTree(mats: CityMaterials): THREE.Group {
 
 export function buildNeonTower(h: number, w: number, mats: CityMaterials): THREE.Group {
   const g = new THREE.Group();
+  // Ground commercial podium base
+  const podium = new THREE.Mesh(CITY_GEO.box, mats.nyDark);
+  podium.scale.set(w * 1.12, 18, w * 1.06);
+  podium.position.y = -15;
+  g.add(podium);
+
   const body = new THREE.Mesh(CITY_GEO.box, mats.nyGlass);
-  body.scale.set(w, h + 24, w * 0.92);
-  body.position.y = h * 0.5 - 12;
+  body.scale.set(w, h + 18, w * 0.92);
+  body.position.y = h * 0.5 - 9;
   g.add(body);
 
-  // Glowing cyan/pink Shibuya vertical neon billboard strips
+  // Corner structural steel fins + upper setback mechanical penthouse
+  for (const sx of [-1, 1]) {
+    const fin = new THREE.Mesh(CITY_GEO.box, mats.nyDark);
+    fin.scale.set(0.65, h + 16, 0.9);
+    fin.position.set(sx * w * 0.5, h * 0.5 - 8, w * 0.44);
+    g.add(fin);
+  }
+  const pent = new THREE.Mesh(CITY_GEO.box, mats.nyStone);
+  pent.scale.set(w * 0.58, 3.8, w * 0.52);
+  pent.position.y = h + 1.9;
+  g.add(pent);
+
+  // Glowing cyan/pink Shibuya vertical neon billboard fins & horizontal storefront bar
   for (let i = 0; i < 2; i++) {
     const neon = new THREE.Mesh(CITY_GEO.box, i === 0 ? mats.tokyoCyan : mats.tokyoPink);
-    neon.scale.set(0.55, h * 0.55, w * 0.98);
-    neon.position.set((i === 0 ? -1 : 1) * w * 0.42, h * 0.55, 0);
+    neon.scale.set(0.55, h * 0.58, w * 0.98);
+    neon.position.set((i === 0 ? -1 : 1) * w * 0.42, h * 0.54, 0);
     g.add(neon);
   }
+  const bandMid = new THREE.Mesh(CITY_GEO.box, mats.tokyoCyan);
+  bandMid.scale.set(w * 1.06, 0.55, w * 1.0);
+  bandMid.position.y = Math.max(4, h * 0.25);
+  g.add(bandMid);
   const roofBand = new THREE.Mesh(CITY_GEO.box, Math.random() > 0.5 ? mats.tokyoPink : mats.tokyoCyan);
   roofBand.scale.set(w * 1.04, 0.85, w * 0.98);
   roofBand.position.y = h + 0.4;
@@ -1628,14 +1825,37 @@ export function buildNotreDame(mats: CityMaterials): THREE.Group {
 
 export function buildHaussmannBlock(mats: CityMaterials): THREE.Group {
   const g = new THREE.Group();
-  const wall = new THREE.Mesh(CITY_GEO.box, mats.parisStone);
-  wall.scale.set(15, 26, 9);
-  wall.position.y = -11;
+  const base = new THREE.Mesh(CITY_GEO.box, mats.parisStone);
+  base.scale.set(15.2, 14, 9.2);
+  base.position.y = -17;
+  g.add(base);
+  // Classic tall French window facade with wrought-iron balconies
+  const wall = new THREE.Mesh(CITY_GEO.box, mats.parisFacade);
+  wall.scale.set(15, 14.8, 9);
+  wall.position.y = -2.6;
   g.add(wall);
+  // Carved cream limestone cornice belt
+  const cornice = new THREE.Mesh(CITY_GEO.box, mats.parisStone);
+  cornice.scale.set(15.8, 0.95, 9.8);
+  cornice.position.y = 4.9;
+  g.add(cornice);
+  // Slate mansard roof + dormer attic windows + warm terracotta chimneys
   const roof = new THREE.Mesh(CITY_GEO.box, mats.londonSlate);
-  roof.scale.set(15.6, 3.6, 9.6);
-  roof.position.y = 3.6;
+  roof.scale.set(15.2, 3.2, 8.8);
+  roof.position.y = 6.7;
   g.add(roof);
+  for (const dx of [-4.4, -1.5, 1.5, 4.4]) {
+    const dormer = new THREE.Mesh(CITY_GEO.box, mats.parisStone);
+    dormer.scale.set(1.25, 1.45, 0.95);
+    dormer.position.set(dx, 6.75, 4.45);
+    g.add(dormer);
+  }
+  for (const cx of [-5.2, 5.2]) {
+    const chim = new THREE.Mesh(CITY_GEO.box, mats.parisStone);
+    chim.scale.set(1.6, 2.2, 1.2);
+    chim.position.set(cx, 9.2, -2.0);
+    g.add(chim);
+  }
   return g;
 }
 

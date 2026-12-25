@@ -328,9 +328,11 @@ export function createSharedMaterials(tex: GameTextures): SharedMaterials {
     metalness: 0.34,
   });
   const barkMat = new THREE.MeshStandardMaterial({
-    color: '#5b3f2f',
-    flatShading: true,
-    roughness: 0.94,
+    color: '#6e4e3a',
+    map: tex.barkTex,
+    normalMap: tex.barkNormal,
+    normalScale: new THREE.Vector2(0.88, 0.88),
+    roughness: 0.92,
   });
   const cableMat = new THREE.LineBasicMaterial({
     color: '#2c374b',
@@ -2149,22 +2151,22 @@ export function buildRoadsideTree(mats: SharedMaterials): THREE.Group {
     subA.scale.setScalar(0.95);
     g.add(subA);
   } else if (species === 1) {
-    // Asymmetric 4-tier drooping Coastal Spruce / Alpine Pine
-    const tiers: [THREE.BufferGeometry, number, number, number, THREE.Material][] = [
-      [SHARED_GEO.pineTier1, 3.25, 0.08, 0, mats.foliageSecondary],
-      [SHARED_GEO.pineTier2, 4.65, -0.06, 0.06, mats.foliagePrimary],
-      [SHARED_GEO.pineTier3, 6.0, 0.05, -0.05, mats.foliageSecondary],
-      [SHARED_GEO.pineTier4, 7.25, -0.03, 0.03, mats.foliagePrimary],
+    // Layered botanical evergreen Spruce / Alpine Pine using alpha-cutout needle-card whorls
+    const tiers: [number, number, number, THREE.Material][] = [
+      [3.15, 1.48, 0.9, mats.foliageSecondaryCard],
+      [4.5, 1.22, 0.85, mats.foliagePrimaryCard],
+      [5.75, 0.94, 0.82, mats.foliageSecondaryCard],
+      [6.9, 0.66, 0.88, mats.foliagePrimaryCard],
     ];
-    for (const [geo, y, ox, oz, mat] of tiers) {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(ox, y, oz);
+    for (const [y, sxz, sy, mat] of tiers) {
+      const m = new THREE.Mesh(SHARED_GEO.leafCardCluster, mat);
+      m.position.set((Math.random() - 0.5) * 0.14, y, (Math.random() - 0.5) * 0.14);
       m.rotation.y = Math.random() * Math.PI * 2;
-      m.rotation.z = (Math.random() - 0.5) * 0.09;
+      m.scale.set(sxz, sy, sxz);
       g.add(m);
     }
   } else {
-    // Branched Mediterranean Umbrella Pine with sculpted wide layered canopy pads
+    // Branched Mediterranean Umbrella Pine with wide airy botanical leaf-card canopy pads
     for (let i = 0; i < 3; i++) {
       const a = (i * Math.PI * 2) / 3;
       const limb = new THREE.Mesh(SHARED_GEO.treeBranch, mats.barkMat);
@@ -2173,14 +2175,15 @@ export function buildRoadsideTree(mats: SharedMaterials): THREE.Group {
       limb.rotation.x = Math.sin(a) * 0.68;
       g.add(limb);
 
-      const pad = new THREE.Mesh(SHARED_GEO.canopyPad, i % 2 === 0 ? mats.foliagePrimary : mats.foliageSecondary);
-      pad.position.set(Math.cos(a) * 1.15, 4.55 + (i % 2) * 0.25, Math.sin(a) * 1.15);
-      pad.scale.setScalar(0.85 + Math.random() * 0.22);
+      const pad = new THREE.Mesh(SHARED_GEO.leafCardCluster, i % 2 === 0 ? mats.foliagePrimaryCard : mats.foliageSecondaryCard);
+      pad.position.set(Math.cos(a) * 1.18, 4.65 + (i % 2) * 0.25, Math.sin(a) * 1.18);
+      pad.rotation.y = a;
+      pad.scale.set(1.22, 0.52, 1.12);
       g.add(pad);
     }
-    const topPad = new THREE.Mesh(SHARED_GEO.canopyPad, mats.foliagePrimary);
-    topPad.position.set(0, 5.2, 0);
-    topPad.scale.set(1.32, 1.05, 1.2);
+    const topPad = new THREE.Mesh(SHARED_GEO.leafCardCluster, mats.foliagePrimaryCard);
+    topPad.position.set(0, 5.25, 0);
+    topPad.scale.set(1.68, 0.6, 1.56);
     g.add(topPad);
   }
 
@@ -2218,10 +2221,11 @@ export function buildObservatoryTower(mats: SharedMaterials): THREE.Group {
 export function buildBushCluster(mats: SharedMaterials): THREE.Group {
   const g = new THREE.Group();
   for (let i = 0; i < 3; i++) {
-    const b = new THREE.Mesh(SHARED_GEO.bushPuff, i === 1 ? mats.foliagePrimary : mats.foliageSecondary);
-    const s = 0.68 + Math.random() * 0.55;
-    b.scale.setScalar(s);
-    b.position.set((i - 1) * 1.15, 0.25, (Math.random() - 0.5) * 0.9);
+    const b = new THREE.Mesh(SHARED_GEO.leafCardCluster, i === 1 ? mats.foliagePrimaryCard : mats.foliageSecondaryCard);
+    const s = 0.55 + Math.random() * 0.36;
+    b.scale.set(s * 1.1, s * 0.72, s * 1.1);
+    b.rotation.y = Math.random() * Math.PI;
+    b.position.set((i - 1) * 1.05, 0.42, (Math.random() - 0.5) * 0.85);
     g.add(b);
   }
   return g;

@@ -15,8 +15,16 @@ export interface GameTextures {
   aircraftNormal: THREE.CanvasTexture;
   aircraftRoughness: THREE.CanvasTexture;
   foliageCard: THREE.CanvasTexture;
+  palmFrond: THREE.CanvasTexture;
+  barkTex: THREE.CanvasTexture;
+  barkNormal: THREE.CanvasTexture;
+  masonryStone: THREE.CanvasTexture;
+  masonryNormal: THREE.CanvasTexture;
+  heritageFacade: THREE.CanvasTexture;
+  heritageNormal: THREE.CanvasTexture;
   hangarDeck: THREE.CanvasTexture;
   cityWindows: THREE.CanvasTexture;
+  cityWindowsNormal: THREE.CanvasTexture;
   clockFace: THREE.CanvasTexture;
   solarPanel: THREE.CanvasTexture;
   boostPad: THREE.CanvasTexture;
@@ -45,8 +53,16 @@ export function createGameTextures(): GameTextures {
   const aircraftNormal = buildNormalFromCanvas(aircraftBump.image as HTMLCanvasElement, 2.2, 1, 1);
   const aircraftRoughness = buildAircraftRoughnessTexture();
   const foliageCard = buildFoliageCardTexture();
+  const palmFrond = buildPalmFrondTexture();
+  const barkTex = buildBarkTexture();
+  const barkNormal = buildNormalFromCanvas(barkTex.image as HTMLCanvasElement, 3.0, 1, 2);
+  const masonryStone = buildMasonryStoneTexture();
+  const masonryNormal = buildNormalFromCanvas(masonryStone.image as HTMLCanvasElement, 2.8, 2, 2);
+  const heritageFacade = buildHeritageFacadeTexture();
+  const heritageNormal = buildNormalFromCanvas(heritageFacade.image as HTMLCanvasElement, 3.0, 1, 1);
   const hangarDeck = buildHangarDeckTexture();
   const cityWindows = buildCityWindowsTexture();
+  const cityWindowsNormal = buildNormalFromCanvas(cityWindows.image as HTMLCanvasElement, 2.4, 1, 2);
   const clockFace = buildClockFaceTexture();
   const solarPanel = buildSolarPanelTexture();
   const boostPad = buildBoostPadTexture();
@@ -61,7 +77,9 @@ export function createGameTextures(): GameTextures {
   const all = [
     trackDeck, trackBump, trackNormal, trackRoughness, rockStratified, rockBump, rockNormal,
     hullMetal, hullBump, aircraftPanel, aircraftBump, aircraftNormal, aircraftRoughness,
-    foliageCard, hangarDeck, cityWindows, clockFace, solarPanel, boostPad, hazardStripe,
+    foliageCard, palmFrond, barkTex, barkNormal, masonryStone, masonryNormal,
+    heritageFacade, heritageNormal, hangarDeck, cityWindows, cityWindowsNormal,
+    clockFace, solarPanel, boostPad, hazardStripe,
     jumpCue, dodgeCue, duckHeader, duckCurtain, crateFace, rampDeck,
   ];
 
@@ -80,8 +98,16 @@ export function createGameTextures(): GameTextures {
     aircraftNormal,
     aircraftRoughness,
     foliageCard,
+    palmFrond,
+    barkTex,
+    barkNormal,
+    masonryStone,
+    masonryNormal,
+    heritageFacade,
+    heritageNormal,
     hangarDeck,
     cityWindows,
+    cityWindowsNormal,
     clockFace,
     solarPanel,
     boostPad,
@@ -635,20 +661,72 @@ function buildHangarDeckTexture(): THREE.CanvasTexture {
 /** Illuminated glass-office skyscraper window facade texture for New York / London skylines. */
 function buildCityWindowsTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 256;
+  c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#1b263b';
-  ctx.fillRect(0, 0, 256, 512);
+  // Architectural brushed dark anodized curtain-wall framing
+  ctx.fillStyle = '#182235';
+  ctx.fillRect(0, 0, 512, 512);
 
-  for (let y = 10; y < 504; y += 22) {
-    for (let x = 10; x < 246; x += 24) {
+  // Subtle vertical steel structural columns
+  for (let x = 0; x < 512; x += 64) {
+    ctx.fillStyle = '#25334a';
+    ctx.fillRect(x, 0, 8, 512);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(x + 8, 0, 3, 512);
+  }
+
+  // Floor slabs + recessed spandrel glass + office bay suites with soft blinds
+  for (let row = 0; row < 16; row++) {
+    const y = row * 32;
+    const isMech = row === 5 || row === 12;
+    // Spandrel band separating floors
+    ctx.fillStyle = isMech ? '#0f172a' : '#243147';
+    ctx.fillRect(0, y, 512, 10);
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(0, y, 512, 2);
+
+    for (let col = 0; col < 16; col++) {
+      const x = col * 32 + 4;
+      if (isMech) {
+        // Louvered mechanical ventilation floor
+        ctx.fillStyle = '#121b2b';
+        ctx.fillRect(x, y + 12, 24, 17);
+        ctx.fillStyle = '#1e2c42';
+        for (let ly = y + 14; ly < y + 28; ly += 4) ctx.fillRect(x + 1, ly, 22, 1.5);
+        continue;
+      }
+
       const r = Math.random();
-      if (r < 0.28) ctx.fillStyle = '#ffe599';
-      else if (r < 0.44) ctx.fillStyle = '#7dd3fc';
-      else if (r < 0.54) ctx.fillStyle = '#fcd34d';
-      else ctx.fillStyle = '#2d3f5e';
-      ctx.fillRect(x, y, 16, 13);
+      if (r < 0.24) {
+        // Warm illuminated office bay with soft ceiling glow
+        const g = ctx.createLinearGradient(0, y + 11, 0, y + 29);
+        g.addColorStop(0, '#fff2c2');
+        g.addColorStop(1, '#e6b15c');
+        ctx.fillStyle = g;
+      } else if (r < 0.36) {
+        const g = ctx.createLinearGradient(0, y + 11, 0, y + 29);
+        g.addColorStop(0, '#cdeeff');
+        g.addColorStop(1, '#60a5d8');
+        ctx.fillStyle = g;
+      } else if (r < 0.43) {
+        ctx.fillStyle = '#fbd38d';
+      } else {
+        // Sky-reflecting cool architectural glass
+        const g = ctx.createLinearGradient(0, y + 11, 0, y + 29);
+        g.addColorStop(0, '#364d73');
+        g.addColorStop(1, '#1e2d48');
+        ctx.fillStyle = g;
+      }
+      ctx.fillRect(x, y + 11, 24, 18);
+
+      // Subtle half-drawn Venetian blind / mullion line
+      if (Math.random() < 0.45) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
+        ctx.fillRect(x, y + 11, 24, 6);
+      }
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.fillRect(x + 11.5, y + 11, 1.5, 18);
     }
   }
   return setupTex(c, 1, 2, true);
@@ -1267,6 +1345,213 @@ function buildFoliageCardTexture(): THREE.CanvasTexture {
     ctx.lineTo(len * 0.68, 0);
     ctx.stroke();
     ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** Neutral ashlar carved stone masonry texture tinted by marble, limestone, brick, or sandstone. */
+function buildMasonryStoneTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#8d8b86';
+  ctx.fillRect(0, 0, 512, 512);
+
+  const rows = 16;
+  const rowH = 512 / rows;
+  for (let r = 0; r < rows; r++) {
+    const y = r * rowH;
+    const offset = (r % 2) * 32;
+    const cols = 8;
+    const colW = 512 / cols;
+    for (let col = -1; col <= cols; col++) {
+      const x = col * colW + offset;
+      const tone = 198 + Math.floor(Math.random() * 44);
+      const warm = Math.floor(Math.random() * 8) - 4;
+      ctx.fillStyle = `rgb(${Math.min(250, tone + warm)},${tone},${Math.max(170, tone - warm)})`;
+      ctx.fillRect(x + 2, y + 2, colW - 4, rowH - 4);
+      // Soft top-edge bevel highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.2)';
+      ctx.fillRect(x + 2, y + 2, colW - 4, 2);
+      // Bottom crevice shadow
+      ctx.fillStyle = 'rgba(40,36,32,0.16)';
+      ctx.fillRect(x + 2, y + rowH - 4, colW - 4, 2);
+    }
+  }
+
+  // Subtle rain weathering streaks & mineral speckle
+  for (let i = 0; i < 65; i++) {
+    ctx.fillStyle = Math.random() > 0.4 ? 'rgba(55,48,42,0.06)' : 'rgba(255,255,255,0.07)';
+    ctx.fillRect(Math.random() * 512, Math.random() * 200, 3 + Math.random() * 10, 120 + Math.random() * 310);
+  }
+  for (let i = 0; i < 1800; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(45,40,35,0.09)';
+    ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+  }
+  return setupTex(c, 2, 2, true);
+}
+
+/** Architectural heritage facade: arched windows, stone lintels, balconies & cornices (London/Paris/India). */
+function buildHeritageFacadeTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+  // Neutral stone/brick base tinted by material color
+  ctx.fillStyle = '#e8e4dc';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle coursed ashlar lines
+  for (let y = 0; y < 512; y += 16) {
+    ctx.fillStyle = 'rgba(45,40,36,0.08)';
+    ctx.fillRect(0, y, 512, 1.5);
+  }
+
+  const floors = 4;
+  const fh = 512 / floors;
+  for (let f = 0; f < floors; f++) {
+    const fy = f * fh;
+    // Carved horizontal cornice ledge between floors
+    ctx.fillStyle = '#c8c3ba';
+    ctx.fillRect(0, fy, 512, 12);
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fillRect(0, fy + 1, 512, 3);
+    ctx.fillStyle = 'rgba(25,20,18,0.28)';
+    ctx.fillRect(0, fy + 10, 512, 5);
+
+    const bays = 4;
+    const bw = 512 / bays;
+    for (let b = 0; b < bays; b++) {
+      const cx = b * bw + bw * 0.5;
+      const wy = fy + 28;
+      const ww = 54;
+      const wh = 76;
+
+      // Recessed stone arch surround / lintel
+      ctx.fillStyle = 'rgba(40,34,28,0.28)';
+      ctx.beginPath();
+      ctx.moveTo(cx - ww * 0.5 - 6, wy + wh + 4);
+      ctx.lineTo(cx - ww * 0.5 - 6, wy + 22);
+      ctx.arc(cx, wy + 22, ww * 0.5 + 6, Math.PI, 0, false);
+      ctx.lineTo(cx + ww * 0.5 + 6, wy + wh + 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Window glass pane (mix of warm lit rooms & cool dark panes)
+      const lit = Math.random() < 0.34;
+      const g = ctx.createLinearGradient(0, wy, 0, wy + wh);
+      if (lit) {
+        g.addColorStop(0, '#fff0b8');
+        g.addColorStop(1, '#d89b44');
+      } else {
+        g.addColorStop(0, '#2a3b57');
+        g.addColorStop(1, '#121c2e');
+      }
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(cx - ww * 0.5, wy + wh);
+      ctx.lineTo(cx - ww * 0.5, wy + 22);
+      ctx.arc(cx, wy + 22, ww * 0.5, Math.PI, 0, false);
+      ctx.lineTo(cx + ww * 0.5, wy + wh);
+      ctx.closePath();
+      ctx.fill();
+
+      // Cross mullions & stone sill
+      ctx.fillStyle = 'rgba(245,242,235,0.72)';
+      ctx.fillRect(cx - 1.5, wy + 2, 3, wh - 2);
+      ctx.fillRect(cx - ww * 0.5, wy + 40, ww, 3);
+      ctx.fillStyle = '#cfcbc2';
+      ctx.fillRect(cx - ww * 0.5 - 8, wy + wh, ww + 16, 7);
+
+      // Wrought-iron balcony railing across middle floors
+      if (f === 1 || f === 2) {
+        ctx.strokeStyle = '#1e2430';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(cx - ww * 0.5 - 4, wy + wh - 18, ww + 8, 18);
+        for (let rx = cx - ww * 0.5 + 4; rx < cx + ww * 0.5; rx += 9) {
+          ctx.beginPath();
+          ctx.moveTo(rx, wy + wh - 18);
+          ctx.lineTo(rx, wy + wh);
+          ctx.stroke();
+        }
+      }
+    }
+  }
+  return setupTex(c, 1, 1, true);
+}
+
+/** Deep furrowed vertical tree bark texture (tinted by barkDark/barkMat/palmTrunk). */
+function buildBarkTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#b4aba2';
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let x = 0; x < 256; x += 10) {
+    const furrow = 75 + Math.floor(Math.random() * 65);
+    ctx.fillStyle = `rgb(${furrow},${furrow - 4},${furrow - 10})`;
+    ctx.fillRect(x, 0, 4 + Math.random() * 4, 256);
+    ctx.fillStyle = 'rgba(255,250,240,0.22)';
+    ctx.fillRect(x + 5, 0, 2, 256);
+  }
+  // Horizontal bark cracks & palm growth rings
+  for (let i = 0; i < 45; i++) {
+    ctx.fillStyle = 'rgba(40,32,26,0.22)';
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 18 + Math.random() * 28, 3);
+  }
+  return setupTex(c, 1, 2, true);
+}
+
+/** Airy alpha-cutout pinnate feather palm frond texture with central spine & ~34 leaflets. */
+function buildPalmFrondTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, 256, 512);
+
+  // Central woody sunlit rachis stem running bottom -> tip
+  const stemGrad = ctx.createLinearGradient(128, 512, 128, 12);
+  stemGrad.addColorStop(0, '#5a6e38');
+  stemGrad.addColorStop(1, '#98ba5a');
+  ctx.strokeStyle = stemGrad;
+  ctx.lineWidth = 9;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(128, 510);
+  ctx.lineTo(128, 18);
+  ctx.stroke();
+
+  // Individual feathered pinnate leaflets tapering gracefully near base & apex
+  const pairs = 20;
+  for (let i = 0; i < pairs; i++) {
+    const t = i / (pairs - 1);
+    const y = 478 - t * 448;
+    const taper = Math.sin(t * Math.PI * 0.92 + 0.14);
+    const len = 34 + taper * 90;
+    const wid = 8 + taper * 6;
+    for (const side of [-1, 1]) {
+      const shade = 135 + Math.round(t * 72) + (i % 2) * 14;
+      const g = ctx.createLinearGradient(128, y, 128 + side * len, y - 22);
+      g.addColorStop(0, `rgb(${Math.round(shade * 0.72)},${shade},${Math.round(shade * 0.56)})`);
+      g.addColorStop(1, `rgb(${Math.round(shade * 0.88)},${Math.min(255, shade + 24)},${Math.round(shade * 0.62)})`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(128, y + 4);
+      ctx.quadraticCurveTo(128 + side * len * 0.52, y - wid * 1.4, 128 + side * len, y - 22 - t * 10);
+      ctx.quadraticCurveTo(128 + side * len * 0.45, y + wid * 0.6, 128, y - 3);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
 
   const tex = new THREE.CanvasTexture(c);
