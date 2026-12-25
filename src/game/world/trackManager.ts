@@ -128,6 +128,10 @@ export class TrackManager {
 
   public update(playerZ: number, elapsed: number, isTitleAutopilot: boolean): void {
     const recycleThreshold = playerZ + CONFIG.CHUNK_LENGTH * (CONFIG.VISIBLE_BEHIND + 0.65);
+    // Scroll holographic downward-chevron scan curtains across all Solar Truss Gates in unison
+    if (this.mats.duckCurtain.map) {
+      this.mats.duckCurtain.map.offset.y = (elapsed * 0.9) % 1;
+    }
 
     for (const chunk of this.chunks) {
       const chunkStartZ = -chunk.index * CONFIG.CHUNK_LENGTH;
@@ -231,15 +235,6 @@ export class TrackManager {
           obj.material.dispose();
         }
       });
-    }
-    for (const o of chunk.obstacles) {
-      if (o.kind === 'archHigh') {
-        o.mesh.traverse((obj) => {
-          if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshBasicMaterial && obj.material !== this.mats.archBeam) {
-            obj.material.dispose();
-          }
-        });
-      }
     }
     const disposeTree = (root: THREE.Object3D): void => {
       root.traverse((obj) => {

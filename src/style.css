@@ -836,52 +836,148 @@ body,
   margin-top: 18px;
 }
 
+.guide-card {
+  width: min(980px, 95vw);
+  padding: 20px 22px 18px;
+}
+.guide-header {
+  margin-bottom: 12px;
+}
 .guide-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  gap: 11px;
 }
 .guide-box {
-  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-top: 3px solid var(--card-accent, #94a3b8);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.guide-head {
+.guide-box:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.34);
+  border-color: var(--card-accent, rgba(255, 255, 255, 0.28));
+}
+.guide-box.accent-jump { --card-accent: #fb923c; }
+.guide-box.accent-dodge { --card-accent: #ef4444; }
+.guide-box.accent-duck { --card-accent: #22d3ee; }
+.guide-box.accent-choice { --card-accent: #ec4899; }
+.guide-box.accent-track { --card-accent: #f43f5e; }
+.guide-box.accent-smash { --card-accent: #fbbf24; }
+
+.guide-diorama {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 280 / 96;
+  background: #0f172a;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.guide-diorama svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.guide-diorama .guide-tag {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+.guide-body {
+  padding: 9px 11px 10px;
+}
+.guide-title-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 6px;
-}
-.obs-icon {
-  width: 34px;
-  height: 34px;
-}
-.guide-box h3 {
-  font-family: var(--font-display);
-  font-size: 0.92rem;
+  gap: 6px;
   margin-bottom: 4px;
 }
-.guide-box p {
-  font-size: 0.75rem;
-  line-height: 1.38;
+.guide-body h3 {
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #fff;
+}
+.guide-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  font-size: 0.62rem;
   color: var(--text-soft);
+}
+.guide-keys kbd {
+  padding: 1px 5px;
+  font-size: 0.58rem;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.12);
+}
+.guide-body p {
+  font-size: 0.72rem;
+  line-height: 1.36;
+  color: var(--text-soft);
+}
+.guide-body p strong {
+  color: #fff;
 }
 .guide-tag {
   display: inline-block;
-  padding: 2px 9px;
+  padding: 3px 9px;
   border-radius: 999px;
-  font-size: 0.6rem;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 0.58rem;
+  font-weight: 900;
   letter-spacing: 0.1em;
   color: #fff;
 }
-.guide-tag.jump { background: #ef4444; }
-.guide-tag.dodge { background: #64748b; }
-.guide-tag.duck { background: #0891b2; }
-.guide-tag.choice { background: #db2777; }
-.guide-tag.track { background: #e11d48; }
-.guide-tag.smash { background: #d97706; }
+.guide-tag.jump { background: linear-gradient(135deg, #f97316, #ea580c); }
+.guide-tag.dodge { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+.guide-tag.duck { background: linear-gradient(135deg, #06b6d4, #0e7490); }
+.guide-tag.choice { background: linear-gradient(135deg, #ec4899, #be185d); }
+.guide-tag.track { background: linear-gradient(135deg, #f43f5e, #be123c); }
+.guide-tag.smash { background: linear-gradient(135deg, #f59e0b, #b45309); color: #fffbeb; }
+
+.guide-legend-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.legend-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 0.68rem;
+  color: var(--text-soft);
+}
+.legend-chip svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.legend-chip strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.66rem;
+  color: #fff;
+  letter-spacing: 0.03em;
+}
+.guide-card .page-footer-cta {
+  margin-top: 14px;
+}
 
 .settings-split {
   display: grid;
@@ -1574,6 +1670,8 @@ kbd {
     flex-shrink: 0;
   }
   .page-card { padding: 18px 14px; border-radius: 22px; }
+  .guide-card { width: min(980px, 95vw); padding: 14px 12px 14px; }
+  .guide-legend-strip { grid-template-columns: repeat(2, 1fr); gap: 6px; }
   .tracks-grid,
   .guide-grid,
   .challenges-row,

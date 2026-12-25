@@ -11,6 +11,10 @@ export interface GameTextures {
   solarPanel: THREE.CanvasTexture;
   boostPad: THREE.CanvasTexture;
   hazardStripe: THREE.CanvasTexture;
+  jumpCue: THREE.CanvasTexture;
+  dodgeCue: THREE.CanvasTexture;
+  duckHeader: THREE.CanvasTexture;
+  duckCurtain: THREE.CanvasTexture;
   crateFace: THREE.CanvasTexture;
   rampDeck: THREE.CanvasTexture;
   dispose: () => void;
@@ -27,12 +31,17 @@ export function createGameTextures(): GameTextures {
   const solarPanel = buildSolarPanelTexture();
   const boostPad = buildBoostPadTexture();
   const hazardStripe = buildHazardStripeTexture();
+  const jumpCue = buildJumpCueTexture();
+  const dodgeCue = buildDodgeCueTexture();
+  const duckHeader = buildDuckHeaderTexture();
+  const duckCurtain = buildDuckCurtainTexture();
   const crateFace = buildCrateTexture();
   const rampDeck = buildRampTexture();
 
   const all = [
     trackDeck, trackBump, trackRoughness, rockStratified, rockBump,
-    hullMetal, hullBump, solarPanel, boostPad, hazardStripe, crateFace, rampDeck,
+    hullMetal, hullBump, solarPanel, boostPad, hazardStripe,
+    jumpCue, dodgeCue, duckHeader, duckCurtain, crateFace, rampDeck,
   ];
 
   return {
@@ -46,6 +55,10 @@ export function createGameTextures(): GameTextures {
     solarPanel,
     boostPad,
     hazardStripe,
+    jumpCue,
+    dodgeCue,
+    duckHeader,
+    duckCurtain,
     crateFace,
     rampDeck,
     dispose: () => all.forEach((t) => t.dispose()),
@@ -409,6 +422,232 @@ function buildHazardStripeTexture(): THREE.CanvasTexture {
   return setupTex(c, 2, 1, true);
 }
 
+/** High-contrast amber caution plate with crisp upward ▲▲▲ JUMP chevrons for Jersey Barriers. */
+function buildJumpCueTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+
+  const grad = ctx.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, '#ff981a');
+  grad.addColorStop(0.5, '#ea580c');
+  grad.addColorStop(1, '#c2410c');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 128);
+
+  // Dark steel border rails
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(0, 0, 512, 14);
+  ctx.fillRect(0, 114, 512, 14);
+
+  // Three bold upward white-gold chevron arrows signaling JUMP OVER
+  for (const cx of [104, 256, 408]) {
+    ctx.strokeStyle = '#431407';
+    ctx.lineWidth = 24;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - 46, 86);
+    ctx.lineTo(cx, 38);
+    ctx.lineTo(cx + 46, 86);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#fff9db';
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.moveTo(cx - 46, 86);
+    ctx.lineTo(cx, 38);
+    ctx.lineTo(cx + 46, 86);
+    ctx.stroke();
+  }
+
+  return setupTex(c, 1, 1, true);
+}
+
+/** Crimson-slate hazard panel with outward ◀ ▶ DODGE lane-switch arrows for Blast Gantries. */
+function buildDodgeCueTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Diagonal crimson caution stripes along top & bottom bands
+  ctx.fillStyle = '#ef4444';
+  for (let x = -128; x < 640; x += 64) {
+    ctx.beginPath();
+    ctx.moveTo(x, 60);
+    ctx.lineTo(x + 34, 60);
+    ctx.lineTo(x + 70, 0);
+    ctx.lineTo(x + 36, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(x, 256);
+    ctx.lineTo(x + 34, 256);
+    ctx.lineTo(x + 70, 196);
+    ctx.lineTo(x + 36, 196);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Center high-contrast slate band
+  ctx.fillStyle = '#b91c1c';
+  ctx.fillRect(0, 62, 512, 132);
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 72, 512, 112);
+
+  // Outward twin arrows (◀  |  ▶) clearly signaling SWITCH LANES
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // Left double chevron
+  for (const ox of [158, 96]) {
+    ctx.strokeStyle = ox === 96 ? '#fef08a' : '#fca5a5';
+    ctx.lineWidth = 22;
+    ctx.beginPath();
+    ctx.moveTo(ox + 26, 94);
+    ctx.lineTo(ox - 16, 128);
+    ctx.lineTo(ox + 26, 162);
+    ctx.stroke();
+  }
+  // Right double chevron
+  for (const ox of [354, 416]) {
+    ctx.strokeStyle = ox === 416 ? '#fef08a' : '#fca5a5';
+    ctx.lineWidth = 22;
+    ctx.beginPath();
+    ctx.moveTo(ox - 26, 94);
+    ctx.lineTo(ox + 16, 128);
+    ctx.lineTo(ox - 26, 162);
+    ctx.stroke();
+  }
+
+  // Bold center stop diamond / X bar
+  ctx.strokeStyle = '#ef4444';
+  ctx.lineWidth = 18;
+  ctx.beginPath();
+  ctx.moveTo(228, 100);
+  ctx.lineTo(284, 156);
+  ctx.moveTo(284, 100);
+  ctx.lineTo(228, 156);
+  ctx.stroke();
+
+  // Rivets on top/bottom dividers
+  ctx.fillStyle = '#cbd5e1';
+  for (let x = 28; x < 512; x += 64) {
+    ctx.beginPath();
+    ctx.arc(x, 67, 4, 0, Math.PI * 2);
+    ctx.arc(x, 189, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  return setupTex(c, 1, 1, true);
+}
+
+/** Teal industrial overhead gantry plate with bright cyan downward ▼▼▼ DUCK chevrons. */
+function buildDuckHeaderTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, '#0f172a');
+  grad.addColorStop(0.5, '#0e3f54');
+  grad.addColorStop(1, '#0891b2');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Diagonal warning teal/white upper cornice stripe
+  ctx.fillStyle = '#22d3ee';
+  for (let x = -64; x < 576; x += 64) {
+    ctx.beginPath();
+    ctx.moveTo(x, 38);
+    ctx.lineTo(x + 28, 38);
+    ctx.lineTo(x + 56, 0);
+    ctx.lineTo(x + 28, 0);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 38, 512, 10);
+  ctx.fillStyle = '#67e8f9';
+  ctx.fillRect(0, 232, 512, 24);
+
+  // Three huge bright downward chevrons signaling DUCK UNDER
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const cx of [108, 256, 404]) {
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.35)';
+    ctx.lineWidth = 34;
+    ctx.beginPath();
+    ctx.moveTo(cx - 46, 98);
+    ctx.lineTo(cx, 152);
+    ctx.lineTo(cx + 46, 98);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ecfeff';
+    ctx.lineWidth = 18;
+    ctx.beginPath();
+    ctx.moveTo(cx - 46, 98);
+    ctx.lineTo(cx, 152);
+    ctx.lineTo(cx + 46, 98);
+    ctx.stroke();
+
+    // Lower smaller echo chevron
+    ctx.strokeStyle = '#67e8f9';
+    ctx.lineWidth = 11;
+    ctx.beginPath();
+    ctx.moveTo(cx - 28, 168);
+    ctx.lineTo(cx, 200);
+    ctx.lineTo(cx + 28, 168);
+    ctx.stroke();
+  }
+
+  return setupTex(c, 1, 1, true);
+}
+
+/** Translucent holographic downward-chevron scan curtain for Solar Truss Gates (scrolls downward!). */
+function buildDuckCurtainTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+
+  ctx.clearRect(0, 0, 256, 128);
+
+  const glow = ctx.createLinearGradient(0, 0, 0, 128);
+  glow.addColorStop(0, 'rgba(45, 242, 224, 0.72)');
+  glow.addColorStop(0.55, 'rgba(6, 182, 212, 0.36)');
+  glow.addColorStop(1, 'rgba(6, 182, 212, 0.12)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 256, 128);
+
+  ctx.strokeStyle = 'rgba(236, 254, 255, 0.92)';
+  ctx.lineWidth = 10;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const cx of [48, 128, 208]) {
+    ctx.beginPath();
+    ctx.moveTo(cx - 20, 22);
+    ctx.lineTo(cx, 48);
+    ctx.lineTo(cx + 20, 22);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx - 20, 78);
+    ctx.lineTo(cx, 104);
+    ctx.lineTo(cx + 20, 78);
+    ctx.stroke();
+  }
+
+  return setupTex(c, 1, 1, true);
+}
+
 /** Armored glowing energy supply crate face. */
 function buildCrateTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -417,20 +656,20 @@ function buildCrateTexture(): THREE.CanvasTexture {
   const ctx = c.getContext('2d')!;
 
   const grad = ctx.createLinearGradient(0, 0, 256, 256);
-  grad.addColorStop(0, '#f7a538');
-  grad.addColorStop(1, '#d9761c');
+  grad.addColorStop(0, '#fbbf24');
+  grad.addColorStop(1, '#d97706');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 256);
 
   // Ribbed reinforcement slats
-  ctx.fillStyle = 'rgba(92, 38, 6, 0.25)';
+  ctx.fillStyle = 'rgba(92, 38, 6, 0.28)';
   for (let y = 36; y < 256; y += 36) {
     ctx.fillRect(20, y, 216, 6);
   }
 
-  // Diagonal reinforced steel frame
-  ctx.strokeStyle = '#ffd573';
-  ctx.lineWidth = 22;
+  // Diagonal reinforced gold/steel cross straps
+  ctx.strokeStyle = '#78350f';
+  ctx.lineWidth = 30;
   ctx.beginPath();
   ctx.moveTo(22, 22);
   ctx.lineTo(234, 234);
@@ -438,33 +677,54 @@ function buildCrateTexture(): THREE.CanvasTexture {
   ctx.lineTo(22, 234);
   ctx.stroke();
 
-  ctx.strokeStyle = '#47362b';
-  ctx.lineWidth = 24;
+  ctx.strokeStyle = '#fde68a';
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.moveTo(22, 22);
+  ctx.lineTo(234, 234);
+  ctx.moveTo(234, 22);
+  ctx.lineTo(22, 234);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#29201a';
+  ctx.lineWidth = 26;
   ctx.strokeRect(12, 12, 232, 232);
 
   // Corner metal bracket rivets
-  ctx.fillStyle = '#d4d8dc';
+  ctx.fillStyle = '#e2e8f0';
   for (const x of [16, 240]) {
     for (const y of [16, 240]) {
       ctx.beginPath();
-      ctx.arc(x, y, 5, 0, Math.PI * 2);
+      ctx.arc(x, y, 6, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  // Glowing diamond energy seal signaling "SMASH ME"
-  ctx.fillStyle = '#fff9d6';
+  // Glowing white-gold lightning diamond seal signaling "SMASH FOR BONUS!"
+  ctx.fillStyle = '#fef9c3';
   ctx.beginPath();
-  ctx.moveTo(128, 72);
-  ctx.lineTo(180, 128);
-  ctx.lineTo(128, 184);
-  ctx.lineTo(76, 128);
+  ctx.moveTo(128, 62);
+  ctx.lineTo(190, 128);
+  ctx.lineTo(128, 194);
+  ctx.lineTo(66, 128);
   ctx.closePath();
   ctx.fill();
 
-  ctx.strokeStyle = '#ff9d00';
-  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth = 8;
   ctx.stroke();
+
+  // Crisp lightning bolt inside diamond
+  ctx.fillStyle = '#b45309';
+  ctx.beginPath();
+  ctx.moveTo(136, 86);
+  ctx.lineTo(106, 134);
+  ctx.lineTo(128, 134);
+  ctx.lineTo(120, 170);
+  ctx.lineTo(152, 120);
+  ctx.lineTo(129, 120);
+  ctx.closePath();
+  ctx.fill();
 
   return setupTex(c, 1, 1, true);
 }

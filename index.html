@@ -290,63 +290,280 @@
           </div>
         </section>
 
-        <!-- PAGE 4: GUIDE (with custom SVG obstacle icons) -->
+        <!-- PAGE 4: GUIDE (tactical diorama field manual) -->
         <section id="page-guide" class="page-view center-page hidden">
           <div class="page-card glass-panel-dark guide-card">
-            <div class="page-header">
+            <div class="page-header guide-header">
               <span class="hangar-kicker">PILOT FIELD MANUAL</span>
-              <h2>CONTROLS &amp; HAZARDS</h2>
+              <h2>HAZARD RECOGNITION &amp; CONTROLS</h2>
             </div>
+
             <div class="guide-grid">
-              <div class="guide-box">
-                <div class="guide-head">
-                  <svg class="obs-icon" viewBox="0 0 36 36"><path d="M4 28h28l-3-10-4-4H11l-4 4z" fill="#64748b"/><path d="M9 17h18v4H9z" fill="#ef4444"/><circle cx="7" cy="11" r="2.5" fill="#fbbf24"/><circle cx="29" cy="11" r="2.5" fill="#fbbf24"/></svg>
+              <!-- 1. Jersey Barrier (JUMP) -->
+              <article class="guide-box accent-jump">
+                <div class="guide-diorama">
+                  <svg viewBox="0 0 280 96" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="gd-sky-1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17233a"/><stop offset="1" stop-color="#3b261d"/></linearGradient>
+                      <linearGradient id="gd-road-1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3548"/><stop offset="1" stop-color="#111827"/></linearGradient>
+                    </defs>
+                    <rect width="280" height="96" fill="url(#gd-sky-1)"/>
+                    <polygon points="82,42 198,42 268,96 12,96" fill="url(#gd-road-1)"/>
+                    <line x1="118" y1="42" x2="88" y2="96" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5" stroke-dasharray="5 5"/>
+                    <line x1="162" y1="42" x2="192" y2="96" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5" stroke-dasharray="5 5"/>
+                    <rect x="86" y="74" width="108" height="4" rx="2" fill="#fb923c" opacity="0.82"/>
+                    <polygon points="86,74 96,50 184,50 194,74" fill="#64748b" stroke="#1e293b" stroke-width="1.5"/>
+                    <rect x="95" y="54" width="90" height="14" rx="1.5" fill="#ea580c" stroke="#1e293b" stroke-width="1"/>
+                    <path d="M110 64l6-6 6 6M134 64l6-6 6 6M158 64l6-6 6 6" fill="none" stroke="#fff9db" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    <rect x="84" y="47" width="112" height="3.5" rx="1.5" fill="#fbbf24"/>
+                    <rect x="84" y="49" width="10" height="26" rx="1.5" fill="#334155"/>
+                    <rect x="186" y="49" width="10" height="26" rx="1.5" fill="#334155"/>
+                    <circle cx="89" cy="43" r="4.5" fill="#fbbf24" opacity="0.35"/><circle cx="89" cy="43" r="2.6" fill="#fde047"/>
+                    <circle cx="191" cy="43" r="4.5" fill="#fbbf24" opacity="0.35"/><circle cx="191" cy="43" r="2.6" fill="#fde047"/>
+                    <path d="M48,80 Q112,8 190,26" fill="none" stroke="#fbbf24" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round"/>
+                    <polygon points="198,28 186,20 188,32" fill="#fde047"/>
+                    <g transform="translate(132,19) rotate(-8)">
+                      <polygon points="0,0 24,5 0,11 4,5" fill="#f8fafc" stroke="#0f172a" stroke-width="1"/>
+                      <polygon points="-2,4 5,5 -2,8" fill="#fb923c"/>
+                    </g>
+                  </svg>
                   <span class="guide-tag jump">JUMP</span>
                 </div>
-                <h3>Jersey Barrier</h3>
-                <p>Low sloped concrete barrier with blinking strobes. Hop cleanly over or smash in Overdrive.</p>
-              </div>
-              <div class="guide-box">
-                <div class="guide-head">
-                  <svg class="obs-icon" viewBox="0 0 36 36"><rect x="8" y="8" width="20" height="22" rx="2" fill="#475569"/><rect x="8" y="15" width="20" height="6" fill="#ef4444"/><rect x="7" y="6" width="22" height="3" fill="#f8fafc"/><circle cx="18" cy="4" r="2.5" fill="#fbbf24"/></svg>
+                <div class="guide-body">
+                  <div class="guide-title-row">
+                    <h3>Jersey Barrier</h3>
+                    <span class="guide-keys"><kbd>SPACE</kbd><kbd>▲</kbd></span>
+                  </div>
+                  <p>Low concrete barrier with orange <strong>▲</strong> chevrons &amp; blinking strobes — vault clean over it.</p>
+                </div>
+              </article>
+
+              <!-- 2. Blast Gantry (DODGE) -->
+              <article class="guide-box accent-dodge">
+                <div class="guide-diorama">
+                  <svg viewBox="0 0 280 96" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="gd-sky-2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17233a"/><stop offset="1" stop-color="#3c1d28"/></linearGradient>
+                      <linearGradient id="gd-road-2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3548"/><stop offset="1" stop-color="#111827"/></linearGradient>
+                    </defs>
+                    <rect width="280" height="96" fill="url(#gd-sky-2)"/>
+                    <polygon points="82,42 198,42 268,96 12,96" fill="url(#gd-road-2)"/>
+                    <polygon points="82,42 118,42 88,96 12,96" fill="#22c55e" fill-opacity="0.12"/>
+                    <line x1="118" y1="42" x2="88" y2="96" stroke="#ffffff" stroke-opacity="0.25" stroke-width="1.5" stroke-dasharray="5 5"/>
+                    <line x1="162" y1="42" x2="192" y2="96" stroke="#ffffff" stroke-opacity="0.25" stroke-width="1.5" stroke-dasharray="5 5"/>
+                    <rect x="108" y="75" width="64" height="6" rx="2" fill="#ef4444" opacity="0.48"/>
+                    <rect x="112" y="21" width="56" height="56" rx="2" fill="#475569" stroke="#1e293b" stroke-width="1.5"/>
+                    <rect x="110" y="38" width="60" height="22" fill="#0f172a" stroke="#ef4444" stroke-width="1.8"/>
+                    <path d="M126 44l-6 5 6 5M154 44l6 5-6 5" fill="none" stroke="#fde047" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M135 44l10 10M145 44l-10 10" stroke="#ef4444" stroke-width="2.4" stroke-linecap="round"/>
+                    <rect x="108" y="21" width="6" height="56" fill="#334155"/><rect x="166" y="21" width="6" height="56" fill="#334155"/>
+                    <rect x="109" y="18" width="62" height="4" rx="1" fill="#f8fafc"/>
+                    <circle cx="140" cy="13" r="6" fill="#fbbf24" opacity="0.3"/><circle cx="140" cy="13" r="3.4" fill="#fbbf24"/>
+                    <path d="M116,86 Q68,84 62,56" fill="none" stroke="#ef4444" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round"/>
+                    <polygon points="60,48 56,60 68,58" fill="#fca5a5"/>
+                    <g transform="translate(56,63) rotate(-18)">
+                      <polygon points="0,12 10,-6 18,12 9,8" fill="#f8fafc" stroke="#0f172a" stroke-width="1"/>
+                    </g>
+                    <path d="M178,62 L212,62" fill="none" stroke="#fca5a5" stroke-width="2" stroke-dasharray="3 3"/>
+                    <polygon points="218,62 208,57 208,67" fill="#fca5a5"/>
+                  </svg>
                   <span class="guide-tag dodge">DODGE</span>
                 </div>
-                <h3>Blast Gantry</h3>
-                <p>Tall steel wall with rotating warning dome. Switch lanes early for Close Call combo bonuses.</p>
-              </div>
-              <div class="guide-box">
-                <div class="guide-head">
-                  <svg class="obs-icon" viewBox="0 0 36 36"><rect x="5" y="6" width="4" height="26" fill="#334155"/><rect x="27" y="6" width="4" height="26" fill="#334155"/><rect x="5" y="8" width="26" height="10" fill="#ef4444"/><rect x="6" y="18" width="24" height="2.5" fill="#2dd4bf"/><rect x="7" y="4" width="22" height="3" fill="#3b82f6"/></svg>
+                <div class="guide-body">
+                  <div class="guide-title-row">
+                    <h3>Blast Gantry</h3>
+                    <span class="guide-keys"><kbd>A</kbd><kbd>D</kbd></span>
+                  </div>
+                  <p>Full-height wall with crimson <strong>◀ ✕ ▶</strong> sign &amp; dome — switch lanes for Close Call bonuses.</p>
+                </div>
+              </article>
+
+              <!-- 3. Solar Truss Gate (DUCK) -->
+              <article class="guide-box accent-duck">
+                <div class="guide-diorama">
+                  <svg viewBox="0 0 280 96" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="gd-sky-3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f2538"/><stop offset="1" stop-color="#113847"/></linearGradient>
+                      <linearGradient id="gd-road-3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#223548"/><stop offset="1" stop-color="#0f172a"/></linearGradient>
+                      <linearGradient id="gd-curtain-3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22d3ee" stop-opacity="0.7"/><stop offset="1" stop-color="#06b6d4" stop-opacity="0.1"/></linearGradient>
+                    </defs>
+                    <rect width="280" height="96" fill="url(#gd-sky-3)"/>
+                    <polygon points="82,42 198,42 268,96 12,96" fill="url(#gd-road-3)"/>
+                    <line x1="118" y1="42" x2="88" y2="96" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5" stroke-dasharray="5 5"/>
+                    <line x1="162" y1="42" x2="192" y2="96" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5" stroke-dasharray="5 5"/>
+                    <rect x="86" y="12" width="8" height="68" fill="#334155" stroke="#0f172a" stroke-width="1"/>
+                    <rect x="186" y="12" width="8" height="68" fill="#334155" stroke="#0f172a" stroke-width="1"/>
+                    <polygon points="82,14 198,14 202,9 78,9" fill="#2563eb" stroke="#93c5fd" stroke-width="1"/>
+                    <rect x="84" y="14" width="112" height="30" rx="1.5" fill="#0e4a5e" stroke="#22d3ee" stroke-width="1.2"/>
+                    <path d="M104 23l8 9 8-9M132 23l8 9 8-9M160 23l8 9 8-9" fill="none" stroke="#ecfeff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    <rect x="85" y="42" width="110" height="4.5" fill="#2dd4bf"/>
+                    <rect x="94" y="46.5" width="92" height="15" fill="url(#gd-curtain-3)"/>
+                    <path d="M110 51l5 5 5-5M135 51l5 5 5-5M160 51l5 5 5-5" fill="none" stroke="#cffafe" stroke-width="1.6" stroke-linecap="round" opacity="0.85"/>
+                    <path d="M40,76 L216,76" fill="none" stroke="#22d3ee" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round"/>
+                    <polygon points="224,76 212,70 212,82" fill="#67e8f9"/>
+                    <g transform="translate(122,71)">
+                      <polygon points="0,4 28,2 34,5 28,7 0,7" fill="#f8fafc" stroke="#0f172a" stroke-width="1"/>
+                      <polygon points="-2,4 4,4.5 -2,6.5" fill="#22d3ee"/>
+                    </g>
+                  </svg>
                   <span class="guide-tag duck">DUCK</span>
                 </div>
-                <h3>Solar Truss Gate</h3>
-                <p>Overhead gantry with solar roof &amp; cyan scan curtain. Hold <kbd>S</kbd> or swipe down to slide under.</p>
-              </div>
-              <div class="guide-box">
-                <div class="guide-head">
-                  <svg class="obs-icon" viewBox="0 0 36 36"><rect x="5" y="10" width="5" height="22" fill="#334155"/><rect x="26" y="10" width="5" height="22" fill="#334155"/><rect x="9" y="17" width="18" height="2.5" rx="1" fill="#ec4899"/><rect x="9" y="22" width="18" height="2.5" rx="1" fill="#ec4899"/><circle cx="7.5" cy="9" r="2" fill="#f43f5e"/><circle cx="28.5" cy="9" r="2" fill="#f43f5e"/></svg>
+                <div class="guide-body">
+                  <div class="guide-title-row">
+                    <h3>Solar Truss Gate</h3>
+                    <span class="guide-keys"><kbd>S</kbd><kbd>▼</kbd></span>
+                  </div>
+                  <p>Overhead gantry with teal <strong>▼</strong> chevron curtain — hold down to glide cleanly underneath.</p>
+                </div>
+              </article>
+
+              <!-- 4. Plasma Pulse Gate (JUMP / DUCK) -->
+              <article class="guide-box accent-choice">
+                <div class="guide-diorama">
+                  <svg viewBox="0 0 280 96" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="gd-sky-4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e1535"/><stop offset="1" stop-color="#3a1632"/></linearGradient>
+                      <linearGradient id="gd-road-4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c2440"/><stop offset="1" stop-color="#111022"/></linearGradient>
+                    </defs>
+                    <rect width="280" height="96" fill="url(#gd-sky-4)"/>
+                    <polygon points="82,42 198,42 268,96 12,96" fill="url(#gd-road-4)"/>
+                    <line x1="118" y1="42" x2="88" y2="96" stroke="#ffffff" stroke-opacity="0.2" stroke-width="1.5" stroke-dasharray="5 5"/>
+                    <line x1="162" y1="42" x2="192" y2="96" stroke="#ffffff" stroke-opacity="0.2" stroke-width="1.5" stroke-dasharray="5 5"/>
+                    <rect x="92" y="74" width="96" height="4" rx="2" fill="#f472b6" opacity="0.68"/>
+                    <rect x="86" y="29" width="10" height="48" fill="#334155" stroke="#0f172a" stroke-width="1"/>
+                    <rect x="184" y="29" width="10" height="48" fill="#334155" stroke="#0f172a" stroke-width="1"/>
+                    <circle cx="91" cy="25" r="3.5" fill="#fb7185"/><circle cx="189" cy="25" r="3.5" fill="#fb7185"/>
+                    <rect x="95" y="45" width="90" height="6" rx="3" fill="#ec4899" opacity="0.65"/>
+                    <rect x="95" y="46.8" width="90" height="2.4" rx="1.2" fill="#fff5fb"/>
+                    <rect x="95" y="55" width="90" height="6" rx="3" fill="#ec4899" opacity="0.65"/>
+                    <rect x="95" y="56.8" width="90" height="2.4" rx="1.2" fill="#fff5fb"/>
+                    <path d="M52,56 Q128,12 214,34" fill="none" stroke="#f472b6" stroke-width="2.6" stroke-dasharray="5 4" stroke-linecap="round"/>
+                    <polygon points="222,36 210,28 212,40" fill="#f9a8d4"/>
+                    <path d="M52,66 Q128,80 214,70" fill="none" stroke="#22d3ee" stroke-width="2.6" stroke-dasharray="5 4" stroke-linecap="round"/>
+                    <polygon points="222,69 210,64 212,76" fill="#67e8f9"/>
+                    <text x="140" y="16" text-anchor="middle" fill="#fbcfe8" font-size="8" font-weight="800" letter-spacing="1.2">OVER</text>
+                    <text x="140" y="90" text-anchor="middle" fill="#a5f3fc" font-size="8" font-weight="800" letter-spacing="1.2">UNDER</text>
+                    <g transform="translate(32,58)">
+                      <polygon points="0,0 22,5 0,10 4,5" fill="#f8fafc" stroke="#0f172a" stroke-width="1"/>
+                    </g>
+                  </svg>
                   <span class="guide-tag choice">JUMP / DUCK</span>
                 </div>
-                <h3>Plasma Pulse Gate</h3>
-                <p>Dual mid-height pink laser beams. High-speed pilots can either vault over or duck underneath.</p>
-              </div>
-              <div class="guide-box">
-                <div class="guide-head">
-                  <svg class="obs-icon" viewBox="0 0 36 36"><path d="M18 18 L9 30 L27 30 Z" fill="#f43f5e" opacity="0.28"/><ellipse cx="18" cy="15" rx="7" ry="4.5" fill="#475569"/><circle cx="18" cy="15" r="2.2" fill="#f43f5e"/><circle cx="8" cy="14" r="3.5" stroke="#cbd5e1" stroke-width="1.5" fill="none"/><circle cx="28" cy="14" r="3.5" stroke="#cbd5e1" stroke-width="1.5" fill="none"/></svg>
+                <div class="guide-body">
+                  <div class="guide-title-row">
+                    <h3>Plasma Pulse Gate</h3>
+                    <span class="guide-keys"><kbd>W</kbd>/<kbd>S</kbd></span>
+                  </div>
+                  <p>Dual mid-height pink-core laser beams — choose to vault over or duck underneath.</p>
+                </div>
+              </article>
+
+              <!-- 5. Patrol Drone (TRACK) -->
+              <article class="guide-box accent-track">
+                <div class="guide-diorama">
+                  <svg viewBox="0 0 280 96" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="gd-sky-5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1c34"/><stop offset="1" stop-color="#3a1c28"/></linearGradient>
+                      <linearGradient id="gd-road-5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3044"/><stop offset="1" stop-color="#111524"/></linearGradient>
+                      <linearGradient id="gd-cone-5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f43f5e" stop-opacity="0.52"/><stop offset="1" stop-color="#f43f5e" stop-opacity="0.06"/></linearGradient>
+                    </defs>
+                    <rect width="280" height="96" fill="url(#gd-sky-5)"/>
+                    <polygon points="82,42 198,42 268,96 12,96" fill="url(#gd-road-5)"/>
+                    <line x1="118" y1="42" x2="88" y2="96" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5" stroke-dasharray="5 5"/>
+                    <line x1="162" y1="42" x2="192" y2="96" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5" stroke-dasharray="5 5"/>
+                    <polygon points="140,36 106,77 174,77" fill="url(#gd-cone-5)"/>
+                    <ellipse cx="140" cy="77" rx="34" ry="8" fill="none" stroke="#ff3b5c" stroke-width="2.5"/>
+                    <ellipse cx="140" cy="77" rx="18" ry="4" fill="#ff3b5c" opacity="0.25"/>
+                    <line x1="100" y1="30" x2="180" y2="30" stroke="#cbd5e1" stroke-width="3.5" stroke-linecap="round"/>
+                    <ellipse cx="100" cy="28" rx="16" ry="5" fill="#1e293b" stroke="#ef4444" stroke-width="2.5"/>
+                    <line x1="87" y1="28" x2="113" y2="28" stroke="#ff3b5c" stroke-width="2"/>
+                    <ellipse cx="180" cy="28" rx="16" ry="5" fill="#1e293b" stroke="#ef4444" stroke-width="2.5"/>
+                    <line x1="167" y1="28" x2="193" y2="28" stroke="#ff3b5c" stroke-width="2"/>
+                    <polygon points="140,17 166,30 140,42 114,30" fill="#f8fafc" stroke="#1e293b" stroke-width="1.4"/>
+                    <rect x="122" y="27" width="36" height="6" rx="2" fill="#334155"/>
+                    <circle cx="140" cy="30" r="5" fill="#ff3b5c"/>
+                    <circle cx="140" cy="30" r="2.2" fill="#ffe4e6"/>
+                    <path d="M52,29 L78,29 M202,29 L228,29" stroke="#fda4af" stroke-width="2.6" stroke-dasharray="4 3" stroke-linecap="round"/>
+                    <polygon points="46,29 56,24 56,34" fill="#fda4af"/>
+                    <polygon points="234,29 224,24 224,34" fill="#fda4af"/>
+                  </svg>
                   <span class="guide-tag track">TRACK</span>
                 </div>
-                <h3>Patrol Drone</h3>
-                <p>Twin-rotor security craft oscillating between lanes with a red ground scanner cone.</p>
-              </div>
-              <div class="guide-box">
-                <div class="guide-head">
-                  <svg class="obs-icon" viewBox="0 0 36 36"><rect x="8" y="12" width="20" height="18" rx="2" fill="#f59e0b" stroke="#451a03" stroke-width="1.5"/><path d="M18 16l5 5-5 5-5-5z" fill="#fef3c7"/><rect x="12" y="5" width="12" height="7" rx="1" fill="#fbbf24" stroke="#451a03" stroke-width="1.2"/></svg>
+                <div class="guide-body">
+                  <div class="guide-title-row">
+                    <h3>Patrol Drone</h3>
+                    <span class="guide-keys"><kbd>WATCH</kbd></span>
+                  </div>
+                  <p>Sweeps side-to-side between lanes — track the glowing red ground ring &amp; pick the open lane.</p>
+                </div>
+              </article>
+
+              <!-- 6. Energy Supply Pod (SMASH!) -->
+              <article class="guide-box accent-smash">
+                <div class="guide-diorama">
+                  <svg viewBox="0 0 280 96" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="gd-sky-6" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17233a"/><stop offset="1" stop-color="#3c280e"/></linearGradient>
+                      <linearGradient id="gd-road-6" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3548"/><stop offset="1" stop-color="#111827"/></linearGradient>
+                    </defs>
+                    <rect width="280" height="96" fill="url(#gd-sky-6)"/>
+                    <polygon points="82,42 198,42 268,96 12,96" fill="url(#gd-road-6)"/>
+                    <line x1="118" y1="42" x2="88" y2="96" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5" stroke-dasharray="5 5"/>
+                    <line x1="162" y1="42" x2="192" y2="96" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5" stroke-dasharray="5 5"/>
+                    <!-- Boost pad chevrons leading straight into crate -->
+                    <path d="M52,82 L64,74 L52,66 M68,82 L80,74 L68,66" fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                    <ellipse cx="152" cy="76" rx="34" ry="8" fill="#fde047" opacity="0.28"/>
+                    <!-- Bottom crate -->
+                    <rect x="128" y="42" width="48" height="36" rx="3" fill="#f59e0b" stroke="#29201a" stroke-width="2.5"/>
+                    <line x1="130" y1="44" x2="174" y2="76" stroke="#fde68a" stroke-width="2.5"/>
+                    <line x1="174" y1="44" x2="130" y2="76" stroke="#fde68a" stroke-width="2.5"/>
+                    <polygon points="152,50 163,60 152,70 141,60" fill="#fef9c3" stroke="#d97706" stroke-width="1.5"/>
+                    <polygon points="153,54 148,61 152,61 150,66 156,59 152,59" fill="#b45309"/>
+                    <!-- Top crate -->
+                    <rect x="139" y="21" width="28" height="22" rx="2.5" fill="#fbbf24" stroke="#29201a" stroke-width="2"/>
+                    <polygon points="153,26 159,32 153,38 147,32" fill="#fef9c3"/>
+                    <!-- Burst rays -->
+                    <path d="M188,36 L202,28 M192,54 L208,52 M186,68 L198,74" stroke="#fde047" stroke-width="2.4" stroke-linecap="round"/>
+                    <!-- Boosting glider smashing through -->
+                    <path d="M84,60 L122,60" stroke="#fde047" stroke-width="3.2" stroke-linecap="round"/>
+                    <polygon points="128,60 116,54 116,66" fill="#fef08a"/>
+                    <g transform="translate(86,52)">
+                      <polygon points="0,0 24,5 0,10 4,5" fill="#f8fafc" stroke="#0f172a" stroke-width="1"/>
+                      <polygon points="-14,3 2,5 -14,7" fill="#ec4899" opacity="0.85"/>
+                    </g>
+                  </svg>
                   <span class="guide-tag smash">SMASH!</span>
                 </div>
-                <h3>Energy Supply Pod</h3>
-                <p>Amber strapped crate stack. Hit a boost pad or Overdrive and plow straight through for big bonuses.</p>
+                <div class="guide-body">
+                  <div class="guide-title-row">
+                    <h3>Energy Supply Pod</h3>
+                    <span class="guide-keys"><kbd>SHIFT</kbd><kbd>BOOST</kbd></span>
+                  </div>
+                  <p>Glowing gold bolt crate — boost pad or Overdrive blasts straight through for bonus points.</p>
+                </div>
+              </article>
+            </div>
+
+            <!-- Compact Field Strip: Pickups & Boost -->
+            <div class="guide-legend-strip">
+              <div class="legend-chip">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17l6-6 6 6M6 11l6-6 6 6" fill="none" stroke="#22d3ee" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span><strong>Boost Pad</strong> Surge &amp; smash</span>
+              </div>
+              <div class="legend-chip">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" fill="#06b6d4" fill-opacity="0.3" stroke="#67e8f9" stroke-width="2"/></svg>
+                <span><strong>Aegis Shield</strong> Blocks 1 hit</span>
+              </div>
+              <div class="legend-chip">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v7a5 5 0 0010 0V5" fill="none" stroke="#fb923c" stroke-width="3" stroke-linecap="round"/><path d="M7 5h0M17 5h0" stroke="#fde68a" stroke-width="3.5" stroke-linecap="round"/></svg>
+                <span><strong>Solar Magnet</strong> Pulls shards</span>
+              </div>
+              <div class="legend-chip">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10" fill="#f472b6" stroke="#fbcfe8" stroke-width="1.2"/></svg>
+                <span><strong>Overdrive</strong> Smash anything</span>
               </div>
             </div>
+
             <div class="page-footer-cta dual-footer-cta">
               <button class="secondary-btn compact" type="button" id="btn-replay-tutorial">REPLAY TUTORIAL</button>
               <button class="primary-btn" type="button" id="btn-guide-play">READY TO FLY</button>

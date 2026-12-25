@@ -14,6 +14,10 @@ export interface SharedMaterials {
   foliageSecondary: THREE.MeshStandardMaterial;
   accent: THREE.MeshStandardMaterial;
   hazard: THREE.MeshStandardMaterial;
+  jumpCue: THREE.MeshBasicMaterial;
+  dodgeCue: THREE.MeshBasicMaterial;
+  duckHeader: THREE.MeshBasicMaterial;
+  duckCurtain: THREE.MeshBasicMaterial;
   barrierBody: THREE.MeshStandardMaterial;
   barrierDark: THREE.MeshStandardMaterial;
   steelTrim: THREE.MeshStandardMaterial;
@@ -32,6 +36,10 @@ export interface SharedMaterials {
   droneCore: THREE.MeshBasicMaterial;
   strobeAmber: THREE.MeshBasicMaterial;
   laserBeam: THREE.MeshBasicMaterial;
+  laserCore: THREE.MeshBasicMaterial;
+  warnEdgeJump: THREE.MeshBasicMaterial;
+  warnEdgeDodge: THREE.MeshBasicMaterial;
+  warnEdgeLaser: THREE.MeshBasicMaterial;
   scannerCone: THREE.MeshBasicMaterial;
   archBeam: THREE.MeshBasicMaterial;
   foamMat: THREE.MeshBasicMaterial;
@@ -110,6 +118,22 @@ export function createSharedMaterials(tex: GameTextures): SharedMaterials {
     roughness: 0.42,
     metalness: 0.1,
   });
+  const jumpCue = new THREE.MeshBasicMaterial({
+    map: tex.jumpCue,
+  });
+  const dodgeCue = new THREE.MeshBasicMaterial({
+    map: tex.dodgeCue,
+  });
+  const duckHeader = new THREE.MeshBasicMaterial({
+    map: tex.duckHeader,
+  });
+  const duckCurtain = new THREE.MeshBasicMaterial({
+    map: tex.duckCurtain,
+    transparent: true,
+    opacity: 0.72,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
   const barrierBody = new THREE.MeshStandardMaterial({
     color: new THREE.Color('#4d607e'),
     map: tex.hullMetal,
@@ -138,15 +162,15 @@ export function createSharedMaterials(tex: GameTextures): SharedMaterials {
   });
   const crate = new THREE.MeshStandardMaterial({
     map: tex.crateFace,
-    roughness: 0.48,
-    metalness: 0.12,
-    emissive: new THREE.Color('#7a3900'),
-    emissiveIntensity: 0.24,
+    roughness: 0.42,
+    metalness: 0.14,
+    emissive: new THREE.Color('#92400e'),
+    emissiveIntensity: 0.34,
   });
   const crateGlow = new THREE.MeshBasicMaterial({
-    color: '#ffe07d',
+    color: '#fde047',
     transparent: true,
-    opacity: 0.46,
+    opacity: 0.62,
     side: THREE.DoubleSide,
   });
   const boostPad = new THREE.MeshBasicMaterial({
@@ -216,21 +240,42 @@ export function createSharedMaterials(tex: GameTextures): SharedMaterials {
     color: '#ffbf36',
   });
   const laserBeam = new THREE.MeshBasicMaterial({
-    color: '#ff4294',
+    color: '#ff2f92',
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.56,
+  });
+  const laserCore = new THREE.MeshBasicMaterial({
+    color: '#fff5fb',
+  });
+  const warnEdgeJump = new THREE.MeshBasicMaterial({
+    color: '#fb923c',
+    transparent: true,
+    opacity: 0.78,
+    side: THREE.DoubleSide,
+  });
+  const warnEdgeDodge = new THREE.MeshBasicMaterial({
+    color: '#ef4444',
+    transparent: true,
+    opacity: 0.42,
+    side: THREE.DoubleSide,
+  });
+  const warnEdgeLaser = new THREE.MeshBasicMaterial({
+    color: '#f472b6',
+    transparent: true,
+    opacity: 0.72,
+    side: THREE.DoubleSide,
   });
   const scannerCone = new THREE.MeshBasicMaterial({
     color: '#ff3b5c',
     transparent: true,
-    opacity: 0.16,
+    opacity: 0.2,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
   const archBeam = new THREE.MeshBasicMaterial({
     color: '#32f2e0',
     transparent: true,
-    opacity: 0.62,
+    opacity: 0.78,
     side: THREE.DoubleSide,
   });
   const foamMat = new THREE.MeshBasicMaterial({
@@ -252,10 +297,12 @@ export function createSharedMaterials(tex: GameTextures): SharedMaterials {
   // Apply curved-world horizon shader cleanly to all world geometry materials
   const curvedList = [
     trackDeck, trackSide, curbA, curbB, rockPrimary, rockSecondary,
-    foliagePrimary, foliageSecondary, accent, hazard, barrierBody, barrierDark,
+    foliagePrimary, foliageSecondary, accent, hazard, jumpCue, dodgeCue,
+    duckHeader, duckCurtain, barrierBody, barrierDark,
     steelTrim, solarPanel, crate, crateGlow, boostPad, rampDeck, deckTop,
     shard, shardRing, shieldOrb, magnetCore, overdriveCore, whiteTrim,
-    droneCore, strobeAmber, laserBeam, scannerCone, archBeam, foamMat, lampGlow, cableMat,
+    droneCore, strobeAmber, laserBeam, laserCore, warnEdgeJump, warnEdgeDodge,
+    warnEdgeLaser, scannerCone, archBeam, foamMat, lampGlow, cableMat,
   ];
   for (const m of curvedList) applyWorldCurve(m);
 
@@ -263,10 +310,12 @@ export function createSharedMaterials(tex: GameTextures): SharedMaterials {
 
   return {
     trackDeck, trackSide, curbA, curbB, rockPrimary, rockSecondary,
-    foliagePrimary, foliageSecondary, accent, hazard, barrierBody, barrierDark,
+    foliagePrimary, foliageSecondary, accent, hazard, jumpCue, dodgeCue,
+    duckHeader, duckCurtain, barrierBody, barrierDark,
     steelTrim, solarPanel, crate, crateGlow, boostPad, rampDeck, deckTop,
     shard, shardRing, shieldOrb, magnetCore, overdriveCore, whiteTrim,
-    droneCore, strobeAmber, laserBeam, scannerCone, archBeam, foamMat, lampGlow, cableMat,
+    droneCore, strobeAmber, laserBeam, laserCore, warnEdgeJump, warnEdgeDodge,
+    warnEdgeLaser, scannerCone, archBeam, foamMat, lampGlow, cableMat,
     hullTex: tex.hullMetal,
     hullBump: tex.hullBump,
     dispose: () => all.forEach((m) => m.dispose()),
@@ -695,11 +744,25 @@ export function buildObstacleMesh(kind: ObstacleKind, mats: SharedMaterials): TH
     jersey.receiveShadow = true;
     g.add(jersey);
 
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(2.96, 0.42, 0.62), mats.hazard);
+    const strip = new THREE.Mesh(SHARED_GEO.jumpStrip, mats.barrierDark);
     strip.position.y = 0.86;
     g.add(strip);
 
-    const topRail = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.14, 0.24), mats.steelTrim);
+    // Unmistakable upward ▲▲▲ chevron cue plates sitting cleanly proud of the Jersey slope
+    for (const dir of [1, -1]) {
+      const cuePlate = new THREE.Mesh(SHARED_GEO.jumpCuePlane, mats.jumpCue);
+      cuePlate.position.set(0, 0.86, dir * 0.405);
+      if (dir < 0) cuePlate.rotation.y = Math.PI;
+      g.add(cuePlate);
+    }
+
+    // Crisp amber ground warning strip right in front so jump timing pops
+    const warnLine = new THREE.Mesh(SHARED_GEO.warnEdge, mats.warnEdgeJump);
+    warnLine.rotation.x = -Math.PI / 2;
+    warnLine.position.set(0, 0.055, 1.05);
+    g.add(warnLine);
+
+    const topRail = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.14, 0.24), mats.strobeAmber);
     topRail.position.y = 1.28;
     g.add(topRail);
 
@@ -710,23 +773,35 @@ export function buildObstacleMesh(kind: ObstacleKind, mats: SharedMaterials): TH
       cap.castShadow = true;
       g.add(cap);
 
-      const strobe = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), mats.strobeAmber);
+      const strobe = new THREE.Mesh(new THREE.OctahedronGeometry(0.19, 0), mats.strobeAmber);
       strobe.position.set(side * 1.48, 1.54, 0);
       g.add(strobe);
       strobes.push(strobe);
     }
     g.userData.strobes = strobes;
   } else if (kind === 'barrierTall') {
-    // Buttressed industrial blast pylon with steel bracing & rotating warning beacon
+    // Buttressed industrial blast pylon with bold ◀ DODGE ▶ cue signage & rotating beacon
     const main = new THREE.Mesh(new THREE.BoxGeometry(2.75, 3.6, 1.2), mats.barrierBody);
     main.position.y = 1.8;
     main.castShadow = true;
     main.receiveShadow = true;
     g.add(main);
 
-    const hazardPanel = new THREE.Mesh(new THREE.BoxGeometry(2.86, 1.15, 1.28), mats.hazard);
-    hazardPanel.position.y = 1.75;
+    const hazardPanel = new THREE.Mesh(new THREE.BoxGeometry(2.86, 1.26, 1.28), mats.barrierDark);
+    hazardPanel.position.y = 1.85;
     g.add(hazardPanel);
+
+    for (const dir of [1, -1]) {
+      const cue = new THREE.Mesh(SHARED_GEO.dodgeCuePlane, mats.dodgeCue);
+      cue.position.set(0, 1.85, dir * 0.66);
+      if (dir < 0) cue.rotation.y = Math.PI;
+      g.add(cue);
+    }
+
+    const baseWarn = new THREE.Mesh(SHARED_GEO.dodgeFloorPad, mats.warnEdgeDodge);
+    baseWarn.rotation.x = -Math.PI / 2;
+    baseWarn.position.set(0, 0.05, 0.65);
+    g.add(baseWarn);
 
     // Side structural buttresses
     for (const side of [-1, 1]) {
@@ -755,7 +830,7 @@ export function buildObstacleMesh(kind: ObstacleKind, mats: SharedMaterials): TH
     g.add(beaconGroup);
     g.userData.beacon = beaconGroup;
   } else if (kind === 'archHigh') {
-    // Riveted steel truss gantry with rooftop solar panels & holographic duck curtain
+    // Riveted steel truss gantry with rooftop solar panels & cyan downward ▼▼▼ curtain
     for (const side of [-1, 1]) {
       const tower = new THREE.Mesh(new THREE.BoxGeometry(0.42, 4.45, 0.72), mats.barrierDark);
       tower.position.set(side * 1.56, 2.225, 0);
@@ -767,10 +842,18 @@ export function buildObstacleMesh(kind: ObstacleKind, mats: SharedMaterials): TH
       g.add(foot);
     }
 
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(3.55, 1.85, 0.92), mats.hazard);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(3.55, 1.85, 0.92), mats.barrierDark);
     beam.position.y = 3.05; // clear opening below y=2.12 (bottom trim at ~1.95)
     beam.castShadow = true;
     g.add(beam);
+
+    // Crisp teal downward-chevron header signage on both front & rear faces
+    for (const dir of [1, -1]) {
+      const sign = new THREE.Mesh(SHARED_GEO.duckHeaderPlane, mats.duckHeader);
+      sign.position.set(0, 3.05, dir * 0.48);
+      if (dir < 0) sign.rotation.y = Math.PI;
+      g.add(sign);
+    }
 
     // Tilted rooftop solar panel capturing daylight sheen
     const roofPanel = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.14, 1.55), mats.solarPanel);
@@ -780,14 +863,13 @@ export function buildObstacleMesh(kind: ObstacleKind, mats: SharedMaterials): TH
     g.add(roofPanel);
 
     // Luminous cyan scan bar marking clearance edge cleanly
-    const scanBar = new THREE.Mesh(new THREE.BoxGeometry(3.48, 0.18, 1.02), mats.archBeam);
+    const scanBar = new THREE.Mesh(new THREE.BoxGeometry(3.48, 0.2, 1.04), mats.archBeam);
     scanBar.position.y = 2.02;
     g.add(scanBar);
 
-    const curtain = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.42), mats.archBeam);
-    curtain.position.set(0, 1.78, 0.01);
-    curtain.material = (mats.archBeam as THREE.MeshBasicMaterial).clone();
-    curtain.material.opacity = 0.26;
+    // Shared holographic downward-chevron curtain (zero clone GC; scrolls downward in TrackManager)
+    const curtain = new THREE.Mesh(SHARED_GEO.duckCurtainPlane, mats.duckCurtain);
+    curtain.position.set(0, 1.7, 0.01);
     g.add(curtain);
   } else if (kind === 'crate') {
     // Armored energy supply pod stack (shared zero-GC geometries!)
@@ -813,16 +895,20 @@ export function buildObstacleMesh(kind: ObstacleKind, mats: SharedMaterials): TH
     ring.position.y = 0.06;
     g.add(ring);
   } else if (kind === 'drone') {
-    // Twin-rotor patrol security drone with sweeping red scanner light cone
+    // Twin-rotor patrol security drone with crisp white/crimson contrast & red scanner cone
     const chassisGeo = new THREE.OctahedronGeometry(0.95, 0);
     chassisGeo.scale(1.28, 0.66, 1.08);
-    const chassis = new THREE.Mesh(chassisGeo, mats.barrierBody);
+    const chassis = new THREE.Mesh(chassisGeo, mats.whiteTrim);
     chassis.position.y = 1.65;
     chassis.castShadow = true;
     g.add(chassis);
 
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), mats.droneCore);
-    eye.position.set(0, 1.6, 0.88);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.24, 1.45), mats.barrierDark);
+    band.position.y = 1.65;
+    g.add(band);
+
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.36, 8, 8), mats.droneCore);
+    eye.position.set(0, 1.6, 0.9);
     g.add(eye);
 
     const rotors: THREE.Mesh[] = [];
@@ -831,12 +917,12 @@ export function buildObstacleMesh(kind: ObstacleKind, mats: SharedMaterials): TH
       arm.position.set(side * 1.12, 1.72, 0);
       g.add(arm);
 
-      const shroud = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.08, 6, 14), mats.hazard);
+      const shroud = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.09, 6, 14), mats.hazard);
       shroud.rotation.x = Math.PI / 2;
       shroud.position.set(side * 1.54, 1.75, 0);
       g.add(shroud);
 
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.04, 0.18), mats.whiteTrim);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.04, 0.2), mats.droneCore);
       blade.position.set(side * 1.54, 1.76, 0);
       g.add(blade);
       rotors.push(blade);
@@ -844,16 +930,16 @@ export function buildObstacleMesh(kind: ObstacleKind, mats: SharedMaterials): TH
     g.userData.rotors = rotors;
 
     // Grounded red scanner beam cone sweeping underneath
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.65, 10, 1, true), mats.scannerCone);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.22, 1.65, 10, 1, true), mats.scannerCone);
     cone.position.y = 0.82;
     g.add(cone);
 
-    const scanRing = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.18, 16), mats.droneCore);
+    const scanRing = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.24, 18), mats.droneCore);
     scanRing.rotation.x = -Math.PI / 2;
     scanRing.position.y = 0.06;
     g.add(scanRing);
   } else if (kind === 'laserGate') {
-    // NEW: Dual horizontal plasma beams at mid-height — JUMP over OR DUCK under!
+    // Dual horizontal white-core plasma beams at mid-height — JUMP over OR DUCK under!
     for (const side of [-1, 1]) {
       const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.46, 2.55, 0.65), mats.barrierDark);
       pylon.position.set(side * 1.58, 1.275, 0);
@@ -875,12 +961,24 @@ export function buildObstacleMesh(kind: ObstacleKind, mats: SharedMaterials): TH
 
     const beams: THREE.Mesh[] = [];
     for (const y of [1.22, 1.58]) {
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 3.06, 8), mats.laserBeam);
-      beam.rotation.z = Math.PI / 2;
-      beam.position.y = y;
-      g.add(beam);
-      beams.push(beam);
+      const halo = new THREE.Mesh(SHARED_GEO.laserHalo, mats.laserBeam);
+      halo.rotation.z = Math.PI / 2;
+      halo.position.y = y;
+      g.add(halo);
+      beams.push(halo);
+
+      const core = new THREE.Mesh(SHARED_GEO.laserCore, mats.laserCore);
+      core.rotation.z = Math.PI / 2;
+      core.position.y = y;
+      g.add(core);
     }
+
+    // Pink laser ground warning strip directly underneath beams
+    const floorWarn = new THREE.Mesh(SHARED_GEO.warnEdge, mats.warnEdgeLaser);
+    floorWarn.rotation.x = -Math.PI / 2;
+    floorWarn.position.set(0, 0.055, 0);
+    g.add(floorWarn);
+
     g.userData.beams = beams;
   }
 
@@ -901,6 +999,15 @@ const SHARED_GEO = {
   crateCollar: markShared(new THREE.BoxGeometry(2.22, 0.22, 2.22)),
   crateTop: markShared(new THREE.BoxGeometry(1.26, 1.12, 1.26)),
   crateRing: markShared(new THREE.RingGeometry(1.4, 1.7, 4)),
+  jumpStrip: markShared(new THREE.BoxGeometry(2.96, 0.56, 0.78)),
+  jumpCuePlane: markShared(new THREE.PlaneGeometry(2.74, 0.58)),
+  dodgeCuePlane: markShared(new THREE.PlaneGeometry(2.68, 1.24)),
+  duckHeaderPlane: markShared(new THREE.PlaneGeometry(3.38, 1.62)),
+  duckCurtainPlane: markShared(new THREE.PlaneGeometry(2.92, 0.58)),
+  warnEdge: markShared(new THREE.PlaneGeometry(2.96, 0.34)),
+  dodgeFloorPad: markShared(new THREE.PlaneGeometry(2.95, 1.3)),
+  laserHalo: markShared(new THREE.CylinderGeometry(0.15, 0.15, 3.06, 8)),
+  laserCore: markShared(new THREE.CylinderGeometry(0.055, 0.055, 3.08, 6)),
   mesaBase: markShared(new THREE.CylinderGeometry(0.72, 1.18, 1, 7)),
   mesaLedge: markShared(new THREE.CylinderGeometry(0.86, 0.75, 1, 7)),
   mesaTuft: markShared(new THREE.ConeGeometry(0.32, 1, 6)),
