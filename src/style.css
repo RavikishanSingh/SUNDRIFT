@@ -1883,21 +1883,6 @@ body,
 .cockpit-dash {
   display: none;
 }
-@media (max-width: 860px) {
-  .cockpit-dash {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    bottom: calc(118px + env(safe-area-inset-bottom, 0px));
-    display: flex;
-    gap: 8px;
-    padding: 5px 12px;
-    border-radius: 999px;
-    background: rgba(6, 12, 24, 0.72);
-    border: 1px solid rgba(108, 244, 255, 0.34);
-    backdrop-filter: blur(8px);
-  }
-}
 .dash-cell {
   display: flex;
   align-items: baseline;

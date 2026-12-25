@@ -2555,6 +2555,7 @@ export class GameEngine {
       elapsed: this.elapsed,
       visible: cockpitVisible,
       aspect: this.vpW / Math.max(1, this.vpH),
+      fovDeg: this.camera.fov,
       steerNorm,
       pitchNorm,
       speedKmh: Math.round(this.currentSpeed * 3.6),
