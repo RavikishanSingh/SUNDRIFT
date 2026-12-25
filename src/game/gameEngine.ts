@@ -2410,12 +2410,13 @@ export class GameEngine {
     }
 
     const useDynamicFov = this.save.settings.dynamicFov;
+    const cockpitFovBoost = this.mode === 'playing' && this.viewMode === 'cockpit' ? 11 : 0;
     const targetFov =
       this.mode === 'menu'
         ? this.page === 'hangar'
           ? THREE.MathUtils.clamp(isPortrait ? 58 : 44, 42, 60)
           : baseFov
-        : Math.min(82, baseFov + (useDynamicFov ? speedIntensity * (isPortrait ? 6.5 : 10.5) : 0));
+        : Math.min(86, baseFov + cockpitFovBoost + (useDynamicFov ? speedIntensity * (isPortrait ? 6.5 : 10.5) : 0));
     const nextFov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 3.8));
     if (Math.abs(nextFov - this.camera.fov) > 0.025) {
       this.camera.fov = nextFov;
@@ -2487,13 +2488,13 @@ export class GameEngine {
       this.camPos.lerp(this.tmpTargetPos, Math.min(1, dt * 3.5));
       this.camLook.lerp(this.tmpLook, Math.min(1, dt * 4));
     } else if (this.mode === 'playing' && this.viewMode === 'cockpit') {
-      // Exhilarating nose-mounted First-Person Cockpit camera right inside the canopy!
-      const eyeY = this.playerY + (this.duckTimer > 0 ? 0.14 : 0.52);
-      this.camPos.set(this.playerX, eyeY, this.playerZ - 0.55);
+      // High-visibility bubble-canopy eye height seeing all 3 lanes & oncoming hazards clearly above the dash!
+      const eyeY = this.playerY + (this.duckTimer > 0 ? 0.38 : 1.04);
+      this.camPos.set(this.playerX, eyeY, this.playerZ - 0.52);
       this.camLook.set(
         this.playerX + this.latVelSmooth * 0.08,
-        eyeY - 0.12 + THREE.MathUtils.clamp(this.velY * 0.04, -0.5, 0.5),
-        this.playerZ - 28,
+        eyeY - 0.22 + THREE.MathUtils.clamp(this.velY * 0.04, -0.5, 0.5),
+        this.playerZ - 26,
       );
     } else if (this.launchSwoopTimer > 0) {
       // Exciting swooping front-3/4 launch camera pulling smoothly behind thrusters
