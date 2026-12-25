@@ -347,17 +347,40 @@ function renderSaveUI(save: PlayerSave): void {
     hangarUpgradesList.appendChild(row);
   }
 
+  const CITY_SKYLINES: Record<string, string> = {
+    newyork: `<path d="M0 72V48h10v-8h8v8h6V26h6V14h3v12h6v22h10V32h12v16h8V22h4l4-10 4 10h4v26h12V40h14v32H0z" fill="currentColor"/>`,
+    london: `<path d="M0 72V46h16V20h3l3-10 3 10h3v26h12V34h10v12h14V26l8-18 8 18v20h10a16 16 0 1132 0h10v26H0z" fill="currentColor"/>`,
+    india: `<path d="M0 72V50h12V24h4v26h8V42c0-10 8-16 16-18v-5h2v5c8 2 16 8 16 18v8h8V24h4v26h14V38h18v12h10V34h14v38H0z" fill="currentColor"/>`,
+    tokyo: `<path d="M0 72V50h12V32h10v18h8l10-36h4l10 36h10V20h3V10h3v10h3v30h14V44h10l18-24 18 24h8v28H0z" fill="currentColor"/>`,
+    dubai: `<path d="M0 72V52h18V40h8v12h12V12h3V4h2v8h3v40h10V32q12-4 14 20h12V24h5v24h10V24h5v28h18v20H0z" fill="currentColor"/>`,
+    paris: `<path d="M0 72V52h14V38h10v14h10l8-34h3l8 34h12V36h6v-6h12v6h6v16h12L110 30l9 22h10v20H0z" fill="currentColor"/>`,
+  };
+
   tracksGrid.innerHTML = '';
   for (const m of TRACK_MODES) {
+    const selected = save.selectedMode === m.id;
+    const speedBars = Math.max(1, Math.min(5, Math.round(((m.maxSpeed - 26) / 26) * 5)));
+    const pips = Array.from({ length: 5 }, (_, i) => `<i class="${i < speedBars ? 'on' : ''}"></i>`).join('');
+    const skyline = CITY_SKYLINES[m.theme] ?? CITY_SKYLINES.newyork;
     const card = document.createElement('button');
     card.type = 'button';
-    card.className = `track-card${save.selectedMode === m.id ? ' selected' : ''}`;
+    card.className = `track-card${selected ? ' selected' : ''}`;
     card.innerHTML = `
-      <div class="track-banner" style="background:${m.gradient}">${m.badge}</div>
+      <div class="track-banner" style="background:${m.gradient}">
+        <svg class="track-skyline" viewBox="0 0 132 72" preserveAspectRatio="none" aria-hidden="true">${skyline}</svg>
+        <div class="track-banner-top">
+          <span class="track-badge-pill">${m.badge}</span>
+          ${selected ? '<span class="track-active-dot">ACTIVE</span>' : ''}
+        </div>
+        <div class="track-speed-pips" title="Top Speed">${pips}</div>
+      </div>
       <div class="track-body">
         <h3>${m.name}</h3>
         <p>${m.tagline}</p>
-        <div class="track-best">BEST: ${save.bestScores[m.id].toLocaleString()}</div>
+        <div class="track-foot">
+          <span class="track-best-label">BEST</span>
+          <strong class="track-best-val">${save.bestScores[m.id].toLocaleString()}</strong>
+        </div>
       </div>
     `;
     card.addEventListener('click', () => engine.selectTrackMode(m.id));
@@ -374,7 +397,10 @@ function renderSaveUI(save: PlayerSave): void {
             <span>${ch.label}</span>
             <span class="ch-reward">+◆${ch.reward}</span>
           </div>
-          <div class="ch-bar"><span style="width:${pct}%"></span></div>
+          <div class="ch-meta-row">
+            <div class="ch-bar"><span style="width:${pct}%"></span></div>
+            <em>${Math.min(ch.progress, ch.target)}/${ch.target}</em>
+          </div>
         </div>
       `;
     })
@@ -410,15 +436,15 @@ function renderSaveUI(save: PlayerSave): void {
   `;
 
   if (save.topRuns.length === 0) {
-    topRunsList.innerHTML = `<div class="top-run-row"><span class="r-meta">No runs yet</span></div>`;
+    topRunsList.innerHTML = `<div class="top-run-row empty"><span class="r-meta">No runs yet</span></div>`;
   } else {
     topRunsList.innerHTML = save.topRuns
       .map(
         (r, i) => `
-        <div class="top-run-row">
+        <div class="top-run-row rank-${i + 1}">
           <span class="rank">#${i + 1}</span>
           <span class="r-score">${r.score.toLocaleString()}</span>
-          <span class="r-meta">${r.distance}m · ${r.mode.toUpperCase()}</span>
+          <span class="r-meta">${r.distance.toLocaleString()}m · ${r.mode.toUpperCase()}</span>
         </div>
       `,
       )
