@@ -152,13 +152,19 @@ export class GameEngine {
   private flashColor = '#ffffff';
   private crashSpin = 0;
 
-  // Interactive 360° Drag-to-Rotate Hangar controls
-  private hangarYaw = 0.55;
+  // Interactive 360° 2-axis Hangar orbit controls (front-3/4 HERO facing camera!)
+  private hangarYaw = 2.42;
+  private hangarYawTarget: number | null = null;
   private hangarYawVel = 0;
-  private hangarZoom = 9.8;
+  private hangarPitch = 0.24;
+  private hangarPitchTarget = 0.24;
+  private hangarZoom = 8.4;
+  private hangarZoomTarget = 8.4;
   private hangarDragging = false;
   private hangarLastX = 0;
-  private hangarIdleTimer = 3.5;
+  private hangarLastY = 0;
+  private hangarIdleTimer = 2.0;
+  private lastEngineTint: 'cruise' | 'boost' | 'overdrive' = 'cruise';
 
   private autopilotCooldown = 0;
 
@@ -278,7 +284,7 @@ export class GameEngine {
     this.effects = new GliderEffects();
     this.scene.add(this.effects.group);
 
-    this.hangarPad = buildHangarPad();
+    this.hangarPad = buildHangarPad(this.textures.hangarDeck);
     this.hangarPad.group.visible = false;
     this.scene.add(this.hangarPad.group);
 
@@ -304,16 +310,21 @@ export class GameEngine {
     if (this.mode !== 'menu' || this.page !== 'hangar') return;
     this.hangarDragging = true;
     this.hangarLastX = e.clientX;
+    this.hangarLastY = e.clientY;
     this.hangarYawVel = 0;
+    this.hangarYawTarget = null;
     this.hangarIdleTimer = 0;
   };
 
   private readonly onCanvasPointerMove = (e: PointerEvent): void => {
     if (!this.hangarDragging || this.mode !== 'menu' || this.page !== 'hangar') return;
     const dx = e.clientX - this.hangarLastX;
+    const dy = e.clientY - this.hangarLastY;
     this.hangarLastX = e.clientX;
+    this.hangarLastY = e.clientY;
     this.hangarYaw -= dx * 0.011;
     this.hangarYawVel = -dx * 0.011 * 18;
+    this.hangarPitchTarget = THREE.MathUtils.clamp(this.hangarPitchTarget + dy * 0.006, 0.02, 1.05);
     this.hangarIdleTimer = 0;
   };
 
@@ -323,9 +334,31 @@ export class GameEngine {
 
   private readonly onCanvasWheel = (e: WheelEvent): void => {
     if (this.mode !== 'menu' || this.page !== 'hangar') return;
-    this.hangarZoom = THREE.MathUtils.clamp(this.hangarZoom + e.deltaY * 0.005, 5.6, 12.2);
+    this.hangarZoomTarget = THREE.MathUtils.clamp(this.hangarZoomTarget + e.deltaY * 0.005, 4.8, 12.2);
     this.hangarIdleTimer = 0;
   };
+
+  public setHangarCameraPreset(preset: 'hero' | 'cockpit' | 'top' | 'rear'): void {
+    this.hangarYawVel = 0;
+    this.hangarIdleTimer = 0;
+    if (preset === 'hero') {
+      this.hangarYawTarget = 2.42;
+      this.hangarPitchTarget = 0.24;
+      this.hangarZoomTarget = 8.4;
+    } else if (preset === 'cockpit') {
+      this.hangarYawTarget = 2.26;
+      this.hangarPitchTarget = 0.36;
+      this.hangarZoomTarget = 5.4;
+    } else if (preset === 'top') {
+      this.hangarYawTarget = Math.PI;
+      this.hangarPitchTarget = 1.05;
+      this.hangarZoomTarget = 9.4;
+    } else {
+      this.hangarYawTarget = 0.44;
+      this.hangarPitchTarget = 0.18;
+      this.hangarZoomTarget = 7.2;
+    }
+  }
 
   private readonly handleResize = (): void => {
     this.vpW = Math.max(1, window.innerWidth);
@@ -1007,11 +1040,20 @@ export class GameEngine {
     const squashXZ = this.duckTimer > 0 ? 1.18 : 1.0;
     this.glider.body.scale.lerp(this.tmpVec.set(squashXZ, squashY, 1.0), Math.min(1, dt * 18));
 
+    const nextTint: 'cruise' | 'boost' | 'overdrive' =
+      this.overdriveTimer > 0 ? 'overdrive' : this.padBoostTimer > 0 ? 'boost' : 'cruise';
+    if (nextTint !== this.lastEngineTint) {
+      this.lastEngineTint = nextTint;
+      this.glider.setEngineTint(nextTint);
+    }
+
     const flameMul =
-      0.85 + Math.sin(this.elapsed * 42) * 0.22 + (this.overdriveTimer > 0 ? 0.95 : this.padBoostTimer > 0 ? 0.55 : 0);
+      (isHangar ? 0.55 : 0.88) +
+      Math.sin(this.elapsed * 42) * 0.18 +
+      (this.overdriveTimer > 0 ? 0.95 : this.padBoostTimer > 0 ? 0.55 : 0);
     this.glider.thrusterLeft.scale.set(1, 1, flameMul);
     this.glider.thrusterRight.scale.set(1, 1, flameMul);
-    this.glider.thrusterCore.scale.set(1, 1, flameMul * 1.1);
+    this.glider.thrusterCore.scale.set(1, 1, flameMul * 1.12);
 
     this.glider.shieldAura.visible = this.shieldTimer > 0 && !isHangar;
     if (this.glider.shieldAura.visible) {
@@ -1046,15 +1088,32 @@ export class GameEngine {
 
     this.hangarPad.group.visible = isHangar;
     if (isHangar) {
-      this.hangarPad.group.position.set(this.playerX, 0.18, this.playerZ);
+      this.hangarPad.group.position.set(this.playerX, 0.24, this.playerZ);
       this.hangarPad.ringA.rotation.z = this.elapsed * 0.9;
       this.hangarPad.ringB.rotation.z = -this.elapsed * 0.65;
+      (this.hangarPad.scanBand.material as THREE.MeshBasicMaterial).opacity =
+        0.05 + Math.sin(this.elapsed * 2.2) * 0.025;
+      if (!this.hangarDragging) {
+        if (this.hangarYawTarget !== null) {
+          this.hangarYaw = THREE.MathUtils.lerp(this.hangarYaw, this.hangarYawTarget, Math.min(1, dt * 6));
+          if (Math.abs(this.hangarYaw - this.hangarYawTarget) < 0.01) this.hangarYawTarget = null;
+        } else {
+          this.hangarIdleTimer += dt;
+          if (this.hangarIdleTimer > 2.2) {
+            // Gentle hero-angle sway so the craft never hides behind the rear gantry arch automatically
+            const targetHero = 2.42 + Math.sin(this.elapsed * 0.35) * 0.38;
+            this.hangarYaw = THREE.MathUtils.lerp(this.hangarYaw, targetHero, Math.min(1, dt * 1.4));
+          }
+        }
+      }
+      this.hangarPitch = THREE.MathUtils.lerp(this.hangarPitch, this.hangarPitchTarget, Math.min(1, dt * 6));
+      this.hangarZoom = THREE.MathUtils.lerp(this.hangarZoom, this.hangarZoomTarget, Math.min(1, dt * 7));
     }
 
-    // Update wingtip ribbon contrails in world space
+    // Update wingtip ribbon contrails attached accurately to the active craft's real wingtips
     this.glider.body.updateWorldMatrix(true, false);
-    this.tmpLeftTip.set(-1.92, 0.08, 0.92).applyMatrix4(this.glider.body.matrixWorld);
-    this.tmpRightTip.set(1.92, 0.08, 0.92).applyMatrix4(this.glider.body.matrixWorld);
+    this.tmpLeftTip.copy(this.glider.wingtipLeftLocal).applyMatrix4(this.glider.body.matrixWorld);
+    this.tmpRightTip.copy(this.glider.wingtipRightLocal).applyMatrix4(this.glider.body.matrixWorld);
     const trailInt = isHangar
       ? 0
       : Math.min(
@@ -1501,7 +1560,7 @@ export class GameEngine {
     const targetFov =
       this.mode === 'menu'
         ? this.page === 'hangar'
-          ? THREE.MathUtils.clamp(isPortrait ? 48 : 44, 42, 54)
+          ? THREE.MathUtils.clamp(isPortrait ? 58 : 44, 42, 60)
           : baseFov
         : Math.min(82, baseFov + (useDynamicFov ? speedIntensity * (isPortrait ? 6.5 : 10.5) : 0));
     const nextFov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 3.8));
@@ -1513,22 +1572,33 @@ export class GameEngine {
     if (this.mode === 'menu') {
       if (this.page === 'hangar') {
         const stackedBottom = w <= 860 && !isShortLandscape;
-        const r = stackedBottom ? THREE.MathUtils.clamp(this.hangarZoom + 1.2, 8.2, 13.8) : this.hangarZoom;
+        // Portrait width solver guarantees the entire 4.6m wingspan fits with generous breathing room!
+        const minPortraitR = 3.55 / Math.max(0.22, Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * aspect);
+        const r = stackedBottom ? THREE.MathUtils.clamp(Math.max(this.hangarZoom, minPortraitR), 9.6, 17.5) : this.hangarZoom;
+        const rHoriz = r * Math.cos(this.hangarPitch);
+        const yOff = r * Math.sin(this.hangarPitch);
         if (stackedBottom) {
           this.tmpTargetPos.set(
-            this.playerX + Math.sin(this.hangarYaw) * r,
-            this.playerY + 3.0 + Math.sin(this.elapsed * 0.6) * 0.18,
-            this.playerZ + Math.cos(this.hangarYaw) * r,
+            this.playerX + Math.sin(this.hangarYaw) * rHoriz,
+            this.playerY + 0.45 + yOff + Math.sin(this.elapsed * 0.6) * 0.12,
+            this.playerZ + Math.cos(this.hangarYaw) * rHoriz,
           );
-          this.tmpLook.set(this.playerX, this.playerY - 1.35, this.playerZ);
+          this.tmpLook.set(this.playerX, this.playerY - 1.15, this.playerZ);
         } else {
-          const sideOffset = isShortLandscape ? 2.4 : isUltrawide ? 1.85 : 2.55;
+          // Shift along camera's ACTUAL screen-right vector so every angle (HERO, COCKPIT, TOP, THRUSTERS) clears the right dock!
+          const rightX = Math.cos(this.hangarYaw);
+          const rightZ = -Math.sin(this.hangarYaw);
+          const panRight = isShortLandscape ? 1.55 : isUltrawide ? 1.3 : 1.78;
           this.tmpTargetPos.set(
-            this.playerX + Math.sin(this.hangarYaw) * r + sideOffset * 0.65,
-            this.playerY + 2.8 + Math.sin(this.elapsed * 0.6) * 0.2,
-            this.playerZ + Math.cos(this.hangarYaw) * r,
+            this.playerX + Math.sin(this.hangarYaw) * rHoriz + rightX * panRight,
+            this.playerY + 0.3 + yOff + Math.sin(this.elapsed * 0.6) * 0.12,
+            this.playerZ + Math.cos(this.hangarYaw) * rHoriz + rightZ * panRight,
           );
-          this.tmpLook.set(this.playerX + sideOffset * 0.95, this.playerY + 0.15, this.playerZ);
+          this.tmpLook.set(
+            this.playerX + rightX * panRight,
+            this.playerY - 0.18,
+            this.playerZ + rightZ * panRight,
+          );
         }
         this.camPos.lerp(this.tmpTargetPos, Math.min(1, dt * 6));
         this.camLook.lerp(this.tmpLook, Math.min(1, dt * 7));
@@ -1604,6 +1674,7 @@ export class GameEngine {
     this.mats.foliagePrimary.color.copy(b.foliagePrimary);
     this.mats.foliageSecondary.color.copy(b.foliageSecondary);
     this.mats.accent.color.copy(b.accent);
+    this.mats.guideStrip.color.copy(b.trackCurbA);
   }
 
   private spawnWorldPopup(worldPos: THREE.Vector3, text: string, color: string): void {

@@ -8,6 +8,10 @@ export interface GameTextures {
   rockBump: THREE.CanvasTexture;
   hullMetal: THREE.CanvasTexture;
   hullBump: THREE.CanvasTexture;
+  aircraftPanel: THREE.CanvasTexture;
+  aircraftBump: THREE.CanvasTexture;
+  aircraftRoughness: THREE.CanvasTexture;
+  hangarDeck: THREE.CanvasTexture;
   solarPanel: THREE.CanvasTexture;
   boostPad: THREE.CanvasTexture;
   hazardStripe: THREE.CanvasTexture;
@@ -28,6 +32,10 @@ export function createGameTextures(): GameTextures {
   const rockBump = buildRockBumpTexture();
   const hullMetal = buildHullMetalTexture();
   const hullBump = buildHullBumpTexture();
+  const aircraftPanel = buildAircraftPanelTexture();
+  const aircraftBump = buildAircraftBumpTexture();
+  const aircraftRoughness = buildAircraftRoughnessTexture();
+  const hangarDeck = buildHangarDeckTexture();
   const solarPanel = buildSolarPanelTexture();
   const boostPad = buildBoostPadTexture();
   const hazardStripe = buildHazardStripeTexture();
@@ -40,7 +48,8 @@ export function createGameTextures(): GameTextures {
 
   const all = [
     trackDeck, trackBump, trackRoughness, rockStratified, rockBump,
-    hullMetal, hullBump, solarPanel, boostPad, hazardStripe,
+    hullMetal, hullBump, aircraftPanel, aircraftBump, aircraftRoughness,
+    hangarDeck, solarPanel, boostPad, hazardStripe,
     jumpCue, dodgeCue, duckHeader, duckCurtain, crateFace, rampDeck,
   ];
 
@@ -52,6 +61,10 @@ export function createGameTextures(): GameTextures {
     rockBump,
     hullMetal,
     hullBump,
+    aircraftPanel,
+    aircraftBump,
+    aircraftRoughness,
+    hangarDeck,
     solarPanel,
     boostPad,
     hazardStripe,
@@ -80,44 +93,50 @@ function setupTex(
   return tex;
 }
 
-/** Detailed weathered sandstone/concrete roadway tinted per biome. */
+/** Detailed weathered architectural roadway deck tinted per biome. */
 function buildTrackDeckTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d')!;
 
-  ctx.fillStyle = '#f2efe9';
+  ctx.fillStyle = '#f0ece4';
   ctx.fillRect(0, 0, 512, 512);
 
-  // Subtle tonal asphalt/stone slab variation
+  // Subtle weathered concrete/asphalt slab variation + bolted expansion plates
   for (let row = 0; row < 4; row++) {
-    ctx.fillStyle = row % 2 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(60,40,30,0.04)';
+    ctx.fillStyle = row % 2 === 0 ? 'rgba(255,255,255,0.09)' : 'rgba(48,36,28,0.045)';
     ctx.fillRect(0, row * 128, 512, 128);
-    // Recessed expansion joint seam
-    ctx.fillStyle = 'rgba(30, 22, 18, 0.14)';
-    ctx.fillRect(0, row * 128, 512, 5);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
-    ctx.fillRect(0, row * 128 + 5, 512, 2);
+    // Recessed bolted expansion joint seam
+    ctx.fillStyle = 'rgba(28, 24, 22, 0.22)';
+    ctx.fillRect(0, row * 128, 512, 6);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+    ctx.fillRect(0, row * 128 + 6, 512, 2);
+    // Subtle steel expansion tooth notches along seams
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.16)';
+    for (let x = 24; x < 490; x += 28) {
+      ctx.fillRect(x, row * 128 + 1, 10, 4);
+    }
   }
 
-  // Subtle longitudinal hover-wake streaks per lane
+  // Subtle hover-wake scorch & polished airflow strips per lane
   const lanePositions = [108, 256, 404];
   for (const cx of lanePositions) {
-    const grad = ctx.createLinearGradient(cx - 58, 0, cx + 58, 0);
+    const grad = ctx.createLinearGradient(cx - 60, 0, cx + 60, 0);
     grad.addColorStop(0, 'rgba(255,255,255,0)');
-    grad.addColorStop(0.28, 'rgba(80,60,45,0.045)');
-    grad.addColorStop(0.5, 'rgba(255,255,255,0.22)');
-    grad.addColorStop(0.72, 'rgba(80,60,45,0.045)');
+    grad.addColorStop(0.24, 'rgba(72,54,42,0.065)');
+    grad.addColorStop(0.5, 'rgba(255,255,255,0.28)');
+    grad.addColorStop(0.76, 'rgba(72,54,42,0.065)');
     grad.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = grad;
-    ctx.fillRect(cx - 58, 0, 116, 512);
+    ctx.fillRect(cx - 60, 0, 120, 512);
   }
 
   // Embedded road chevrons pointing forward
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
-  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+  ctx.lineWidth = 4.5;
   ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
   for (const cx of lanePositions) {
     for (let y = 64; y < 512; y += 256) {
       ctx.beginPath();
@@ -128,21 +147,23 @@ function buildTrackDeckTexture(): THREE.CanvasTexture {
     }
   }
 
-  // Crisp shoulder rumble lines
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
-  ctx.fillRect(24, 0, 11, 512);
-  ctx.fillRect(477, 0, 11, 512);
+  // Crisp double-edge shoulder safety stripes & tactile rumble notches
+  ctx.fillStyle = 'rgba(30, 41, 59, 0.14)';
+  ctx.fillRect(0, 0, 32, 512);
+  ctx.fillRect(480, 0, 32, 512);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+  ctx.fillRect(28, 0, 10, 512);
+  ctx.fillRect(474, 0, 10, 512);
 
-  // Diagonal micro-hash shoulder strips
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
   for (let y = 0; y < 512; y += 32) {
-    ctx.fillRect(10, y, 10, 14);
-    ctx.fillRect(492, y, 10, 14);
+    ctx.fillStyle = (y / 32) % 2 === 0 ? 'rgba(255, 255, 255, 0.52)' : 'rgba(255, 160, 90, 0.25)';
+    ctx.fillRect(8, y, 13, 18);
+    ctx.fillRect(491, y, 13, 18);
   }
 
   // Dashed lane divider lines
   for (const dx of [179, 325]) {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
     for (let y = 14; y < 512; y += 128) {
       ctx.beginPath();
       ctx.roundRect(dx, y, 9, 72, 4);
@@ -150,12 +171,12 @@ function buildTrackDeckTexture(): THREE.CanvasTexture {
     }
   }
 
-  // Aggregate mineral speckle for tactile high-speed flow
-  for (let i = 0; i < 1400; i++) {
+  // Fine stone/asphalt mineral aggregate grit for crisp speed flow
+  for (let i = 0; i < 2000; i++) {
     const x = Math.random() * 512;
     const y = Math.random() * 512;
     const s = 1 + Math.random() * 2.2;
-    ctx.fillStyle = Math.random() > 0.48 ? 'rgba(255,255,255,0.16)' : 'rgba(55,40,30,0.06)';
+    ctx.fillStyle = Math.random() > 0.48 ? 'rgba(255,255,255,0.2)' : 'rgba(45,35,28,0.08)';
     ctx.fillRect(x, y, s, s);
   }
 
@@ -209,31 +230,68 @@ function buildTrackRoughnessTexture(): THREE.CanvasTexture {
   return setupTex(c, 1, 3, false);
 }
 
-/** Stratified sedimentary rock layers tinted by biome rock color. */
+/** Natural weathered sedimentary sandstone with wavy strata, fractures & mineral grain. */
 function buildRockStratifiedTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 256;
+  c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#ededed';
-  ctx.fillRect(0, 0, 256, 512);
+  ctx.fillStyle = '#ece8e2';
+  ctx.fillRect(0, 0, 512, 512);
 
+  // Organic wavy horizontal sedimentary beds
   let y = 0;
   while (y < 512) {
-    const bandH = 12 + Math.random() * 34;
-    const tone = 205 + Math.floor(Math.random() * 48);
-    ctx.fillStyle = `rgb(${tone},${Math.max(170, tone - 8)},${Math.max(160, tone - 14)})`;
-    ctx.fillRect(0, y, 256, bandH);
-    // Thin darker crevice line between sedimentary strata
-    ctx.fillStyle = 'rgba(40, 20, 10, 0.22)';
-    ctx.fillRect(0, y, 256, 2);
+    const bandH = 14 + Math.random() * 34;
+    const tone = 192 + Math.floor(Math.random() * 60);
+    const wave = Math.sin(y * 0.04) * 6;
+    ctx.fillStyle = `rgb(${tone},${Math.max(162, tone - 10)},${Math.max(150, tone - 18)})`;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    for (let x = 0; x <= 512; x += 64) {
+      ctx.lineTo(x, y + Math.sin(x * 0.025 + y * 0.05) * 5 + wave * 0.3);
+    }
+    ctx.lineTo(512, y + bandH);
+    ctx.lineTo(0, y + bandH);
+    ctx.closePath();
+    ctx.fill();
+
+    // Soft eroded crevice shadow line between rock strata
+    ctx.strokeStyle = 'rgba(42, 22, 14, 0.24)';
+    ctx.lineWidth = 2 + Math.random() * 2;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    for (let x = 0; x <= 512; x += 64) {
+      ctx.lineTo(x, y + Math.sin(x * 0.025 + y * 0.05) * 5 + wave * 0.3);
+    }
+    ctx.stroke();
     y += bandH;
   }
 
-  // Subtle vertical erosion streaks
-  for (let i = 0; i < 65; i++) {
-    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.08)';
-    ctx.fillRect(Math.random() * 256, 0, 2 + Math.random() * 6, 512);
+  // Vertical rain-wash erosion streaks & angular geological fracture fissures
+  for (let i = 0; i < 110; i++) {
+    ctx.fillStyle = Math.random() > 0.45 ? 'rgba(30,18,12,0.08)' : 'rgba(255,255,255,0.09)';
+    ctx.fillRect(Math.random() * 512, Math.random() * 120, 2 + Math.random() * 8, 220 + Math.random() * 290);
+  }
+  ctx.strokeStyle = 'rgba(30, 18, 12, 0.2)';
+  ctx.lineWidth = 1.6;
+  for (let f = 0; f < 16; f++) {
+    let fx = Math.random() * 512;
+    let fy = Math.random() * 340;
+    ctx.beginPath();
+    ctx.moveTo(fx, fy);
+    for (let seg = 0; seg < 4; seg++) {
+      fx += (Math.random() - 0.5) * 26;
+      fy += 18 + Math.random() * 28;
+      ctx.lineTo(fx, fy);
+    }
+    ctx.stroke();
+  }
+
+  // Mineral rock speckle
+  for (let i = 0; i < 1600; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(40,24,18,0.1)';
+    ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
   }
   return setupTex(c, 2, 1, true);
 }
@@ -303,6 +361,257 @@ function buildHullBumpTexture(): THREE.CanvasTexture {
   ctx.lineTo(128, 256);
   ctx.stroke();
   return setupTex(c, 1, 1, false);
+}
+
+/** High-detail 512px aerospace composite skin: staggered panels, rivets, brushed grain, stencils. */
+function buildAircraftPanelTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+
+  ctx.fillStyle = '#f8f9fb';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle tonal panel variation like real riveted aircraft aluminum/carbon skin
+  const panels = [
+    [0, 0, 172, 160, 'rgba(15, 23, 42, 0.03)'],
+    [172, 0, 180, 160, 'rgba(255, 255, 255, 0.35)'],
+    [352, 0, 160, 160, 'rgba(15, 23, 42, 0.045)'],
+    [0, 160, 256, 176, 'rgba(255, 255, 255, 0.25)'],
+    [256, 160, 256, 176, 'rgba(15, 23, 42, 0.035)'],
+    [0, 336, 152, 176, 'rgba(15, 23, 42, 0.04)'],
+    [152, 336, 208, 176, 'rgba(255, 255, 255, 0.22)'],
+    [360, 336, 152, 176, 'rgba(15, 23, 42, 0.03)'],
+  ] as const;
+  for (const [x, y, w, h, col] of panels) {
+    ctx.fillStyle = col;
+    ctx.fillRect(x, y, w, h);
+  }
+
+  // Subtle longitudinal airflow brushed micro-streaks
+  for (let i = 0; i < 420; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const len = 18 + Math.random() * 56;
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.18)' : 'rgba(30,41,59,0.025)';
+    ctx.fillRect(x, y, 1.2, len);
+  }
+
+  // Crisp staggered structural seam lines
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
+  ctx.lineWidth = 2;
+  const hLines = [160, 336];
+  for (const y of hLines) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(512, y);
+    ctx.stroke();
+  }
+  const vSegs = [
+    [172, 0, 160],
+    [352, 0, 160],
+    [256, 160, 336],
+    [152, 336, 512],
+    [360, 336, 512],
+  ] as const;
+  for (const [x, y1, y2] of vSegs) {
+    ctx.beginPath();
+    ctx.moveTo(x, y1);
+    ctx.lineTo(x, y2);
+    ctx.stroke();
+  }
+
+  // Recessed maintenance inspection hatch with rounded corners
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.28)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(198, 206, 44, 62, 6);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(239, 68, 68, 0.36)';
+  ctx.fillRect(204, 214, 10, 4); // tiny "NO STEP" / latch accent mark
+
+  // Micro flush rivets along horizontal seams
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
+  for (const y of [152, 168, 328, 344]) {
+    for (let x = 14; x < 512; x += 24) {
+      ctx.beginPath();
+      ctx.arc(x, y, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  return setupTex(c, 1, 1, true);
+}
+
+function buildAircraftBumpTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#888888';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Recessed panel joints
+  ctx.strokeStyle = '#323232';
+  ctx.lineWidth = 3;
+  for (const y of [160, 336]) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(512, y);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(172, 0); ctx.lineTo(172, 160);
+  ctx.moveTo(352, 0); ctx.lineTo(352, 160);
+  ctx.moveTo(256, 160); ctx.lineTo(256, 336);
+  ctx.moveTo(152, 336); ctx.lineTo(152, 512);
+  ctx.moveTo(360, 336); ctx.lineTo(360, 512);
+  ctx.roundRect(198, 206, 44, 62, 6);
+  ctx.stroke();
+
+  // Subtle dimpled rivets
+  ctx.fillStyle = '#505050';
+  for (const y of [152, 168, 328, 344]) {
+    for (let x = 14; x < 512; x += 24) {
+      ctx.beginPath();
+      ctx.arc(x, y, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  return setupTex(c, 1, 1, false);
+}
+
+function buildAircraftRoughnessTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+  // Mostly satin-gloss painted composite (darker = shinier)
+  ctx.fillStyle = '#4c4c4c';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle matte panel variations
+  ctx.fillStyle = '#626262';
+  ctx.fillRect(352, 0, 160, 160);
+  ctx.fillRect(256, 160, 256, 176);
+
+  // Matte recessed panel seams
+  ctx.strokeStyle = '#c8c8c8';
+  ctx.lineWidth = 4;
+  for (const y of [160, 336]) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(512, y);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(172, 0); ctx.lineTo(172, 160);
+  ctx.moveTo(352, 0); ctx.lineTo(352, 160);
+  ctx.moveTo(256, 160); ctx.lineTo(256, 336);
+  ctx.stroke();
+  return setupTex(c, 1, 1, false);
+}
+
+/** Precision circular aerospace launch turntable deck decal texture (512x512). */
+function buildHangarDeckTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+  const cx = 256;
+  const cy = 256;
+
+  // Radial brushed dark titanium floor
+  const bg = ctx.createRadialGradient(cx, cy, 18, cx, cy, 256);
+  bg.addColorStop(0, '#1e2c42');
+  bg.addColorStop(0.55, '#172235');
+  bg.addColorStop(1, '#0f172a');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Concentric technical rings
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+  ctx.lineWidth = 2;
+  for (const r of [64, 128, 188, 224, 242]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Cyan docking ring + compass degree ticks
+  ctx.strokeStyle = 'rgba(56, 232, 245, 0.65)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 198, 0, Math.PI * 2);
+  ctx.stroke();
+
+  for (let deg = 0; deg < 360; deg += 5) {
+    const a = (deg * Math.PI) / 180;
+    const major = deg % 30 === 0;
+    const mid = deg % 15 === 0;
+    const r1 = major ? 204 : mid ? 210 : 214;
+    const r2 = 222;
+    ctx.strokeStyle = major ? 'rgba(251, 191, 36, 0.85)' : 'rgba(148, 163, 184, 0.45)';
+    ctx.lineWidth = major ? 3 : 1.4;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+    ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+    ctx.stroke();
+  }
+
+  // 8 radial hydraulic floor sector seams
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+  ctx.lineWidth = 4;
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 64, cy + Math.sin(a) * 64);
+    ctx.lineTo(cx + Math.cos(a) * 242, cy + Math.sin(a) * 242);
+    ctx.stroke();
+  }
+
+  // Amber/dark outer warning hash segments
+  ctx.strokeStyle = 'rgba(245, 158, 11, 0.58)';
+  ctx.lineWidth = 10;
+  ctx.setLineDash([14, 14]);
+  ctx.beginPath();
+  ctx.arc(cx, cy, 236, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Forward runway launch chevron pointing toward -Z (top of UV)
+  ctx.fillStyle = 'rgba(56, 232, 245, 0.72)';
+  ctx.beginPath();
+  ctx.moveTo(cx, 74);
+  ctx.lineTo(cx + 28, 112);
+  ctx.lineTo(cx + 14, 112);
+  ctx.lineTo(cx, 93);
+  ctx.lineTo(cx - 14, 112);
+  ctx.lineTo(cx - 28, 112);
+  ctx.closePath();
+  ctx.fill();
+
+  // Crisp aerospace bay markings
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.52)';
+  ctx.font = 'bold 20px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('BAY 01', cx, 404);
+  ctx.font = 'bold 12px sans-serif';
+  ctx.fillStyle = 'rgba(251, 191, 36, 0.65)';
+  ctx.fillText('SUNDRIFT LAUNCH PAD', cx, 422);
+
+  // Center holographic reticle cross
+  ctx.strokeStyle = 'rgba(56, 232, 245, 0.42)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx - 42, cy); ctx.lineTo(cx + 42, cy);
+  ctx.moveTo(cx, cy - 42); ctx.lineTo(cx, cy + 42);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
 }
 
 /** Realistic photovoltaic solar cell array grid. */

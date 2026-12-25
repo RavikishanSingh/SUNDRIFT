@@ -47,6 +47,10 @@ const pageEls: Record<AppPage, HTMLElement> = {
 
 const hangarTitle = byId<HTMLHeadingElement>('hangar-craft-title');
 const hangarTagline = byId<HTMLParagraphElement>('hangar-craft-tagline');
+const specRoleEl = byId<HTMLElement>('spec-role');
+const specSpanEl = byId<HTMLElement>('spec-span');
+const specDriveEl = byId<HTMLElement>('spec-drive');
+const hangarLiveryNameEl = byId<HTMLSpanElement>('hangar-livery-name');
 const hangarCraftsList = byId<HTMLDivElement>('hangar-crafts-list');
 const hangarLiveriesList = byId<HTMLDivElement>('hangar-liveries-list');
 const hangarUpgradesList = byId<HTMLDivElement>('hangar-upgrades-list');
@@ -173,6 +177,11 @@ function renderSaveUI(save: PlayerSave): void {
   const activeCraft = getCraftDef(save.selectedCraft);
   hangarTitle.textContent = activeCraft.name;
   hangarTagline.textContent = activeCraft.tagline;
+  specRoleEl.textContent = activeCraft.role;
+  specSpanEl.textContent = activeCraft.wingspan;
+  specDriveEl.textContent = activeCraft.powerplant;
+  const activeLiv = LIVERIES.find((l) => l.id === save.selectedLivery) ?? LIVERIES[0];
+  hangarLiveryNameEl.textContent = activeLiv.name;
 
   hangarCraftsList.innerHTML = '';
   for (const c of CRAFTS) {
@@ -522,6 +531,16 @@ document.querySelectorAll('[data-page]').forEach((el) => {
   el.addEventListener('click', () => {
     const p = (el as HTMLElement).dataset.page as AppPage;
     engine.setPage(p);
+  });
+});
+
+const camPills = document.querySelectorAll<HTMLButtonElement>('[data-cam]');
+camPills.forEach((btn) => {
+  btn.addEventListener('pointerdown', (e) => e.stopPropagation());
+  btn.addEventListener('click', () => {
+    const preset = btn.dataset.cam as 'hero' | 'cockpit' | 'top' | 'rear';
+    camPills.forEach((b) => b.classList.toggle('active', b === btn));
+    engine.setHangarCameraPreset(preset);
   });
 });
 

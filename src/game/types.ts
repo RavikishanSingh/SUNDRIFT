@@ -68,6 +68,9 @@ export interface CraftDef {
   id: CraftId;
   name: string;
   tagline: string;
+  role: string;
+  wingspan: string;
+  powerplant: string;
   cost: number;
   speedRating: number;
   handlingRating: number;
@@ -181,6 +184,9 @@ export const CRAFTS: readonly CraftDef[] = [
     id: 'valkyrie',
     name: 'VALKYRIE MK-I',
     tagline: 'Balanced solar delta interceptor',
+    role: 'DELTA INTERCEPTOR',
+    wingspan: '4.1m',
+    powerplant: 'TWIN-VECTOR + AUX',
     cost: 0,
     speedRating: 3,
     handlingRating: 4,
@@ -194,6 +200,9 @@ export const CRAFTS: readonly CraftDef[] = [
     id: 'zephyr',
     name: 'ZEPHYR DART',
     tagline: 'Forward-swept high-agility racer',
+    role: 'HYPER-AGILITY DART',
+    wingspan: '3.9m',
+    powerplant: 'DUAL RAM-TURBINE',
     cost: 150,
     speedRating: 5,
     handlingRating: 5,
@@ -207,6 +216,9 @@ export const CRAFTS: readonly CraftDef[] = [
     id: 'titan',
     name: 'TITAN HORIZON',
     tagline: 'Twin-boom heavy sky cruiser',
+    role: 'SOLAR SKY CRUISER',
+    wingspan: '4.6m',
+    powerplant: 'QUAD-RING SOLAR',
     cost: 320,
     speedRating: 3,
     handlingRating: 3,

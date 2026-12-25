@@ -235,29 +235,28 @@ export class SkyAndWater {
     this.waterMesh.position.y = -24;
     this.group.add(this.waterMesh);
 
-    // --- Stylized low-poly cloud fleet ---
+    // --- Soft sculpted cumulus cloud fleet ---
     this.cloudMatTop = new THREE.MeshStandardMaterial({
       color: initialBiome.cloudColor.clone(),
-      flatShading: true,
-      roughness: 0.92,
+      roughness: 0.94,
     });
     this.cloudMatBottom = new THREE.MeshStandardMaterial({
       color: initialBiome.cloudShadow.clone(),
-      flatShading: true,
-      roughness: 0.95,
+      roughness: 0.96,
     });
 
-    const puffGeo = new THREE.IcosahedronGeometry(1, 0);
+    const puffGeo = new THREE.IcosahedronGeometry(1, 1);
     for (let i = 0; i < 20; i++) {
       const cloud = new THREE.Group();
-      const puffs = 3 + (i % 3);
+      const puffs = 5 + (i % 3);
       for (let j = 0; j < puffs; j++) {
-        const isUnder = j === puffs - 1;
-        const m = new THREE.Mesh(puffGeo, isUnder ? this.cloudMatBottom : this.cloudMatTop);
-        const rx = (j - (puffs - 1) * 0.5) * 6.5;
-        m.position.set(rx, isUnder ? -1.4 : (j % 2) * 1.4, (Math.random() - 0.5) * 2.5);
-        const s = 4.2 + Math.random() * 3.8;
-        m.scale.set(s * 1.35, s * 0.58, s * 0.88);
+        const isBase = j >= puffs - 2;
+        const m = new THREE.Mesh(puffGeo, isBase ? this.cloudMatBottom : this.cloudMatTop);
+        const rx = (j - (puffs - 1) * 0.5) * 4.4;
+        const ry = isBase ? -1.15 : 0.8 + Math.sin(j * 1.4) * 1.4;
+        m.position.set(rx, ry, (Math.random() - 0.5) * 2.8);
+        const s = (isBase ? 5.0 : 3.8) + Math.random() * 3.1;
+        m.scale.set(s * 1.38, s * (isBase ? 0.36 : 0.64), s * 0.92);
         cloud.add(m);
       }
 
@@ -356,18 +355,52 @@ export class SkyAndWater {
     }
     this.group.add(this.godRaysGroup);
 
-    // --- Distant low-poly coastal sailboats gliding across the ocean ---
-    const hullMat = new THREE.MeshStandardMaterial({ color: '#f7f2e8', flatShading: true, roughness: 0.6 });
-    const sailMat = new THREE.MeshStandardMaterial({ color: '#ff6e59', flatShading: true, roughness: 0.72, side: THREE.DoubleSide });
+    // --- Sculpted coastal sailboats with pointed hulls, masts, mainsails & jibs ---
+    const hullMat = new THREE.MeshStandardMaterial({ color: '#f7f2e8', roughness: 0.52 });
+    const deckWoodMat = new THREE.MeshStandardMaterial({ color: '#7c5338', roughness: 0.8 });
+    const sailMat = new THREE.MeshStandardMaterial({ color: '#fff8f0', roughness: 0.65, side: THREE.DoubleSide });
+    const jibMat = new THREE.MeshStandardMaterial({ color: '#ff6e59', roughness: 0.68, side: THREE.DoubleSide });
+
+    const boatHullShape = new THREE.Shape();
+    boatHullShape.moveTo(0, 3.6);
+    boatHullShape.quadraticCurveTo(1.5, 1.2, 1.3, -2.6);
+    boatHullShape.lineTo(0.85, -3.2);
+    boatHullShape.lineTo(-0.85, -3.2);
+    boatHullShape.lineTo(-1.3, -2.6);
+    boatHullShape.quadraticCurveTo(-1.5, 1.2, 0, 3.6);
+    const boatHullGeo = new THREE.ExtrudeGeometry(boatHullShape, { depth: 1.0, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.12, bevelSegments: 1 });
+    boatHullGeo.rotateX(-Math.PI / 2);
+
+    const mainSailShape = new THREE.Shape();
+    mainSailShape.moveTo(0, 0);
+    mainSailShape.lineTo(0, 8.6);
+    mainSailShape.quadraticCurveTo(1.8, 3.6, 3.8, 0.2);
+    mainSailShape.closePath();
+    const mainSailGeo = new THREE.ShapeGeometry(mainSailShape);
+
+    const jibShape = new THREE.Shape();
+    jibShape.moveTo(0, 0.4);
+    jibShape.lineTo(0, 7.2);
+    jibShape.lineTo(-2.5, 0.3);
+    jibShape.closePath();
+    const jibGeo = new THREE.ShapeGeometry(jibShape);
+
     for (let i = 0; i < 6; i++) {
       const boat = new THREE.Group();
-      const hull = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.1, 6.2), hullMat);
-      hull.position.y = 0.4;
+      const hull = new THREE.Mesh(boatHullGeo, hullMat);
+      hull.position.y = -0.1;
       boat.add(hull);
-      const sail = new THREE.Mesh(new THREE.ConeGeometry(2.6, 8.2, 3), sailMat);
-      sail.position.set(0, 4.8, 0.2);
-      sail.scale.set(0.24, 1, 1);
-      boat.add(sail);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 9.2, 6), deckWoodMat);
+      mast.position.set(0, 4.9, 0.3);
+      boat.add(mast);
+      const mainSail = new THREE.Mesh(mainSailGeo, sailMat);
+      mainSail.rotation.y = -Math.PI / 2;
+      mainSail.position.set(0, 1.1, 0.25);
+      boat.add(mainSail);
+      const jib = new THREE.Mesh(jibGeo, jibMat);
+      jib.rotation.y = -Math.PI / 2;
+      jib.position.set(0, 1.0, -0.1);
+      boat.add(jib);
 
       const side = i % 2 === 0 ? -1 : 1;
       const baseX = side * (48 + Math.random() * 88);

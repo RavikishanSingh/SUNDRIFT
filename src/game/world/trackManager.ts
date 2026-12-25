@@ -3,6 +3,9 @@ import { CONFIG, ObstacleKind, PowerUpType } from '../types';
 import {
   buildAqueduct,
   buildBoostPadMesh,
+  buildBoulderCluster,
+  buildBushCluster,
+  buildCoastalCliff,
   buildMesaSpire,
   buildObstacleMesh,
   buildPowerUpMesh,
@@ -13,7 +16,6 @@ import {
   buildSolarArray,
   buildTrackSegmentMesh,
   buildWindTurbine,
-  getSharedOutcropGeometry,
   SharedMaterials,
 } from './props';
 
@@ -748,56 +750,87 @@ export class TrackManager {
   }
 
   private populateScenery(chunk: TrackChunk, idx: number): void {
-    // Stratified mesas framing both flanks
-    for (let i = 0; i < 5; i++) {
+    // Multi-depth sculpted mesas: midground canyon cliffs + towering distant horizon massifs
+    for (let i = 0; i < 4; i++) {
       const side = i % 2 === 0 ? -1 : 1;
-      const dist = 25 + Math.random() * 68;
-      const scale = 0.72 + Math.random() * 1.15;
+      const dist = 28 + Math.random() * 26;
+      const scale = 0.72 + Math.random() * 0.58;
       const mesa = buildMesaSpire(scale, this.mats);
       mesa.position.set(side * dist, 0, (Math.random() - 0.5) * CONFIG.CHUNK_LENGTH);
       chunk.scenery.add(mesa);
+    }
+    for (let i = 0; i < 3; i++) {
+      const side = (i + idx) % 2 === 0 ? -1 : 1;
+      const dist = 64 + Math.random() * 58;
+      const scale = 1.2 + Math.random() * 0.85;
+      const massif = buildMesaSpire(scale, this.mats);
+      massif.position.set(side * dist, -2, (Math.random() - 0.5) * CONFIG.CHUNK_LENGTH);
+      chunk.scenery.add(massif);
     }
 
     if (idx % 3 === 0) {
       const arch = buildRockArch(this.mats);
       const side = idx % 2 === 0 ? 1 : -1;
-      arch.position.set(side * 28, 0, (Math.random() - 0.5) * 20);
+      arch.position.set(side * 34, 0, (Math.random() - 0.5) * 18);
       arch.rotation.y = side * 0.42;
       chunk.scenery.add(arch);
     } else if (idx % 3 === 1) {
       const aqueduct = buildAqueduct(this.mats);
       const side = idx % 2 === 0 ? -1 : 1;
-      aqueduct.position.set(side * 42, -1, 0);
-      aqueduct.rotation.y = side * 0.25;
+      aqueduct.position.set(side * 46, -1, 0);
+      aqueduct.rotation.y = Math.PI / 2 + side * 0.14;
       chunk.scenery.add(aqueduct);
     }
 
-    // Cliffside outcrops sporting trees, solar-panel arrays, or animated wind turbines
+    // Lush foreground sculpted cliff islands sporting tree groves, bushes, boulders, solar arrays, or wind turbines
     for (const side of [-1, 1]) {
-      const z = (Math.random() - 0.5) * 30;
-      const outcrop = new THREE.Mesh(getSharedOutcropGeometry(), this.mats.rockPrimary);
-      outcrop.position.set(side * 14.2, -12.6, z);
-      chunk.scenery.add(outcrop);
+      const z = (Math.random() - 0.5) * 28;
+      const island = buildCoastalCliff(this.mats);
+      island.position.set(side * 15.2, 0, z);
+      island.scale.setScalar(0.92 + Math.random() * 0.24);
+      chunk.scenery.add(island);
+
+      // Ground boulders & scrub bushes hugging every cliff edge
+      const rocks = buildBoulderCluster(this.mats);
+      rocks.position.set(side * 14.2, -0.35, z + (Math.random() > 0.5 ? 2.1 : -2.1));
+      chunk.scenery.add(rocks);
 
       const pick = (Math.abs(idx) + (side > 0 ? 1 : 0)) % 3;
       if (pick === 0) {
-        const tree = buildRoadsideTree(this.mats);
-        tree.position.set(side * 14.2, -0.6, z);
-        tree.scale.setScalar(0.84 + Math.random() * 0.55);
-        chunk.scenery.add(tree);
+        const tree1 = buildRoadsideTree(this.mats);
+        tree1.position.set(side * 15.0, -0.35, z - 0.8);
+        tree1.scale.setScalar(0.9 + Math.random() * 0.45);
+        chunk.scenery.add(tree1);
+
+        const tree2 = buildRoadsideTree(this.mats);
+        tree2.position.set(side * 16.4, -0.45, z + 1.4);
+        tree2.scale.setScalar(0.68 + Math.random() * 0.35);
+        chunk.scenery.add(tree2);
+
+        const bush = buildBushCluster(this.mats);
+        bush.position.set(side * 13.8, -0.4, z + 0.6);
+        chunk.scenery.add(bush);
       } else if (pick === 1) {
         const arr = buildSolarArray(this.mats);
-        arr.position.set(side * 14.2, -0.7, z);
+        arr.position.set(side * 15.2, -0.25, z);
         arr.rotation.y = side > 0 ? -0.35 : 0.35;
         chunk.scenery.add(arr);
+
+        const bush = buildBushCluster(this.mats);
+        bush.position.set(side * 13.9, -0.4, z - 2.1);
+        chunk.scenery.add(bush);
       } else {
         const turbine = buildWindTurbine(this.mats);
-        turbine.position.set(side * 18.5, -1.5, z);
+        turbine.position.set(side * 18.8, -1.2, z);
         turbine.rotation.y = side > 0 ? -0.25 : 0.25;
         chunk.scenery.add(turbine);
         if (turbine.userData.rotor) {
           chunk.turbines.push(turbine.userData.rotor as THREE.Group);
         }
+        const tree = buildRoadsideTree(this.mats);
+        tree.position.set(side * 14.5, -0.35, z + 1.6);
+        tree.scale.setScalar(0.82);
+        chunk.scenery.add(tree);
       }
     }
   }

@@ -240,12 +240,23 @@
           </div>
         </section>
 
-        <!-- PAGE 2: HANGAR (Live 360° interactive turntable showcase) -->
+        <!-- PAGE 2: HANGAR (Live 360° interactive aerospace launch bay) -->
         <section id="page-hangar" class="page-view hangar-page hidden">
           <div class="hangar-left-label glass-dark">
-            <span class="hangar-kicker">360° LIVE SHOWCASE · DRAG TO SPIN</span>
+            <span class="hangar-kicker">BAY-01 LIVE SHOWCASE · DRAG TO ORBIT</span>
             <h2 id="hangar-craft-title">VALKYRIE MK-I</h2>
             <p id="hangar-craft-tagline">Balanced solar delta interceptor</p>
+            <div class="hangar-specs-row">
+              <span class="spec-pill"><small>CLASS</small><strong id="spec-role">DELTA INTERCEPTOR</strong></span>
+              <span class="spec-pill"><small>SPAN</small><strong id="spec-span">4.1m</strong></span>
+              <span class="spec-pill"><small>DRIVE</small><strong id="spec-drive">TWIN-VECTOR</strong></span>
+            </div>
+            <div class="hangar-cam-row" role="group" aria-label="Hangar camera angles">
+              <button class="cam-pill active" type="button" data-cam="hero">HERO</button>
+              <button class="cam-pill" type="button" data-cam="cockpit">COCKPIT</button>
+              <button class="cam-pill" type="button" data-cam="top">TOP</button>
+              <button class="cam-pill" type="button" data-cam="rear">THRUSTERS</button>
+            </div>
           </div>
           <aside class="hangar-dock glass-panel-dark">
             <div class="dock-section">
@@ -253,7 +264,10 @@
               <div id="hangar-crafts-list" class="craft-list"></div>
             </div>
             <div class="dock-section">
-              <h3>PAINT LIVERY</h3>
+              <div class="dock-head-row">
+                <h3>PAINT LIVERY</h3>
+                <span id="hangar-livery-name" class="livery-active-label">Solar Coral</span>
+              </div>
               <div id="hangar-liveries-list" class="livery-row"></div>
             </div>
             <div class="dock-section">

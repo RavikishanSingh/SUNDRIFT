@@ -44,9 +44,16 @@ export interface SharedMaterials {
   archBeam: THREE.MeshBasicMaterial;
   foamMat: THREE.MeshBasicMaterial;
   lampGlow: THREE.MeshBasicMaterial;
+  guideStrip: THREE.MeshBasicMaterial;
+  bridgeApron: THREE.MeshStandardMaterial;
+  barkMat: THREE.MeshStandardMaterial;
   cableMat: THREE.LineBasicMaterial;
   hullTex: THREE.CanvasTexture;
   hullBump: THREE.CanvasTexture;
+  aircraftPanel: THREE.CanvasTexture;
+  aircraftBump: THREE.CanvasTexture;
+  aircraftRoughness: THREE.CanvasTexture;
+  solarTex: THREE.CanvasTexture;
   dispose: () => void;
 }
 
@@ -288,6 +295,22 @@ export function createSharedMaterials(tex: GameTextures): SharedMaterials {
   const lampGlow = new THREE.MeshBasicMaterial({
     color: '#ffcf70',
   });
+  const guideStrip = new THREE.MeshBasicMaterial({
+    color: '#38f2e0',
+    transparent: true,
+    opacity: 0.78,
+  });
+  const bridgeApron = new THREE.MeshStandardMaterial({
+    color: '#344154',
+    map: tex.hullMetal,
+    roughness: 0.56,
+    metalness: 0.34,
+  });
+  const barkMat = new THREE.MeshStandardMaterial({
+    color: '#5b3f2f',
+    flatShading: true,
+    roughness: 0.94,
+  });
   const cableMat = new THREE.LineBasicMaterial({
     color: '#2c374b',
     transparent: true,
@@ -302,7 +325,8 @@ export function createSharedMaterials(tex: GameTextures): SharedMaterials {
     steelTrim, solarPanel, crate, crateGlow, boostPad, rampDeck, deckTop,
     shard, shardRing, shieldOrb, magnetCore, overdriveCore, whiteTrim,
     droneCore, strobeAmber, laserBeam, laserCore, warnEdgeJump, warnEdgeDodge,
-    warnEdgeLaser, scannerCone, archBeam, foamMat, lampGlow, cableMat,
+    warnEdgeLaser, scannerCone, archBeam, foamMat, lampGlow, guideStrip,
+    bridgeApron, barkMat, cableMat,
   ];
   for (const m of curvedList) applyWorldCurve(m);
 
@@ -315,9 +339,14 @@ export function createSharedMaterials(tex: GameTextures): SharedMaterials {
     steelTrim, solarPanel, crate, crateGlow, boostPad, rampDeck, deckTop,
     shard, shardRing, shieldOrb, magnetCore, overdriveCore, whiteTrim,
     droneCore, strobeAmber, laserBeam, laserCore, warnEdgeJump, warnEdgeDodge,
-    warnEdgeLaser, scannerCone, archBeam, foamMat, lampGlow, cableMat,
+    warnEdgeLaser, scannerCone, archBeam, foamMat, lampGlow, guideStrip,
+    bridgeApron, barkMat, cableMat,
     hullTex: tex.hullMetal,
     hullBump: tex.hullBump,
+    aircraftPanel: tex.aircraftPanel,
+    aircraftBump: tex.aircraftBump,
+    aircraftRoughness: tex.aircraftRoughness,
+    solarTex: tex.solarPanel,
     dispose: () => all.forEach((m) => m.dispose()),
   };
 }
@@ -329,15 +358,18 @@ export interface PlayerGliderRig {
   thrusterLeft: THREE.Mesh;
   thrusterRight: THREE.Mesh;
   thrusterCore: THREE.Mesh;
+  wingtipLeftLocal: THREE.Vector3;
+  wingtipRightLocal: THREE.Vector3;
   shieldAura: THREE.Mesh;
   magnetRing: THREE.Mesh;
   overdriveRing: THREE.Mesh;
   shadowBlob: THREE.Mesh;
   setCraftAndLivery: (craftId: CraftId, livery: LiveryDef) => void;
+  setEngineTint: (mode: 'cruise' | 'boost' | 'overdrive') => void;
   dispose: () => void;
 }
 
-/** Builds a customizable solar hover-glider supporting all 3 craft hulls & 4 liveries. */
+/** Builds a sculpted, smooth-shaded aerospace hover-craft supporting all 3 hulls & 4 liveries. */
 export function buildPlayerGlider(
   initialCraft: CraftId,
   initialLivery: LiveryDef,
@@ -349,74 +381,292 @@ export function buildPlayerGlider(
   body.add(craftHolder);
   root.add(body);
 
-  const hullPrimary = new THREE.MeshStandardMaterial({
+  // Aerospace clearcoat composite materials reflecting PMREM sky & Hangar studio lights
+  const hullPrimary = new THREE.MeshPhysicalMaterial({
     color: initialLivery.primary,
-    map: mats.hullTex,
-    bumpMap: mats.hullBump,
-    bumpScale: 0.04,
-    flatShading: true,
-    roughness: 0.28,
-    metalness: 0.26,
-  });
-  const hullSecondary = new THREE.MeshStandardMaterial({
-    color: initialLivery.secondary,
-    flatShading: true,
-    roughness: 0.26,
-    metalness: 0.34,
-  });
-  const hullAccent = new THREE.MeshStandardMaterial({
-    color: initialLivery.accent,
-    flatShading: true,
-    roughness: 0.3,
+    map: mats.aircraftPanel,
+    bumpMap: mats.aircraftBump,
+    bumpScale: 0.032,
+    roughnessMap: mats.aircraftRoughness,
+    roughness: 0.38,
     metalness: 0.22,
+    clearcoat: 0.48,
+    clearcoatRoughness: 0.22,
+    envMapIntensity: 0.85,
   });
-  const canopyMat = new THREE.MeshStandardMaterial({
+  const hullSecondary = new THREE.MeshPhysicalMaterial({
+    color: initialLivery.secondary,
+    map: mats.aircraftPanel,
+    bumpMap: mats.aircraftBump,
+    bumpScale: 0.025,
+    roughness: 0.34,
+    metalness: 0.36,
+    clearcoat: 0.48,
+    clearcoatRoughness: 0.22,
+    envMapIntensity: 0.9,
+  });
+  const hullAccent = new THREE.MeshPhysicalMaterial({
+    color: initialLivery.accent,
+    roughness: 0.32,
+    metalness: 0.22,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.2,
+    envMapIntensity: 0.9,
+  });
+  const carbonMat = new THREE.MeshStandardMaterial({
+    color: '#1b2433',
+    roughness: 0.62,
+    metalness: 0.35,
+  });
+  const gunmetalMat = new THREE.MeshStandardMaterial({
+    color: '#3f4b5e',
+    roughness: 0.3,
+    metalness: 0.86,
+    envMapIntensity: 1.35,
+  });
+  const titaniumMat = new THREE.MeshStandardMaterial({
+    color: '#cbd5e1',
+    roughness: 0.26,
+    metalness: 0.82,
+    envMapIntensity: 1.35,
+  });
+  const craftSolarMat = new THREE.MeshPhysicalMaterial({
+    map: mats.solarTex,
+    roughness: 0.16,
+    metalness: 0.68,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.08,
+  });
+  const canopyMat = new THREE.MeshPhysicalMaterial({
     color: initialLivery.canopy,
-    emissive: '#0e4e6e',
-    emissiveIntensity: 0.32,
-    flatShading: true,
-    roughness: 0.08,
-    metalness: 0.85,
-  });
-  const thrusterMat = new THREE.MeshBasicMaterial({
-    color: '#7efcff',
+    emissive: '#072236',
+    emissiveIntensity: 0.08,
+    roughness: 0.1,
+    metalness: 0.12,
+    clearcoat: 0.72,
+    clearcoatRoughness: 0.12,
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.52,
+    envMapIntensity: 0.85,
+  });
+  const pilotHelmetMat = new THREE.MeshStandardMaterial({
+    color: '#f8fafc',
+    roughness: 0.32,
+    metalness: 0.15,
+  });
+  const hudGlowMat = new THREE.MeshBasicMaterial({
+    color: '#5ef2ff',
+    transparent: true,
+    opacity: 0.82,
+    side: THREE.DoubleSide,
+  });
+  const plasmaCoreMat = new THREE.MeshBasicMaterial({
+    color: '#7efcff',
+  });
+  const navRedMat = new THREE.MeshBasicMaterial({ color: '#ff3048' });
+  const navGreenMat = new THREE.MeshBasicMaterial({ color: '#22f580' });
+  const navWhiteMat = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
+  const intakeDarkMat = new THREE.MeshBasicMaterial({ color: '#0b101b' });
+  const thrusterOuterMat = new THREE.MeshBasicMaterial({
+    color: '#3cf2ff',
+    transparent: true,
+    opacity: 0.62,
+    depthWrite: false,
+  });
+  const thrusterInnerMat = new THREE.MeshBasicMaterial({
+    color: '#f8fdff',
+    transparent: true,
+    opacity: 0.94,
+    depthWrite: false,
   });
   const thrusterGoldMat = new THREE.MeshBasicMaterial({
-    color: '#ffe885',
+    color: '#ffd65c',
     transparent: true,
-    opacity: 0.95,
+    opacity: 0.72,
+    depthWrite: false,
   });
+  const headlightMat = new THREE.MeshBasicMaterial({ color: '#fff4cf' });
 
-  // Thruster exhaust cones (repositioned per craft hull)
-  const flameGeo = new THREE.ConeGeometry(0.16, 1.15, 6);
-  flameGeo.rotateX(Math.PI / 2);
-  const thrusterLeft = new THREE.Mesh(flameGeo, thrusterMat);
-  const thrusterRight = new THREE.Mesh(flameGeo, thrusterMat);
-  const coreFlameGeo = new THREE.ConeGeometry(0.24, 1.55, 6);
-  coreFlameGeo.rotateX(Math.PI / 2);
-  const thrusterCore = new THREE.Mesh(coreFlameGeo, thrusterGoldMat);
+  const ownedMaterials = [
+    hullPrimary, hullSecondary, hullAccent, carbonMat, gunmetalMat, titaniumMat,
+    craftSolarMat, canopyMat, pilotHelmetMat, hudGlowMat, plasmaCoreMat,
+    navRedMat, navGreenMat, navWhiteMat, intakeDarkMat, thrusterOuterMat,
+    thrusterInnerMat, thrusterGoldMat, headlightMat,
+  ];
+
+  // Dual-layer smooth afterburner plumes (outer plasma sheath + inner white shock-diamond core)
+  const makePlume = (r: number, len: number, outerMat: THREE.MeshBasicMaterial): THREE.Mesh => {
+    const outerGeo = new THREE.ConeGeometry(r, len, 14, 1, true);
+    outerGeo.translate(0, -len * 0.5, 0);
+    outerGeo.rotateX(Math.PI / 2); // cone tip points backward (+Z), base sits inside nozzle
+    const outer = new THREE.Mesh(outerGeo, outerMat);
+    const innerGeo = new THREE.ConeGeometry(r * 0.54, len * 0.66, 12);
+    innerGeo.translate(0, -len * 0.33, 0);
+    innerGeo.rotateX(Math.PI / 2);
+    const inner = new THREE.Mesh(innerGeo, thrusterInnerMat);
+    outer.add(inner);
+    return outer;
+  };
+
+  const thrusterLeft = makePlume(0.18, 1.38, thrusterOuterMat);
+  const thrusterRight = makePlume(0.18, 1.38, thrusterOuterMat);
+  const thrusterCore = makePlume(0.24, 1.75, thrusterGoldMat);
   body.add(thrusterLeft, thrusterRight, thrusterCore);
+
+  // Reusable helper: detailed multi-ring engine nozzle + glowing plasma turbine face
+  const addNozzle = (x: number, y: number, z: number, r: number, len: number, scaleX = 1): void => {
+    const housingGeo = new THREE.CylinderGeometry(r * 1.14, r * 1.02, len, 18);
+    housingGeo.rotateX(Math.PI / 2);
+    housingGeo.scale(scaleX, 1, 1);
+    const housing = new THREE.Mesh(housingGeo, gunmetalMat);
+    housing.position.set(x, y, z);
+    housing.castShadow = true;
+    craftHolder.add(housing);
+
+    const petalGeo = new THREE.CylinderGeometry(r * 0.88, r * 1.05, len * 0.38, 12, 1, true);
+    petalGeo.rotateX(Math.PI / 2);
+    petalGeo.scale(scaleX, 1, 1);
+    const petals = new THREE.Mesh(petalGeo, titaniumMat);
+    petals.position.set(x, y, z + len * 0.52);
+    craftHolder.add(petals);
+
+    const ringGeo = new THREE.TorusGeometry(r * 0.82, r * 0.1, 8, 20);
+    ringGeo.scale(scaleX, 1, 1);
+    const ring = new THREE.Mesh(ringGeo, plasmaCoreMat);
+    ring.position.set(x, y, z + len * 0.62);
+    craftHolder.add(ring);
+
+    const discGeo = new THREE.CircleGeometry(r * 0.72, 16);
+    discGeo.scale(scaleX, 1, 1);
+    const disc = new THREE.Mesh(discGeo, plasmaCoreMat);
+    disc.position.set(x, y, z + len * 0.44);
+    craftHolder.add(disc);
+  };
+
+  // Reusable helper: sculpted cockpit interior + pilot helmet + HUD glass + framed canopy bubble
+  const addCockpit = (y: number, z: number, w: number, h: number, len: number, twin = false): void => {
+    const tub = new THREE.Mesh(new THREE.BoxGeometry(w * 0.92, h * 0.48, len * 0.96), carbonMat);
+    tub.position.set(0, y - h * 0.25, z);
+    craftHolder.add(tub);
+
+    const seats = twin ? [-w * 0.22, w * 0.22] : [0];
+    for (const sx of seats) {
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(w * 0.36, h * 0.65, 0.18), carbonMat);
+      seat.position.set(sx, y - h * 0.02, z + len * 0.18);
+      seat.rotation.x = -0.22;
+      craftHolder.add(seat);
+
+      const helmet = new THREE.Mesh(new THREE.SphereGeometry(w * 0.16, 12, 10), pilotHelmetMat);
+      helmet.position.set(sx, y + h * 0.24, z + len * 0.12);
+      craftHolder.add(helmet);
+
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(w * 0.22, h * 0.12, 0.08), hudGlowMat);
+      visor.position.set(sx, y + h * 0.26, z + len * 0.0);
+      craftHolder.add(visor);
+    }
+
+    // Mini glowing angled HUD glass combiner in front of pilot
+    const hud = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.46, h * 0.32), hudGlowMat);
+    hud.position.set(0, y + h * 0.12, z - len * 0.26);
+    hud.rotation.x = -0.35;
+    craftHolder.add(hud);
+
+    // Smooth glossy canopy bubble
+    const glassGeo = new THREE.SphereGeometry(0.5, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    glassGeo.scale(w * 1.08, h * 1.55, len * 1.12);
+    const glass = new THREE.Mesh(glassGeo, canopyMat);
+    glass.position.set(0, y - h * 0.14, z);
+    glass.castShadow = true;
+    craftHolder.add(glass);
+
+    // Metallic canopy bow arch frames wrapping over the bubble
+    for (const fz of [-len * 0.22, len * 0.16]) {
+      const ratio = fz < 0 ? 0.88 : 0.92;
+      const archGeo = new THREE.TorusGeometry(0.49, 0.028, 6, 20, Math.PI);
+      archGeo.scale(w * 1.09 * ratio, h * 1.56 * ratio, 1);
+      const arch = new THREE.Mesh(archGeo, gunmetalMat);
+      arch.position.set(0, y - h * 0.13, z + fz);
+      craftHolder.add(arch);
+    }
+
+    // Coaming collar sealing canopy flush to fuselage spine
+    const collarGeo = new THREE.TorusGeometry(0.5, 0.032, 6, 24);
+    collarGeo.rotateX(Math.PI / 2);
+    collarGeo.scale(w * 1.08, 1, len * 1.11);
+    const collar = new THREE.Mesh(collarGeo, gunmetalMat);
+    collar.position.set(0, y - h * 0.06, z);
+    craftHolder.add(collar);
+  };
+
+  // Reusable helper: ventral anti-grav hover repulsor emitter pad
+  const addRepulsor = (x: number, y: number, z: number, r: number): void => {
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.12, r, 0.09, 16), gunmetalMat);
+    rim.position.set(x, y, z);
+    craftHolder.add(rim);
+
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(r * 0.78, 16), plasmaCoreMat);
+    glow.rotation.x = Math.PI / 2;
+    glow.position.set(x, y - 0.05, z);
+    craftHolder.add(glow);
+  };
+
+  // Reusable helper: wingtip red (port) / green (starboard) navigation strobe pod
+  const addNavPod = (x: number, y: number, z: number, isStarboard: boolean): void => {
+    const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.56, 8), gunmetalMat);
+    pod.rotation.x = Math.PI / 2;
+    pod.position.set(x, y, z);
+    craftHolder.add(pod);
+
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.056, 8, 8), isStarboard ? navGreenMat : navRedMat);
+    bulb.position.set(x, y, z - 0.27);
+    craftHolder.add(bulb);
+  };
+
+  // Reusable helper: recessed air intake scoop with glowing turbine face inside
+  const addIntake = (x: number, y: number, z: number, w: number, h: number, len: number, tiltZ = 0): void => {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    g.rotation.z = tiltZ;
+
+    const cowl = new THREE.Mesh(new THREE.BoxGeometry(w, h, len), hullSecondary);
+    cowl.castShadow = true;
+    g.add(cowl);
+
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, h + 0.05, 0.14), gunmetalMat);
+    lip.position.set(0, 0, -len * 0.5 + 0.04);
+    g.add(lip);
+
+    const hole = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.78, h * 0.7), intakeDarkMat);
+    hole.rotation.y = Math.PI;
+    hole.position.set(0, 0, -len * 0.5 - 0.036);
+    g.add(hole);
+
+    const fanGlow = new THREE.Mesh(new THREE.CircleGeometry(Math.min(w, h) * 0.26, 12), plasmaCoreMat);
+    fanGlow.rotation.y = Math.PI;
+    fanGlow.position.set(0, 0, -len * 0.5 - 0.038);
+    g.add(fanGlow);
+
+    craftHolder.add(g);
+  };
 
   // Diegetic Shield Sphere
   const shieldAura = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(2.4, 1),
+    new THREE.IcosahedronGeometry(2.48, 1),
     new THREE.MeshBasicMaterial({
       color: '#4ef2ff',
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.2,
       depthWrite: false,
     }),
   );
   shieldAura.add(
     new THREE.Mesh(
-      new THREE.IcosahedronGeometry(2.44, 1),
+      new THREE.IcosahedronGeometry(2.52, 1),
       new THREE.MeshBasicMaterial({
         color: '#a8fcff',
         wireframe: true,
         transparent: true,
-        opacity: 0.5,
+        opacity: 0.45,
         depthWrite: false,
       }),
     ),
@@ -426,7 +676,7 @@ export function buildPlayerGlider(
 
   // Diegetic Magnet Ring
   const magnetRing = new THREE.Mesh(
-    new THREE.TorusGeometry(2.05, 0.07, 6, 28),
+    new THREE.TorusGeometry(2.1, 0.065, 8, 32),
     new THREE.MeshBasicMaterial({
       color: '#ffba42',
       transparent: true,
@@ -440,7 +690,7 @@ export function buildPlayerGlider(
 
   // Diegetic Overdrive Sonic Halo
   const overdriveRing = new THREE.Mesh(
-    new THREE.TorusGeometry(1.85, 0.095, 6, 24),
+    new THREE.TorusGeometry(1.9, 0.09, 8, 28),
     new THREE.MeshBasicMaterial({
       color: '#ff5eb5',
       transparent: true,
@@ -452,31 +702,33 @@ export function buildPlayerGlider(
   overdriveRing.visible = false;
   body.add(overdriveRing);
 
-  // Ground contact shadow
+  // Soft ground contact shadow
   const shadowCanvas = document.createElement('canvas');
   shadowCanvas.width = 128;
   shadowCanvas.height = 128;
   const sctx = shadowCanvas.getContext('2d')!;
   const grad = sctx.createRadialGradient(64, 64, 8, 64, 64, 60);
-  grad.addColorStop(0, 'rgba(20, 14, 18, 0.48)');
-  grad.addColorStop(0.55, 'rgba(20, 14, 18, 0.22)');
-  grad.addColorStop(1, 'rgba(20, 14, 18, 0)');
+  grad.addColorStop(0, 'rgba(10, 14, 24, 0.56)');
+  grad.addColorStop(0.55, 'rgba(10, 14, 24, 0.24)');
+  grad.addColorStop(1, 'rgba(10, 14, 24, 0)');
   sctx.fillStyle = grad;
   sctx.fillRect(0, 0, 128, 128);
   const shadowTex = new THREE.CanvasTexture(shadowCanvas);
 
   const shadowBlob = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.4, 4.8),
+    new THREE.PlaneGeometry(4.8, 5.2),
     new THREE.MeshBasicMaterial({
       map: shadowTex,
       transparent: true,
       depthWrite: false,
-      opacity: 0.85,
+      opacity: 0.86,
     }),
   );
   shadowBlob.rotation.x = -Math.PI / 2;
   shadowBlob.position.y = 0.06;
 
+  const wingtipLeftLocal = new THREE.Vector3(-2.0, 0.05, 0.9);
+  const wingtipRightLocal = new THREE.Vector3(2.0, 0.05, 0.9);
   let currentCraftId: CraftId | null = null;
 
   const rebuildHull = (craftId: CraftId): void => {
@@ -486,199 +738,493 @@ export function buildPlayerGlider(
     craftHolder.clear();
 
     if (craftId === 'valkyrie') {
-      // Balanced Delta Interceptor
-      const noseGeo = new THREE.ConeGeometry(0.62, 3.2, 4);
-      noseGeo.rotateX(-Math.PI / 2);
-      noseGeo.rotateZ(Math.PI / 4);
-      noseGeo.scale(1.18, 0.56, 1);
-      const nose = new THREE.Mesh(noseGeo, hullPrimary);
-      nose.position.set(0, 0.04, -0.88);
-      nose.castShadow = true;
-      craftHolder.add(nose);
+      // === VALKYRIE MK-I: Sculpted 5th-gen Solar Delta Interceptor ===
+      // Smooth lofted fuselage nose-to-tail via LatheGeometry (points forward to -Z)
+      const fusePts = [
+        new THREE.Vector2(0.0, 0.0),
+        new THREE.Vector2(0.48, 0.0),
+        new THREE.Vector2(0.62, 0.65),
+        new THREE.Vector2(0.68, 1.55),
+        new THREE.Vector2(0.58, 2.55),
+        new THREE.Vector2(0.42, 3.45),
+        new THREE.Vector2(0.22, 4.1),
+        new THREE.Vector2(0.0, 4.38),
+      ];
+      const fuseGeo = new THREE.LatheGeometry(fusePts, 20);
+      fuseGeo.rotateX(-Math.PI / 2);
+      fuseGeo.scale(1.18, 0.56, 1.0);
+      const fuse = new THREE.Mesh(fuseGeo, hullPrimary);
+      fuse.position.set(0, 0.06, 1.55);
+      fuse.castShadow = true;
+      craftHolder.add(fuse);
 
-      const rear = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.44, 1.38), hullPrimary);
-      rear.position.set(0, 0.06, 0.85);
-      rear.castShadow = true;
-      craftHolder.add(rear);
+      // Radome nose band + titanium pitot sensor probe
+      const radomePts = [
+        new THREE.Vector2(0.2, 0.0),
+        new THREE.Vector2(0.14, 0.34),
+        new THREE.Vector2(0.03, 0.72),
+        new THREE.Vector2(0.0, 0.76),
+      ];
+      const radomeGeo = new THREE.LatheGeometry(radomePts, 16);
+      radomeGeo.rotateX(-Math.PI / 2);
+      radomeGeo.scale(1.15, 0.62, 1.0);
+      const radome = new THREE.Mesh(radomeGeo, gunmetalMat);
+      radome.position.set(0, 0.055, -2.05);
+      craftHolder.add(radome);
 
-      const spine = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 2.45), hullAccent);
-      spine.position.set(0, 0.25, -0.2);
+      const pitotGeo = new THREE.CylinderGeometry(0.012, 0.025, 0.52, 8);
+      pitotGeo.rotateX(Math.PI / 2);
+      const pitot = new THREE.Mesh(pitotGeo, titaniumMat);
+      pitot.position.set(0, 0.055, -2.92);
+      craftHolder.add(pitot);
+
+      // Dorsal spine avionics hump + racing stripe
+      const spine = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 2.35), hullAccent);
+      spine.position.set(0, 0.34, 0.62);
+      spine.rotation.x = -0.04;
       craftHolder.add(spine);
 
-      const canopyGeo = new THREE.OctahedronGeometry(0.45, 0);
-      canopyGeo.scale(0.86, 0.52, 1.85);
-      const canopy = new THREE.Mesh(canopyGeo, canopyMat);
-      canopy.position.set(0, 0.28, -0.24);
-      canopy.castShadow = true;
-      craftHolder.add(canopy);
+      // Underside armored keel plate
+      const keel = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 2.6), carbonMat);
+      keel.position.set(0, -0.22, 0.2);
+      craftHolder.add(keel);
 
+      // Sculpted cropped delta wings with beveled airfoil edges + leading-edge accent slats
       const wingShape = new THREE.Shape();
-      wingShape.moveTo(0, 0.72);
-      wingShape.lineTo(1.78, -0.45);
-      wingShape.lineTo(1.64, -0.94);
-      wingShape.lineTo(0.22, -0.78);
-      wingShape.closePath();
-      const wingGeo = new THREE.ExtrudeGeometry(wingShape, {
-        depth: 0.11,
-        bevelEnabled: true,
-        bevelSize: 0.03,
-        bevelThickness: 0.03,
-        bevelSegments: 1,
-      });
-      wingGeo.rotateX(-Math.PI / 2);
-      const wingR = new THREE.Mesh(wingGeo, hullPrimary);
-      wingR.position.set(0.32, -0.04, 0.35);
-      wingR.rotation.z = -0.09;
-      wingR.castShadow = true;
-      craftHolder.add(wingR);
-
-      const wingL = new THREE.Mesh(wingGeo, hullPrimary);
-      wingL.scale.x = -1;
-      wingL.position.set(-0.32, -0.04, 0.35);
-      wingL.rotation.z = 0.09;
-      wingL.castShadow = true;
-      craftHolder.add(wingL);
-
-      for (const side of [-1, 1]) {
-        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.46, 0.88), hullAccent);
-        fin.position.set(side * 1.94, 0.08, 0.92);
-        fin.rotation.z = -side * 0.35;
-        fin.castShadow = true;
-        craftHolder.add(fin);
-
-        const podGeo = new THREE.CylinderGeometry(0.19, 0.24, 1.18, 6);
-        podGeo.rotateX(Math.PI / 2);
-        const pod = new THREE.Mesh(podGeo, hullSecondary);
-        pod.position.set(side * 0.76, -0.02, 1.05);
-        pod.castShadow = true;
-        craftHolder.add(pod);
-      }
-
-      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.58, 0.72), hullSecondary);
-      tail.position.set(0, 0.46, 1.16);
-      tail.rotation.x = -0.28;
-      tail.castShadow = true;
-      craftHolder.add(tail);
-
-      thrusterLeft.position.set(-0.76, -0.02, 2.08);
-      thrusterRight.position.set(0.76, -0.02, 2.08);
-      thrusterCore.position.set(0, 0.04, 2.25);
-    } else if (craftId === 'zephyr') {
-      // Forward-swept needle dart racer
-      const bodyGeo = new THREE.ConeGeometry(0.48, 4.1, 5);
-      bodyGeo.rotateX(-Math.PI / 2);
-      bodyGeo.scale(1.12, 0.52, 1);
-      const hull = new THREE.Mesh(bodyGeo, hullPrimary);
-      hull.position.set(0, 0.05, -0.45);
-      hull.castShadow = true;
-      craftHolder.add(hull);
-
-      const canopyGeo = new THREE.OctahedronGeometry(0.38, 0);
-      canopyGeo.scale(0.8, 0.54, 2.1);
-      const canopy = new THREE.Mesh(canopyGeo, canopyMat);
-      canopy.position.set(0, 0.28, -0.15);
-      canopy.castShadow = true;
-      craftHolder.add(canopy);
-
-      // Forward-swept blade wings
-      const wingShape = new THREE.Shape();
-      wingShape.moveTo(0, -0.4);
-      wingShape.lineTo(1.88, 0.95);
-      wingShape.lineTo(1.65, 1.18);
-      wingShape.lineTo(0.28, -0.88);
+      wingShape.moveTo(0.25, 1.38); // leading root strake (forward -Z)
+      wingShape.lineTo(0.62, 0.85);
+      wingShape.lineTo(1.98, -0.58);
+      wingShape.lineTo(1.88, -1.04);
+      wingShape.lineTo(0.34, -0.96);
       wingShape.closePath();
       const wingGeo = new THREE.ExtrudeGeometry(wingShape, {
         depth: 0.09,
         bevelEnabled: true,
-        bevelSize: 0.025,
-        bevelThickness: 0.025,
-        bevelSegments: 1,
+        bevelSize: 0.028,
+        bevelThickness: 0.028,
+        bevelSegments: 2,
       });
       wingGeo.rotateX(-Math.PI / 2);
 
-      const wr = new THREE.Mesh(wingGeo, hullSecondary);
-      wr.position.set(0.25, -0.02, 0.6);
-      wr.castShadow = true;
-      craftHolder.add(wr);
-
-      const wl = new THREE.Mesh(wingGeo, hullSecondary);
-      wl.scale.x = -1;
-      wl.position.set(-0.25, -0.02, 0.6);
-      wl.castShadow = true;
-      craftHolder.add(wl);
+      const slatShape = new THREE.Shape();
+      slatShape.moveTo(0.55, 0.92);
+      slatShape.lineTo(1.99, -0.56);
+      slatShape.lineTo(1.92, -0.7);
+      slatShape.lineTo(0.52, 0.68);
+      slatShape.closePath();
+      const slatGeo = new THREE.ExtrudeGeometry(slatShape, {
+        depth: 0.05,
+        bevelEnabled: true,
+        bevelSize: 0.015,
+        bevelThickness: 0.015,
+        bevelSegments: 1,
+      });
+      slatGeo.rotateX(-Math.PI / 2);
 
       for (const side of [-1, 1]) {
-        const canard = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.07, 0.34), hullAccent);
-        canard.position.set(side * 0.54, 0.04, -1.15);
-        canard.rotation.y = side * 0.3;
-        craftHolder.add(canard);
+        const wing = new THREE.Mesh(wingGeo, hullPrimary);
+        wing.scale.x = side;
+        wing.position.set(0, -0.02, 0.2);
+        wing.rotation.z = side * -0.05;
+        wing.castShadow = true;
+        craftHolder.add(wing);
 
-        const stab = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.66, 0.92), hullAccent);
-        stab.position.set(side * 0.55, 0.36, 1.28);
-        stab.rotation.z = -side * 0.42;
-        stab.castShadow = true;
-        craftHolder.add(stab);
+        const slat = new THREE.Mesh(slatGeo, hullAccent);
+        slat.scale.x = side;
+        slat.position.set(0, 0.078, 0.2);
+        slat.rotation.z = side * -0.05;
+        craftHolder.add(slat);
 
-        const nozzleGeo = new THREE.CylinderGeometry(0.16, 0.22, 0.95, 6);
-        nozzleGeo.rotateX(Math.PI / 2);
-        const nozzle = new THREE.Mesh(nozzleGeo, mats.steelTrim);
-        nozzle.position.set(side * 0.44, 0.04, 1.45);
-        craftHolder.add(nozzle);
+        // Trailing edge carbon flap trim
+        const flap = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.045, 0.22), carbonMat);
+        flap.position.set(side * 1.18, -0.03, 1.24);
+        flap.rotation.y = side * -0.05;
+        craftHolder.add(flap);
+
+        // Canted aerodynamic winglets + port/starboard navigation strobe pods
+        const wletShape = new THREE.Shape();
+        wletShape.moveTo(0, 0);
+        wletShape.lineTo(0.46, 0);
+        wletShape.lineTo(0.28, 0.48);
+        wletShape.lineTo(-0.1, 0.42);
+        wletShape.closePath();
+        const wletGeo = new THREE.ExtrudeGeometry(wletShape, { depth: 0.04, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 1 });
+        wletGeo.rotateY(Math.PI / 2);
+        const wlet = new THREE.Mesh(wletGeo, hullAccent);
+        wlet.position.set(side * 1.96, -0.02, 1.2);
+        wlet.rotation.z = side * -0.32;
+        wlet.castShadow = true;
+        craftHolder.add(wlet);
+
+        addNavPod(side * 2.02, 0.04, 1.02, side > 0);
+
+        // Side air intakes feeding twin engine nacelles
+        addIntake(side * 0.72, -0.02, -0.18, 0.42, 0.34, 1.48, side * 0.16);
+
+        // Nacelle fuselage housing + multi-ring vectoring exhaust nozzle
+        const nac = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.31, 1.42, 14), hullSecondary);
+        nac.rotation.x = Math.PI / 2;
+        nac.position.set(side * 0.58, 0.02, 0.92);
+        nac.castShadow = true;
+        craftHolder.add(nac);
+
+        addNozzle(side * 0.58, 0.02, 1.56, 0.25, 0.46);
+
+        // Canted twin vertical V-tail stabilizers (F-22 silhouette!)
+        const tailShape = new THREE.Shape();
+        tailShape.moveTo(0, 0);
+        tailShape.lineTo(0.95, 0);
+        tailShape.lineTo(0.68, 0.88);
+        tailShape.lineTo(0.22, 0.86);
+        tailShape.closePath();
+        const tailGeo = new THREE.ExtrudeGeometry(tailShape, { depth: 0.055, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1 });
+        tailGeo.rotateY(Math.PI / 2);
+        const tail = new THREE.Mesh(tailGeo, hullSecondary);
+        tail.position.set(side * 0.58, 0.24, 1.52);
+        tail.rotation.z = side * -0.44;
+        tail.castShadow = true;
+        craftHolder.add(tail);
+
+        // Ventral hover repulsor pads
+        addRepulsor(side * 0.95, -0.14, 0.45, 0.26);
       }
 
-      thrusterLeft.position.set(-0.44, 0.04, 2.38);
-      thrusterRight.position.set(0.44, 0.04, 2.38);
-      thrusterCore.position.set(0, 0.08, 2.48);
-    } else {
-      // Titan Horizon — heavy twin-boom solar cruiser
-      const centerPod = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.52, 2.35), hullPrimary);
-      centerPod.position.set(0, 0.14, 0.1);
-      centerPod.castShadow = true;
-      craftHolder.add(centerPod);
+      // White aft tail beacon
+      const tailLight = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), navWhiteMat);
+      tailLight.position.set(0, 0.38, 1.72);
+      craftHolder.add(tailLight);
 
-      const nose = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.36, 1.05), hullAccent);
-      nose.position.set(0, 0.08, -1.25);
-      nose.castShadow = true;
-      craftHolder.add(nose);
+      // Center auxiliary boost nozzle
+      addNozzle(0, 0.08, 1.55, 0.19, 0.36);
 
-      const canopyGeo = new THREE.BoxGeometry(0.88, 0.36, 1.3);
-      const canopy = new THREE.Mesh(canopyGeo, canopyMat);
-      canopy.position.set(0, 0.46, -0.3);
-      canopy.castShadow = true;
-      craftHolder.add(canopy);
+      // Detailed pilot cockpit with framed bubble canopy & glowing HUD
+      addCockpit(0.24, -0.46, 0.56, 0.34, 1.48, false);
 
-      // Wide solar wing bridge
-      const deckWing = new THREE.Mesh(new THREE.BoxGeometry(3.85, 0.14, 1.38), hullPrimary);
-      deckWing.position.set(0, 0.04, 0.28);
-      deckWing.castShadow = true;
-      craftHolder.add(deckWing);
+      // Dorsal blade antenna
+      const ant = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.24, 0.2), titaniumMat);
+      ant.position.set(0, 0.49, 0.55);
+      ant.rotation.x = -0.3;
+      craftHolder.add(ant);
 
-      const solarStrip = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.05, 0.85), mats.solarPanel);
-      solarStrip.position.set(0, 0.14, 0.32);
-      craftHolder.add(solarStrip);
+      thrusterLeft.position.set(-0.58, 0.02, 1.84);
+      thrusterRight.position.set(0.58, 0.02, 1.84);
+      thrusterCore.position.set(0, 0.08, 1.76);
+      wingtipLeftLocal.set(-2.08, 0.14, 1.15);
+      wingtipRightLocal.set(2.08, 0.14, 1.15);
+    } else if (craftId === 'zephyr') {
+      // === ZEPHYR DART: Forward-Swept Hyper-Agility Racer (Su-47 inspired) ===
+      const fusePts = [
+        new THREE.Vector2(0.0, 0.0),
+        new THREE.Vector2(0.42, 0.0),
+        new THREE.Vector2(0.52, 0.85),
+        new THREE.Vector2(0.54, 1.9),
+        new THREE.Vector2(0.42, 3.05),
+        new THREE.Vector2(0.26, 3.95),
+        new THREE.Vector2(0.11, 4.55),
+        new THREE.Vector2(0.0, 4.82),
+      ];
+      const fuseGeo = new THREE.LatheGeometry(fusePts, 20);
+      fuseGeo.rotateX(-Math.PI / 2);
+      fuseGeo.scale(1.12, 0.5, 1.0);
+      const fuse = new THREE.Mesh(fuseGeo, hullPrimary);
+      fuse.position.set(0, 0.06, 1.65);
+      fuse.castShadow = true;
+      craftHolder.add(fuse);
 
-      // Heavy twin side booms extending forward
+      // Sharp needle pitot sensor nosecone
+      const noseTipGeo = new THREE.LatheGeometry([
+        new THREE.Vector2(0.15, 0.0),
+        new THREE.Vector2(0.08, 0.4),
+        new THREE.Vector2(0.015, 0.86),
+        new THREE.Vector2(0.0, 0.9),
+      ], 14);
+      noseTipGeo.rotateX(-Math.PI / 2);
+      const noseTip = new THREE.Mesh(noseTipGeo, titaniumMat);
+      noseTip.position.set(0, 0.06, -2.5);
+      craftHolder.add(noseTip);
+
+      // Dorsal ram-air intake scoop behind canopy
+      const scoop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 1.05), carbonMat);
+      scoop.position.set(0, 0.34, 0.86);
+      craftHolder.add(scoop);
+
+      const scoopLip = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.3), hullAccent);
+      scoopLip.position.set(0, 0.44, 0.48);
+      craftHolder.add(scoopLip);
+
+      // Forward-swept aerodynamic gull wings (iconic silhouette!)
+      const wingShape = new THREE.Shape();
+      wingShape.moveTo(0.26, -0.58);
+      wingShape.lineTo(1.94, 0.72);
+      wingShape.lineTo(1.86, 1.08);
+      wingShape.lineTo(0.22, 0.34);
+      wingShape.closePath();
+      const wingGeo = new THREE.ExtrudeGeometry(wingShape, {
+        depth: 0.075,
+        bevelEnabled: true,
+        bevelSize: 0.022,
+        bevelThickness: 0.022,
+        bevelSegments: 2,
+      });
+      wingGeo.rotateX(-Math.PI / 2);
+
+      // Forward blade canards
+      const canardShape = new THREE.Shape();
+      canardShape.moveTo(0.18, 0.28);
+      canardShape.lineTo(0.95, -0.18);
+      canardShape.lineTo(0.84, -0.44);
+      canardShape.lineTo(0.18, -0.22);
+      canardShape.closePath();
+      const canardGeo = new THREE.ExtrudeGeometry(canardShape, {
+        depth: 0.045,
+        bevelEnabled: true,
+        bevelSize: 0.012,
+        bevelThickness: 0.012,
+        bevelSegments: 1,
+      });
+      canardGeo.rotateX(-Math.PI / 2);
+
+      // Exact contoured forward-swept leading-edge trim blade matching wing vertices
+      const leadShape = new THREE.Shape();
+      leadShape.moveTo(0.26, -0.58);
+      leadShape.lineTo(1.94, 0.72);
+      leadShape.lineTo(1.88, 0.84);
+      leadShape.lineTo(0.26, -0.4);
+      leadShape.closePath();
+      const leadGeo = new THREE.ExtrudeGeometry(leadShape, {
+        depth: 0.04,
+        bevelEnabled: true,
+        bevelSize: 0.01,
+        bevelThickness: 0.01,
+        bevelSegments: 1,
+      });
+      leadGeo.rotateX(-Math.PI / 2);
+
       for (const side of [-1, 1]) {
-        const boom = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.48, 3.6), hullSecondary);
-        boom.position.set(side * 1.48, 0.06, -0.1);
+        const wing = new THREE.Mesh(wingGeo, hullSecondary);
+        wing.scale.x = side;
+        wing.position.set(0, -0.02, 0.52);
+        wing.rotation.z = side * 0.06;
+        wing.castShadow = true;
+        craftHolder.add(wing);
+
+        const leadBar = new THREE.Mesh(leadGeo, hullAccent);
+        leadBar.scale.x = side;
+        leadBar.position.set(0, 0.068, 0.52);
+        leadBar.rotation.z = side * 0.06;
+        craftHolder.add(leadBar);
+
+        // Up-swept carbon wingtip fences + nav lights
+        const fence = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.34, 0.58), carbonMat);
+        fence.position.set(side * 1.92, 0.12, -0.4);
+        fence.rotation.z = side * -0.25;
+        craftHolder.add(fence);
+        addNavPod(side * 1.98, 0.1, -0.38, side > 0);
+
+        const canard = new THREE.Mesh(canardGeo, hullAccent);
+        canard.scale.x = side;
+        canard.position.set(0, 0.04, -1.42);
+        canard.castShadow = true;
+        craftHolder.add(canard);
+
+        // Sleek sculpted side intake pods blending into twin jet turbines
+        addIntake(side * 0.58, -0.04, -0.28, 0.36, 0.28, 1.38, side * 0.22);
+
+        const turbine = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 1.55, 16), gunmetalMat);
+        turbine.rotation.x = Math.PI / 2;
+        turbine.position.set(side * 0.44, 0.04, 0.92);
+        turbine.castShadow = true;
+        craftHolder.add(turbine);
+
+        addNozzle(side * 0.44, 0.04, 1.66, 0.21, 0.52);
+
+        // Swept twin-canted vertical tail fins
+        const finShape = new THREE.Shape();
+        finShape.moveTo(0, 0);
+        finShape.lineTo(0.82, 0);
+        finShape.lineTo(0.62, 0.94);
+        finShape.lineTo(0.2, 0.9);
+        finShape.closePath();
+        const finGeo = new THREE.ExtrudeGeometry(finShape, { depth: 0.05, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 1 });
+        finGeo.rotateY(Math.PI / 2);
+        const fin = new THREE.Mesh(finGeo, hullAccent);
+        fin.position.set(side * 0.46, 0.22, 1.65);
+        fin.rotation.z = side * -0.42;
+        fin.castShadow = true;
+        craftHolder.add(fin);
+
+        addRepulsor(side * 0.72, -0.16, -0.05, 0.22);
+      }
+
+      const rearLight = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), navWhiteMat);
+      rearLight.position.set(0, 0.38, 1.68);
+      craftHolder.add(rearLight);
+
+      addCockpit(0.24, -0.58, 0.48, 0.32, 1.58, false);
+
+      thrusterLeft.position.set(-0.44, 0.04, 1.98);
+      thrusterRight.position.set(0.44, 0.04, 1.98);
+      thrusterCore.position.set(0, 0.06, 1.92);
+      wingtipLeftLocal.set(-1.98, 0.14, -0.15);
+      wingtipRightLocal.set(1.98, 0.14, -0.15);
+    } else {
+      // === TITAN HORIZON: Armored Twin-Boom Solar Sky Cruiser ===
+      // Beveled central command fuselage
+      const coreShape = new THREE.Shape();
+      coreShape.moveTo(0, -1.65);
+      coreShape.lineTo(0.58, -1.15);
+      coreShape.lineTo(0.68, 0.2);
+      coreShape.lineTo(0.52, 1.35);
+      coreShape.lineTo(-0.52, 1.35);
+      coreShape.lineTo(-0.68, 0.2);
+      coreShape.lineTo(-0.58, -1.15);
+      coreShape.closePath();
+      const coreGeo = new THREE.ExtrudeGeometry(coreShape, {
+        depth: 0.48,
+        bevelEnabled: true,
+        bevelSize: 0.06,
+        bevelThickness: 0.06,
+        bevelSegments: 2,
+      });
+      coreGeo.rotateX(-Math.PI / 2);
+      const corePod = new THREE.Mesh(coreGeo, hullPrimary);
+      corePod.position.set(0, -0.12, -0.2);
+      corePod.castShadow = true;
+      craftHolder.add(corePod);
+
+      // Chin armored splitter + twin forward docking floodlights
+      const chin = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.18, 0.56), gunmetalMat);
+      chin.position.set(0, -0.1, -1.68);
+      craftHolder.add(chin);
+
+      // Wide solar wing bridge joining twin booms
+      const wingBridgeGeo = new THREE.BoxGeometry(3.65, 0.16, 1.56);
+      const wingBridge = new THREE.Mesh(wingBridgeGeo, hullPrimary);
+      wingBridge.position.set(0, 0.04, 0.24);
+      wingBridge.castShadow = true;
+      craftHolder.add(wingBridge);
+
+      const solarFrame = new THREE.Mesh(new THREE.BoxGeometry(3.38, 0.06, 1.06), gunmetalMat);
+      solarFrame.position.set(0, 0.14, 0.26);
+      craftHolder.add(solarFrame);
+
+      const solarDeck = new THREE.Mesh(new THREE.BoxGeometry(3.22, 0.06, 0.94), craftSolarMat);
+      solarDeck.position.set(0, 0.16, 0.26);
+      craftHolder.add(solarDeck);
+
+      // High-set horizontal crossbar tail bridge uniting both boom fins
+      const crossTail = new THREE.Mesh(new THREE.BoxGeometry(3.28, 0.12, 0.62), hullSecondary);
+      crossTail.position.set(0, 1.04, 1.48);
+      crossTail.castShadow = true;
+      craftHolder.add(crossTail);
+
+      const crossTrim = new THREE.Mesh(new THREE.BoxGeometry(3.28, 0.06, 0.14), hullAccent);
+      crossTrim.position.set(0, 1.11, 1.24);
+      craftHolder.add(crossTrim);
+
+      // Heavy sculpted twin side booms + intakes + quad nozzles + repulsor rings
+      for (const side of [-1, 1]) {
+        const boomPts = [
+          new THREE.Vector2(0.0, 0.0),
+          new THREE.Vector2(0.32, 0.0),
+          new THREE.Vector2(0.38, 0.65),
+          new THREE.Vector2(0.39, 2.2),
+          new THREE.Vector2(0.36, 3.2),
+          new THREE.Vector2(0.24, 3.95),
+          new THREE.Vector2(0.06, 4.35),
+          new THREE.Vector2(0.0, 4.42),
+        ];
+        const boomGeo = new THREE.LatheGeometry(boomPts, 16);
+        boomGeo.rotateX(-Math.PI / 2);
+        boomGeo.scale(0.95, 0.88, 1.0);
+        const boom = new THREE.Mesh(boomGeo, hullSecondary);
+        boom.position.set(side * 1.56, 0.08, 1.72);
         boom.castShadow = true;
         craftHolder.add(boom);
 
-        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.36, 1.15, 4), hullAccent);
-        tip.rotation.x = -Math.PI / 2;
-        tip.rotation.z = Math.PI / 4;
-        tip.position.set(side * 1.48, 0.06, -2.28);
-        craftHolder.add(tip);
+        // Boom nose docking floodlight ring
+        const flood = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), headlightMat);
+        flood.position.set(side * 1.56, 0.08, -2.55);
+        craftHolder.add(flood);
 
-        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.72, 1.12), hullPrimary);
-        fin.position.set(side * 1.48, 0.56, 1.18);
+        // Forward boom accent cowling & louver slats
+        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.37, 0.42, 16), hullAccent);
+        collar.rotation.x = Math.PI / 2;
+        collar.position.set(side * 1.56, 0.08, -1.25);
+        craftHolder.add(collar);
+
+        for (let lv = 0; lv < 3; lv++) {
+          const vent = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.32, 0.14), carbonMat);
+          vent.position.set(side * 1.88, 0.1, -0.4 + lv * 0.28);
+          craftHolder.add(vent);
+        }
+
+        // Boom outer stub winglet + navigation strobe pod
+        const stub = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.1, 0.85), hullAccent);
+        stub.position.set(side * 2.02, 0.06, 0.56);
+        stub.rotation.z = side * -0.14;
+        stub.castShadow = true;
+        craftHolder.add(stub);
+        addNavPod(side * 2.3, 0.04, 0.48, side > 0);
+
+        // Tall vertical boom tail fins rising to support horizontal crossbar
+        const finShape = new THREE.Shape();
+        finShape.moveTo(0, 0);
+        finShape.lineTo(1.18, 0);
+        finShape.lineTo(0.86, 1.15);
+        finShape.lineTo(0.26, 1.15);
+        finShape.closePath();
+        const finGeo = new THREE.ExtrudeGeometry(finShape, { depth: 0.09, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 1 });
+        finGeo.rotateY(Math.PI / 2);
+        const fin = new THREE.Mesh(finGeo, hullPrimary);
+        fin.position.set(side * 1.56, 0.16, 1.78);
         fin.castShadow = true;
         craftHolder.add(fin);
+
+        // Under-wing auxiliary intake scoop + heavy rear vectoring nozzle
+        addIntake(side * 1.06, -0.06, -0.22, 0.38, 0.28, 1.24);
+        addNozzle(side * 1.56, 0.08, 1.62, 0.29, 0.55);
+
+        // Twin ventral heavy anti-grav hover pads per boom
+        addRepulsor(side * 1.56, -0.24, -0.75, 0.28);
+        addRepulsor(side * 1.56, -0.24, 0.78, 0.28);
       }
 
-      thrusterLeft.position.set(-1.48, 0.06, 2.25);
-      thrusterRight.position.set(1.48, 0.06, 2.25);
-      thrusterCore.position.set(0, 0.14, 2.05);
+      // Twin-seat armored bridge canopy
+      addCockpit(0.42, -0.42, 0.86, 0.38, 1.48, true);
+
+      // Center core auxiliary reactor nozzle
+      addNozzle(0, 0.1, 1.22, 0.26, 0.44, 1.22);
+
+      // Dorsal communications mast on crossbar tail
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.48, 8), titaniumMat);
+      mast.position.set(0, 1.32, 1.48);
+      craftHolder.add(mast);
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), navWhiteMat);
+      beacon.position.set(0, 1.58, 1.48);
+      craftHolder.add(beacon);
+
+      thrusterLeft.position.set(-1.56, 0.08, 1.98);
+      thrusterRight.position.set(1.56, 0.08, 1.98);
+      thrusterCore.position.set(0, 0.1, 1.54);
+      wingtipLeftLocal.set(-2.32, 0.04, 0.72);
+      wingtipRightLocal.set(2.32, 0.04, 0.72);
+    }
+  };
+
+  const setEngineTint = (mode: 'cruise' | 'boost' | 'overdrive'): void => {
+    if (mode === 'overdrive') {
+      thrusterOuterMat.color.set('#ff4fa3');
+      thrusterGoldMat.color.set('#ff92df');
+      plasmaCoreMat.color.set('#ff7ec8');
+    } else if (mode === 'boost') {
+      thrusterOuterMat.color.set('#ffbe3b');
+      thrusterGoldMat.color.set('#fff08a');
+      plasmaCoreMat.color.set('#ffe066');
+    } else {
+      thrusterOuterMat.color.set('#3cf2ff');
+      thrusterGoldMat.color.set('#ffd65c');
+      plasmaCoreMat.color.set('#7efcff');
     }
   };
 
@@ -702,20 +1248,28 @@ export function buildPlayerGlider(
     thrusterLeft,
     thrusterRight,
     thrusterCore,
+    wingtipLeftLocal,
+    wingtipRightLocal,
     shieldAura,
     magnetRing,
     overdriveRing,
     shadowBlob,
     setCraftAndLivery,
+    setEngineTint,
     dispose: () => {
       shadowTex.dispose();
       root.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) {
-          obj.geometry.dispose();
-          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-          else obj.material.dispose();
-        }
+        if (obj instanceof THREE.Mesh) obj.geometry.dispose();
       });
+      shadowBlob.geometry.dispose();
+      (shadowBlob.material as THREE.Material).dispose();
+      (shieldAura.material as THREE.Material).dispose();
+      shieldAura.children.forEach((c) => {
+        if (c instanceof THREE.Mesh) (c.material as THREE.Material).dispose();
+      });
+      (magnetRing.material as THREE.Material).dispose();
+      (overdriveRing.material as THREE.Material).dispose();
+      for (const m of ownedMaterials) m.dispose();
     },
   };
 }
@@ -991,6 +1545,27 @@ function markShared<T extends THREE.BufferGeometry>(g: T): T {
   return g;
 }
 
+// Deterministic organic vertex displacement for realistic faceted canyon geology (zero runtime cost!)
+function displaceRockGeo<T extends THREE.BufferGeometry>(geo: T, amp: number, flatTopY?: number): T {
+  const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    if (flatTopY !== undefined && y >= flatTopY) continue;
+    const n = Math.sin(x * 3.1 + y * 2.4) * Math.cos(z * 2.7 - y * 1.9) * amp;
+    const d = Math.hypot(x, z);
+    if (d > 0.05) {
+      const f = (d + n) / d;
+      pos.setX(i, x * f);
+      pos.setZ(i, z * f);
+    }
+    pos.setY(i, y + Math.sin(x * 2.1 + z * 2.3) * amp * 0.25);
+  }
+  geo.computeVertexNormals();
+  return markShared(geo);
+}
+
 const SHARED_GEO = {
   shardCrystal: markShared(new THREE.OctahedronGeometry(0.54, 0).scale(0.76, 1.24, 0.56)),
   shardHalo: markShared(new THREE.RingGeometry(0.62, 0.74, 12)),
@@ -1008,19 +1583,34 @@ const SHARED_GEO = {
   dodgeFloorPad: markShared(new THREE.PlaneGeometry(2.95, 1.3)),
   laserHalo: markShared(new THREE.CylinderGeometry(0.15, 0.15, 3.06, 8)),
   laserCore: markShared(new THREE.CylinderGeometry(0.055, 0.055, 3.08, 6)),
-  mesaBase: markShared(new THREE.CylinderGeometry(0.72, 1.18, 1, 7)),
-  mesaLedge: markShared(new THREE.CylinderGeometry(0.86, 0.75, 1, 7)),
-  mesaTuft: markShared(new THREE.ConeGeometry(0.32, 1, 6)),
-  treeTrunk: markShared(new THREE.CylinderGeometry(0.28, 0.46, 3.6, 5)),
-  treeFoliage1: markShared(new THREE.ConeGeometry(1.85, 4.2, 6)),
-  treeFoliage2: markShared(new THREE.ConeGeometry(1.3, 3.2, 6)),
-  pier: markShared(new THREE.CylinderGeometry(1.1, 1.5, 28, 6)),
-  foam: markShared(new THREE.RingGeometry(1.6, 2.85, 12)),
-  mast: markShared(new THREE.BoxGeometry(0.28, 4.2, 0.28)),
-  arm: markShared(new THREE.BoxGeometry(0.95, 0.14, 0.2)),
-  lamp: markShared(new THREE.BoxGeometry(0.46, 0.16, 0.28)),
-  beacon: markShared(new THREE.OctahedronGeometry(0.24, 0)),
-  outcrop: markShared(new THREE.CylinderGeometry(3.8, 5.2, 24, 6)),
+  // Sculpted organic canyon mesas & coastal rocks
+  mesaSkirt: displaceRockGeo(new THREE.CylinderGeometry(0.95, 1.48, 1, 10, 2), 0.14),
+  mesaBase: displaceRockGeo(new THREE.CylinderGeometry(0.76, 1.08, 1, 10, 3), 0.12, 0.44),
+  mesaLedge: displaceRockGeo(new THREE.CylinderGeometry(0.88, 0.76, 1, 10, 2), 0.1, 0.42),
+  mesaFoam: markShared(new THREE.RingGeometry(1.18, 1.62, 16)),
+  mesaTuft: markShared(new THREE.IcosahedronGeometry(0.45, 0)),
+  // Multi-silhouette trees & coastal foliage
+  treeTrunk: markShared(new THREE.CylinderGeometry(0.18, 0.42, 4.2, 6)),
+  pineTier1: markShared(new THREE.ConeGeometry(1.95, 3.4, 7)),
+  pineTier2: markShared(new THREE.ConeGeometry(1.48, 3.0, 7)),
+  pineTier3: markShared(new THREE.ConeGeometry(0.95, 2.4, 6)),
+  canopyPad: markShared(new THREE.IcosahedronGeometry(1.6, 1).scale(1.2, 0.46, 1.05)),
+  bushPuff: markShared(new THREE.IcosahedronGeometry(0.85, 0).scale(1.2, 0.78, 1.1)),
+  boulder: displaceRockGeo(new THREE.DodecahedronGeometry(1.0, 0), 0.18),
+  grassBlade: markShared(new THREE.ConeGeometry(0.18, 1.15, 4)),
+  // Viaduct piers, sleek lamp posts, coastal cliff islands
+  pierCol: markShared(new THREE.CylinderGeometry(0.58, 0.85, 28, 8)),
+  pierCap: markShared(new THREE.BoxGeometry(10.8, 0.9, 1.9)),
+  pierCross: markShared(new THREE.BoxGeometry(9.2, 0.55, 0.95)),
+  foam: markShared(new THREE.RingGeometry(1.0, 2.1, 14)),
+  foamOuter: markShared(new THREE.RingGeometry(2.35, 2.9, 16)),
+  mastPole: markShared(new THREE.CylinderGeometry(0.11, 0.19, 4.5, 8)),
+  lampHood: markShared(new THREE.BoxGeometry(0.82, 0.16, 0.36)),
+  lampLens: markShared(new THREE.BoxGeometry(0.68, 0.08, 0.24)),
+  beacon: markShared(new THREE.OctahedronGeometry(0.19, 0)),
+  girderRib: markShared(new THREE.BoxGeometry(13.2, 0.65, 0.65)),
+  outcrop: displaceRockGeo(new THREE.CylinderGeometry(4.2, 6.2, 24, 10, 3), 0.36, 11.2),
+  islandCap: displaceRockGeo(new THREE.CylinderGeometry(4.35, 4.15, 1.25, 10, 1), 0.22, 0.5),
 };
 
 export function getSharedOutcropGeometry(): THREE.BufferGeometry {
@@ -1140,110 +1730,242 @@ export function buildRampWithDeck(deckLength: number, mats: SharedMaterials): TH
   return g;
 }
 
-// --- Environmental storytelling props ---
+// --- Realistic environmental storytelling props ---
 
 export function buildMesaSpire(scale: number, mats: SharedMaterials): THREE.Group {
   const g = new THREE.Group();
-  const h = 18 + Math.random() * 26;
-  const r = 6 + Math.random() * 7;
+  const h = 20 + Math.random() * 28;
+  const r = 6.5 + Math.random() * 7.5;
+  const rot = Math.random() * Math.PI * 2;
 
-  // Shared geometries & no distant castShadow cuts GPU shadow pass cost dramatically
+  // Wide talus rock skirt meeting water cleanly
+  const skirt = new THREE.Mesh(SHARED_GEO.mesaSkirt, mats.rockSecondary);
+  skirt.scale.set(r, 8.5, r);
+  skirt.position.y = -20.5;
+  skirt.rotation.y = rot;
+  g.add(skirt);
+
+  // Tall sculpted stratified canyon monolith
   const base = new THREE.Mesh(SHARED_GEO.mesaBase, mats.rockPrimary);
   base.scale.set(r, h, r);
-  base.position.y = h * 0.5 - 24;
-  base.rotation.y = Math.random() * Math.PI;
+  base.position.y = h * 0.5 - 22;
+  base.rotation.y = rot + 0.2;
   g.add(base);
 
+  // Overhanging eroded sandstone plateau cap
   const ledge = new THREE.Mesh(SHARED_GEO.mesaLedge, mats.rockSecondary);
-  ledge.scale.set(r, 3.8, r);
-  ledge.position.y = h - 22.4;
-  ledge.rotation.y = base.rotation.y + 0.25;
+  ledge.scale.set(r * 1.04, 4.2, r * 1.04);
+  ledge.position.y = h - 20.4;
+  ledge.rotation.y = rot - 0.15;
   g.add(ledge);
 
-  if (Math.random() > 0.35) {
-    const tuft = new THREE.Mesh(SHARED_GEO.mesaTuft, mats.foliagePrimary);
-    tuft.scale.set(r, 6.2, r);
-    tuft.position.set((Math.random() - 0.5) * r * 0.36, h - 17.6, (Math.random() - 0.5) * r * 0.36);
-    g.add(tuft);
+  // Grounding sea-level shoreline foam ring
+  const foam = new THREE.Mesh(SHARED_GEO.mesaFoam, mats.foamMat);
+  foam.rotation.x = -Math.PI / 2;
+  foam.scale.setScalar(r);
+  foam.position.y = -23.15;
+  g.add(foam);
+
+  // Asymmetric rooftop scrub/pine crown cluster perched on plateau
+  if (Math.random() > 0.28) {
+    const count = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < count; i++) {
+      const tuft = new THREE.Mesh(SHARED_GEO.mesaTuft, i % 2 === 0 ? mats.foliagePrimary : mats.foliageSecondary);
+      const s = 1.6 + Math.random() * 2.4;
+      tuft.scale.set(s * 1.25, s * 0.9, s * 1.1);
+      tuft.position.set(
+        (Math.random() - 0.5) * r * 0.9,
+        h - 17.9,
+        (Math.random() - 0.5) * r * 0.9,
+      );
+      g.add(tuft);
+    }
   }
 
   g.scale.setScalar(scale);
   return g;
 }
 
+/** Organic sculpted natural sandstone arch bridging coastal waters. */
 export function buildRockArch(mats: SharedMaterials): THREE.Group {
   const g = new THREE.Group();
-  const span = 22;
-  const height = 22;
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-14.5, -24, 0),
+    new THREE.Vector3(-12.8, 2, 0.8),
+    new THREE.Vector3(-8.5, 16, -0.5),
+    new THREE.Vector3(0, 21.5, 0.3),
+    new THREE.Vector3(8.8, 15.8, -0.4),
+    new THREE.Vector3(12.6, 1.5, 0.6),
+    new THREE.Vector3(14.5, -24, 0),
+  ]);
+  const archGeo = new THREE.TubeGeometry(curve, 22, 3.6, 8, false);
+  archGeo.scale(1.0, 1.0, 1.35);
+  const archMesh = new THREE.Mesh(archGeo, mats.rockPrimary);
+  g.add(archMesh);
 
+  // Flared root boulder shoulders & flat weathered cap ridge
   for (const side of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 5.2, height + 22, 6), mats.rockPrimary);
-    leg.position.set(side * (span * 0.5), (height - 26) * 0.5, 0);
-    leg.rotation.z = side * 0.14;
-    g.add(leg);
+    const foot = new THREE.Mesh(SHARED_GEO.boulder, mats.rockSecondary);
+    foot.scale.set(5.2, 6.2, 5.0);
+    foot.position.set(side * 13.8, -19.5, 0);
+    g.add(foot);
 
-    const shoulder = new THREE.Mesh(new THREE.DodecahedronGeometry(3.8, 0), mats.rockPrimary);
-    shoulder.position.set(side * (span * 0.42), height - 3.6, 0);
-    shoulder.scale.set(1.25, 0.78, 0.85);
+    const shoulder = new THREE.Mesh(SHARED_GEO.boulder, mats.rockSecondary);
+    shoulder.scale.set(4.5, 3.4, 4.2);
+    shoulder.position.set(side * 10.6, 12.2, 0);
     g.add(shoulder);
   }
 
-  const bridge = new THREE.Mesh(new THREE.BoxGeometry(span + 1.5, 3.8, 5.4), mats.rockSecondary);
-  bridge.position.y = height - 1.6;
-  g.add(bridge);
-
-  const ridge = new THREE.Mesh(new THREE.BoxGeometry(span * 0.62, 2.1, 4.4), mats.rockPrimary);
-  ridge.position.set(-1.2, height + 1.2, 0);
-  ridge.rotation.z = 0.04;
+  const ridge = new THREE.Mesh(SHARED_GEO.boulder, mats.rockSecondary);
+  ridge.scale.set(6.5, 2.2, 4.6);
+  ridge.position.set(-0.6, 24.4, 0.2);
   g.add(ridge);
 
-  const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.9, 0), mats.rockPrimary);
-  crown.position.set(3.2, height + 1.6, 0);
-  crown.scale.set(1.4, 0.72, 0.85);
-  g.add(crown);
+  const tuft = new THREE.Mesh(SHARED_GEO.bushPuff, mats.foliagePrimary);
+  tuft.scale.set(2.2, 1.8, 1.8);
+  tuft.position.set(2.6, 25.4, 0.2);
+  g.add(tuft);
 
   return g;
 }
 
+/** Sculpted rocky cliff island with grassy mesa cap, boulders & sea foam ring. */
+export function buildCoastalCliff(mats: SharedMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const rock = new THREE.Mesh(SHARED_GEO.outcrop, mats.rockPrimary);
+  rock.position.y = -12.6;
+  rock.rotation.y = Math.random() * Math.PI * 2;
+  g.add(rock);
+
+  const cap = new THREE.Mesh(SHARED_GEO.islandCap, mats.foliageSecondary);
+  cap.position.y = -0.85;
+  cap.rotation.y = rock.rotation.y + 0.15;
+  g.add(cap);
+
+  const foam = new THREE.Mesh(SHARED_GEO.mesaFoam, mats.foamMat);
+  foam.rotation.x = -Math.PI / 2;
+  foam.scale.setScalar(4.4);
+  foam.position.y = -23.15;
+  g.add(foam);
+
+  return g;
+}
+
+/** Multi-silhouette realistic tree: leaning conifer pine OR layered Mediterranean umbrella pine. */
 export function buildRoadsideTree(mats: SharedMaterials): THREE.Group {
   const g = new THREE.Group();
-  const trunk = new THREE.Mesh(SHARED_GEO.treeTrunk, mats.rockSecondary);
-  trunk.position.y = 1.8;
+  const isUmbrella = Math.random() > 0.48;
+
+  const trunk = new THREE.Mesh(SHARED_GEO.treeTrunk, mats.barkMat);
+  trunk.position.y = 2.0;
+  trunk.rotation.z = (Math.random() - 0.5) * 0.18;
+  trunk.rotation.x = (Math.random() - 0.5) * 0.14;
   g.add(trunk);
 
-  const foliage1 = new THREE.Mesh(SHARED_GEO.treeFoliage1, mats.foliagePrimary);
-  foliage1.position.y = 4.5;
-  g.add(foliage1);
+  if (isUmbrella) {
+    // Broad windswept umbrella canopy pads stacked asymmetrically
+    const pads = [
+      [0, 4.6, 0, 1.25, mats.foliagePrimary],
+      [-0.95, 4.05, 0.55, 0.88, mats.foliageSecondary],
+      [0.9, 4.18, -0.45, 0.92, mats.foliagePrimary],
+    ] as const;
+    for (const [x, y, z, s, mat] of pads) {
+      const p = new THREE.Mesh(SHARED_GEO.canopyPad, mat);
+      p.position.set(x, y, z);
+      p.scale.setScalar(s);
+      p.rotation.y = Math.random() * Math.PI;
+      g.add(p);
+    }
+  } else {
+    // Three-tier asymmetric coastal conifer pine
+    const t1 = new THREE.Mesh(SHARED_GEO.pineTier1, mats.foliageSecondary);
+    t1.position.set(0.08, 3.6, 0);
+    g.add(t1);
 
-  const foliage2 = new THREE.Mesh(SHARED_GEO.treeFoliage2, mats.foliageSecondary);
-  foliage2.position.y = 6.7;
-  g.add(foliage2);
+    const t2 = new THREE.Mesh(SHARED_GEO.pineTier2, mats.foliagePrimary);
+    t2.position.set(-0.08, 5.2, 0.05);
+    g.add(t2);
+
+    const t3 = new THREE.Mesh(SHARED_GEO.pineTier3, mats.foliagePrimary);
+    t3.position.set(0.04, 6.7, -0.04);
+    g.add(t3);
+  }
 
   return g;
 }
 
-/** Realistic animated 3-blade wind turbine perched on a canyon outcrop. */
+/** Organic low scrub bush cluster hugging cliff edges. */
+export function buildBushCluster(mats: SharedMaterials): THREE.Group {
+  const g = new THREE.Group();
+  for (let i = 0; i < 3; i++) {
+    const b = new THREE.Mesh(SHARED_GEO.bushPuff, i === 1 ? mats.foliagePrimary : mats.foliageSecondary);
+    const s = 0.68 + Math.random() * 0.55;
+    b.scale.setScalar(s);
+    b.position.set((i - 1) * 1.15, 0.25, (Math.random() - 0.5) * 0.9);
+    g.add(b);
+  }
+  return g;
+}
+
+/** Angular weathered boulder pile + grass tuft accents. */
+export function buildBoulderCluster(mats: SharedMaterials): THREE.Group {
+  const g = new THREE.Group();
+  for (let i = 0; i < 3; i++) {
+    const r = new THREE.Mesh(SHARED_GEO.boulder, i === 0 ? mats.rockPrimary : mats.rockSecondary);
+    const s = 0.65 + Math.random() * 0.65;
+    r.scale.set(s * 1.25, s * 0.72, s);
+    r.position.set((i - 1) * 1.1, 0.15, (Math.random() - 0.5) * 1.1);
+    r.rotation.set(Math.random() * 0.4, Math.random() * Math.PI, Math.random() * 0.3);
+    g.add(r);
+  }
+  for (let i = 0; i < 4; i++) {
+    const blade = new THREE.Mesh(SHARED_GEO.grassBlade, mats.foliagePrimary);
+    blade.position.set((Math.random() - 0.5) * 2.2, 0.25, (Math.random() - 0.5) * 1.8);
+    blade.rotation.set((Math.random() - 0.5) * 0.5, Math.random() * Math.PI, (Math.random() - 0.5) * 0.5);
+    g.add(blade);
+  }
+  return g;
+}
+
+/** Sleek tapered 3-blade offshore wind turbine with rounded nacelle & red aviation beacon. */
 export function buildWindTurbine(mats: SharedMaterials): THREE.Group {
   const g = new THREE.Group();
-  const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.72, 22, 7), mats.whiteTrim);
-  tower.position.y = 11;
+  const basePad = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.45, 1.4, 10), mats.barrierDark);
+  basePad.position.y = 0.4;
+  g.add(basePad);
+
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.76, 22, 12), mats.whiteTrim);
+  tower.position.y = 11.4;
   g.add(tower);
 
-  const nacelle = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 2.2), mats.steelTrim);
-  nacelle.position.set(0, 22, 0.35);
+  const nacelle = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.56, 2.4, 10), mats.steelTrim);
+  nacelle.rotation.x = Math.PI / 2;
+  nacelle.position.set(0, 22.4, 0.25);
   g.add(nacelle);
 
+  const navTip = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 6), mats.droneCore);
+  navTip.position.set(0, 23.05, -0.5);
+  g.add(navTip);
+
   const rotor = new THREE.Group();
-  rotor.position.set(0, 22, 1.55);
-  const hub = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.0, 6), mats.accent);
+  rotor.position.set(0, 22.4, 1.5);
+  const hub = new THREE.Mesh(new THREE.ConeGeometry(0.46, 1.15, 10), mats.accent);
   hub.rotation.x = Math.PI / 2;
   rotor.add(hub);
+
+  const bladeShape = new THREE.Shape();
+  bladeShape.moveTo(-0.18, 0);
+  bladeShape.lineTo(0.24, 0);
+  bladeShape.lineTo(0.08, 8.6);
+  bladeShape.lineTo(-0.08, 8.6);
+  bladeShape.closePath();
+  const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, { depth: 0.08, bevelEnabled: false });
 
   for (let i = 0; i < 3; i++) {
     const bladeWrap = new THREE.Group();
     bladeWrap.rotation.z = (i * Math.PI * 2) / 3;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.55, 8.2, 0.14), mats.whiteTrim);
-    blade.position.y = 4.2;
+    const blade = new THREE.Mesh(bladeGeo, mats.whiteTrim);
+    blade.position.y = 0.2;
     bladeWrap.add(blade);
     rotor.add(bladeWrap);
   }
@@ -1252,23 +1974,33 @@ export function buildWindTurbine(mats: SharedMaterials): THREE.Group {
   return g;
 }
 
-/** Tilted roadside photovoltaic solar-panel array catching bright daylight reflections. */
+/** Framed photovoltaic solar array anchored on concrete plinths with angled truss legs. */
 export function buildSolarArray(mats: SharedMaterials): THREE.Group {
   const g = new THREE.Group();
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.5, 2.8), mats.barrierDark);
+  pad.position.y = -0.1;
+  g.add(pad);
+
   for (let i = 0; i < 2; i++) {
     const px = (i - 0.5) * 3.1;
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 3.2, 6), mats.steelTrim);
-    post.position.set(px, 1.2, 0);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 2.8, 8), mats.steelTrim);
+    post.position.set(px, 1.25, 0);
     g.add(post);
 
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.14, 2.1), mats.solarPanel);
-    panel.position.set(px, 2.8, 0);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.16, 2.28), mats.steelTrim);
+    frame.position.set(px, 2.75, 0);
+    frame.rotation.x = 0.42;
+    g.add(frame);
+
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.18, 2.08), mats.solarPanel);
+    panel.position.set(px, 2.78, 0);
     panel.rotation.x = 0.42;
     g.add(panel);
   }
   return g;
 }
 
+/** Elevated Aerospace Solar Viaduct deck with structural girders, guide LEDs, twin-column piers & sleek lamps. */
 export function buildTrackSegmentMesh(mats: SharedMaterials): THREE.Group {
   const g = new THREE.Group();
   const len = CONFIG.CHUNK_LENGTH;
@@ -1279,66 +2011,102 @@ export function buildTrackSegmentMesh(mats: SharedMaterials): THREE.Group {
   deck.receiveShadow = true;
   g.add(deck);
 
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(w + 1.0, 2.3, len + 0.08), mats.trackSide);
-  slab.position.y = -1.16;
-  slab.receiveShadow = true;
-  g.add(slab);
+  // Architectural beveled steel-concrete bridge apron (not raw rock!)
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(w + 1.25, 1.25, len + 0.08), mats.bridgeApron);
+  apron.position.y = -0.64;
+  apron.receiveShadow = true;
+  g.add(apron);
 
+  const subBelly = new THREE.Mesh(new THREE.BoxGeometry(w - 0.8, 1.15, len + 0.06), mats.barrierDark);
+  subBelly.position.y = -1.78;
+  g.add(subBelly);
+
+  // Transverse structural steel cross-girder ribs under the skyway every 15m
+  for (let gz = -len * 0.375; gz <= len * 0.375; gz += 15) {
+    const rib = new THREE.Mesh(SHARED_GEO.girderRib, mats.steelTrim);
+    rib.position.set(0, -1.55, gz);
+    g.add(rib);
+  }
+
+  // Alternating shoulder curbs + inlaid luminous LED speed guide strips
   const curbSegs = 6;
   const curbLen = len / curbSegs;
   for (let i = 0; i < curbSegs; i++) {
     const mat = i % 2 === 0 ? mats.curbA : mats.curbB;
     const z = -len * 0.5 + curbLen * (i + 0.5);
     for (const side of [-1, 1]) {
-      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.44, curbLen - 0.05), mat);
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, curbLen - 0.06), mat);
       curb.position.set(side * (w * 0.5 + 0.16), 0.18, z);
       curb.receiveShadow = true;
       g.add(curb);
     }
   }
+  for (const side of [-1, 1]) {
+    const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, len), mats.guideStrip);
+    ledStrip.position.set(side * (w * 0.5 - 0.24), 0.05, 0);
+    g.add(ledStrip);
+  }
 
+  // Tapered twin-column viaduct piers braced with cross-beams & double concentric sea-foam rings
   for (const pz of [-len * 0.25, len * 0.25]) {
+    const cap = new THREE.Mesh(SHARED_GEO.pierCap, mats.bridgeApron);
+    cap.position.set(0, -2.55, pz);
+    g.add(cap);
+
+    const cross = new THREE.Mesh(SHARED_GEO.pierCross, mats.bridgeApron);
+    cross.position.set(0, -12.5, pz);
+    g.add(cross);
+
     for (const side of [-1, 1]) {
-      const pier = new THREE.Mesh(SHARED_GEO.pier, mats.rockSecondary);
-      pier.position.set(side * (w * 0.36), -15, pz);
-      g.add(pier);
+      const col = new THREE.Mesh(SHARED_GEO.pierCol, mats.bridgeApron);
+      col.position.set(side * (w * 0.36), -16.4, pz);
+      g.add(col);
 
       const foam = new THREE.Mesh(SHARED_GEO.foam, mats.foamMat);
       foam.rotation.x = -Math.PI / 2;
       foam.position.set(side * (w * 0.36), -23.1, pz);
       g.add(foam);
+
+      const foam2 = new THREE.Mesh(SHARED_GEO.foamOuter, mats.foamMat);
+      foam2.rotation.x = -Math.PI / 2;
+      foam2.position.set(side * (w * 0.36), -23.15, pz);
+      g.add(foam2);
     }
   }
 
+  // Swept aerodynamic curved lamp stanchions & draped catenary cables
   const cablePts: THREE.Vector3[] = [];
   for (const side of [-1, 1]) {
-    const postX = side * (w * 0.5 + 0.46);
+    const postX = side * (w * 0.5 + 0.48);
     for (const pz of [-len * 0.5, len * 0.5]) {
-      const mast = new THREE.Mesh(SHARED_GEO.mast, mats.steelTrim);
-      mast.position.set(postX, 2.1, pz);
+      const mast = new THREE.Mesh(SHARED_GEO.mastPole, mats.steelTrim);
+      mast.position.set(postX - side * 0.14, 2.2, pz);
+      mast.rotation.z = side * 0.11;
       g.add(mast);
 
-      const arm = new THREE.Mesh(SHARED_GEO.arm, mats.steelTrim);
-      arm.position.set(postX - side * 0.42, 4.18, pz);
-      g.add(arm);
+      const hood = new THREE.Mesh(SHARED_GEO.lampHood, mats.barrierDark);
+      hood.position.set(postX - side * 0.62, 4.42, pz);
+      hood.rotation.z = side * -0.14;
+      g.add(hood);
 
-      const lamp = new THREE.Mesh(SHARED_GEO.lamp, mats.lampGlow);
-      lamp.position.set(postX - side * 0.78, 4.08, pz);
-      g.add(lamp);
+      const lens = new THREE.Mesh(SHARED_GEO.lampLens, mats.lampGlow);
+      lens.position.set(postX - side * 0.62, 4.32, pz);
+      lens.rotation.z = side * -0.14;
+      g.add(lens);
 
-      const beacon = new THREE.Mesh(SHARED_GEO.beacon, mats.accent);
-      beacon.position.set(postX, 4.42, pz);
+      const beacon = new THREE.Mesh(SHARED_GEO.beacon, mats.guideStrip);
+      beacon.position.set(postX - side * 0.36, 4.62, pz);
       g.add(beacon);
     }
 
-    // Draped catenary wire connecting mast tops
+    // Draped catenary wire connecting stanchion tops
     cablePts.length = 0;
     const segs = 12;
     for (let s = 0; s <= segs; s++) {
       const t = s / segs;
       const z = -len * 0.5 + t * len;
-      const sag = Math.sin(t * Math.PI) * 1.45;
-      cablePts.push(new THREE.Vector3(postX, 4.15 - sag, z));
+      const sag = Math.sin(t * Math.PI) * 1.35;
+      cablePts.push(new THREE.Vector3(postX - side * 0.36, 4.48 - sag, z));
     }
     const cableGeo = new THREE.BufferGeometry().setFromPoints(cablePts);
     const cable = new THREE.Line(cableGeo, mats.cableMat);
@@ -1348,83 +2116,252 @@ export function buildTrackSegmentMesh(mats: SharedMaterials): THREE.Group {
   return g;
 }
 
-/** Ancient multi-arch stone aqueduct span flanking distant canyon valleys. */
+/** True hollowed multi-arch stone aqueduct letting sunlight & sky stream right through! */
 export function buildAqueduct(mats: SharedMaterials): THREE.Group {
   const g = new THREE.Group();
-  const pillars = 4;
-  const gap = 11;
-  for (let i = 0; i < pillars; i++) {
-    const z = (i - (pillars - 1) * 0.5) * gap;
-    const p = new THREE.Mesh(new THREE.BoxGeometry(2.8, 36, 3.2), mats.rockSecondary);
-    p.position.set(0, -6, z);
-    p.castShadow = true;
-    g.add(p);
+  const wallShape = new THREE.Shape();
+  wallShape.moveTo(-22, -24);
+  wallShape.lineTo(22, -24);
+  wallShape.lineTo(22, 12.5);
+  wallShape.lineTo(-22, 12.5);
+  wallShape.closePath();
+
+  // Three crisp semicircular Roman stone arch openings
+  for (const cx of [-12, 0, 12]) {
+    const hole = new THREE.Path();
+    hole.moveTo(cx + 4.2, -24);
+    hole.lineTo(cx + 4.2, 4.2);
+    hole.absarc(cx, 4.2, 4.2, 0, Math.PI, false);
+    hole.lineTo(cx - 4.2, -24);
+    hole.closePath();
+    wallShape.holes.push(hole);
   }
-  const top = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.2, pillars * gap + 4), mats.rockPrimary);
-  top.position.set(0, 11.2, 0);
-  top.castShadow = true;
-  g.add(top);
+
+  const wallGeo = new THREE.ExtrudeGeometry(wallShape, { depth: 3.6, bevelEnabled: false });
+  wallGeo.translate(0, 0, -1.8);
+  const wall = new THREE.Mesh(wallGeo, mats.rockSecondary);
+  g.add(wall);
+
+  // Upper overhanging parapet water-channel cornice
+  const cornice = new THREE.Mesh(new THREE.BoxGeometry(45.5, 2.2, 4.8), mats.rockPrimary);
+  cornice.position.y = 13.4;
+  g.add(cornice);
+
+  // Stepped masonry pier buttresses dividing the arches
+  for (const px of [-18, -6, 6, 18]) {
+    const buttress = new THREE.Mesh(new THREE.BoxGeometry(3.2, 18, 4.5), mats.rockPrimary);
+    buttress.position.set(px, -15, 0);
+    g.add(buttress);
+  }
+
+  g.rotation.y = Math.PI / 2;
   return g;
 }
 
-/** Circular sunlit Hangar turntable landing pad with holographic rings (no curve shader). */
-export function buildHangarPad(): { group: THREE.Group; ringA: THREE.Mesh; ringB: THREE.Mesh; dispose: () => void } {
+/** Open-air elevated aerospace Hangar launch bay & rotating turntable (no curve shader). */
+export function buildHangarPad(deckTex: THREE.CanvasTexture): {
+  group: THREE.Group;
+  ringA: THREE.Mesh;
+  ringB: THREE.Mesh;
+  scanBand: THREE.Mesh;
+  dispose: () => void;
+} {
   const group = new THREE.Group();
+
   const baseMat = new THREE.MeshStandardMaterial({
-    color: '#202b3d',
-    flatShading: true,
+    color: '#1b2435',
+    roughness: 0.44,
+    metalness: 0.62,
+  });
+  const bezelMat = new THREE.MeshStandardMaterial({
+    color: '#34425a',
+    roughness: 0.34,
+    metalness: 0.72,
+  });
+  const deckMat = new THREE.MeshStandardMaterial({
+    map: deckTex,
     roughness: 0.42,
     metalness: 0.45,
   });
-  const topMat = new THREE.MeshStandardMaterial({
-    color: '#2b3952',
-    flatShading: true,
-    roughness: 0.36,
-    metalness: 0.35,
+  const steelMat = new THREE.MeshStandardMaterial({
+    color: '#475569',
+    roughness: 0.34,
+    metalness: 0.78,
   });
+  const ledWhite = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
   const glowCyan = new THREE.MeshBasicMaterial({
     color: '#3cf2ff',
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.9,
   });
   const glowGold = new THREE.MeshBasicMaterial({
     color: '#ffbe3b',
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.78,
   });
+  const scanMat = new THREE.MeshBasicMaterial({
+    color: '#38e8f5',
+    transparent: true,
+    opacity: 0.08,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const ownedMats = [baseMat, bezelMat, deckMat, steelMat, ledWhite, glowCyan, glowGold, scanMat];
 
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.6, 0.5, 16), baseMat);
-  base.position.y = -0.35;
-  base.receiveShadow = true;
-  group.add(base);
+  // Outer heavy octagonal/circular base flange cleanly covering track markings beneath
+  const lowerBase = new THREE.Mesh(new THREE.CylinderGeometry(5.55, 6.1, 0.48, 32), baseMat);
+  lowerBase.position.y = -0.34;
+  lowerBase.receiveShadow = true;
+  group.add(lowerBase);
 
-  const deck = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.7, 0.14, 16), topMat);
-  deck.position.y = -0.04;
+  const midRing = new THREE.Mesh(new THREE.CylinderGeometry(4.95, 5.25, 0.24, 32), bezelMat);
+  midRing.position.y = -0.14;
+  midRing.receiveShadow = true;
+  group.add(midRing);
+
+  // Textured radial titanium launch deck surface (rotated +90° so forward ▲ points along -Z!)
+  const deck = new THREE.Mesh(new THREE.CylinderGeometry(4.55, 4.62, 0.14, 48), deckMat);
+  deck.position.y = -0.02;
+  deck.rotation.y = Math.PI / 2;
   deck.receiveShadow = true;
   group.add(deck);
 
-  const ringA = new THREE.Mesh(new THREE.TorusGeometry(3.88, 0.07, 6, 40), glowCyan);
+  // 8 structural radial deck clamps & perimeter amber marker bollards
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    const bx = Math.cos(a) * 5.05;
+    const bz = Math.sin(a) * 5.05;
+
+    const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.3, 0.92), steelMat);
+    clamp.position.set(bx, 0.06, bz);
+    clamp.rotation.y = -a + Math.PI / 2;
+    group.add(clamp);
+
+    const bollard = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.46, 0.18), baseMat);
+    bollard.position.set(Math.cos(a) * 5.42, 0.18, Math.sin(a) * 5.42);
+    group.add(bollard);
+
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.14), i % 2 === 0 ? glowCyan : glowGold);
+    tip.position.set(Math.cos(a) * 5.42, 0.45, Math.sin(a) * 5.42);
+    group.add(tip);
+  }
+
+  // Dual rotating holographic telemetry rings
+  const ringA = new THREE.Mesh(new THREE.TorusGeometry(4.74, 0.055, 8, 56), glowCyan);
   ringA.rotation.x = Math.PI / 2;
-  ringA.position.y = 0.05;
+  ringA.position.y = 0.08;
   group.add(ringA);
 
-  const ringB = new THREE.Mesh(new THREE.TorusGeometry(4.45, 0.045, 6, 8), glowGold);
+  const ringB = new THREE.Mesh(new THREE.TorusGeometry(5.28, 0.04, 6, 12), glowGold);
   ringB.rotation.x = Math.PI / 2;
   ringB.position.y = 0.18;
   group.add(ringB);
+
+  // Subtle vertical holographic containment halo band around pad rim
+  const scanBand = new THREE.Mesh(new THREE.CylinderGeometry(4.64, 4.64, 0.85, 48, 1, true), scanMat);
+  scanBand.position.y = 0.44;
+  group.add(scanBand);
+
+  // Sweeping open-air Aerospace Gantry Arch framing the rear (+Z behind exhaust) so front-3/4 HERO is iconic!
+  const archSpan = 5.65;
+  const archZ = 2.85;
+  for (const side of [-1, 1]) {
+    const footing = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.46, 1.55), baseMat);
+    footing.position.set(side * archSpan, 0.12, archZ);
+    group.add(footing);
+
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.54, 4.8, 0.72), bezelMat);
+    pillar.position.set(side * (archSpan - 0.35), 2.52, archZ);
+    pillar.rotation.z = side * 0.18;
+    pillar.castShadow = true;
+    group.add(pillar);
+
+    // Side maintenance LED bar facing inward toward the craft (-Z side)
+    const sideLed = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.5, 0.12), glowCyan);
+    sideLed.position.set(side * (archSpan - 0.68), 2.25, archZ - 0.28);
+    sideLed.rotation.z = side * 0.18;
+    group.add(sideLed);
+  }
+
+  // Sweeping curved overhead arch beam (rotate BEFORE scale so arch stays 100% symmetrical!)
+  const archGeo = new THREE.TorusGeometry(5.15, 0.24, 10, 32, Math.PI * 0.72);
+  archGeo.rotateZ(Math.PI * 0.14);
+  archGeo.scale(1.0, 0.56, 1.15);
+  const arch = new THREE.Mesh(archGeo, steelMat);
+  arch.position.set(0, 3.35, archZ);
+  arch.castShadow = true;
+  group.add(arch);
+
+  for (const lx of [-2.4, 0, 2.4]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.08, 0.22), ledWhite);
+    bar.position.set(lx, lx === 0 ? 6.14 : 5.76, archZ);
+    bar.rotation.z = lx * -0.11;
+    group.add(bar);
+  }
+
+  // Aft jet blast deflector louvers (+Z rim directly behind thrusters!)
+  for (let i = -2; i <= 2; i++) {
+    const louver = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.58, 0.14), bezelMat);
+    louver.position.set(i * 1.48, 0.36, 4.88);
+    louver.rotation.x = 0.52;
+    group.add(louver);
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.05, 0.16), glowGold);
+    lip.position.set(i * 1.48, 0.62, 5.01);
+    group.add(lip);
+  }
+
+  // Left diagnostic telemetry pylon with glowing cyan/gold bars
+  const diagBase = new THREE.Mesh(new THREE.BoxGeometry(0.58, 2.35, 0.42), baseMat);
+  diagBase.position.set(-4.95, 1.18, 0.65);
+  diagBase.rotation.y = 0.42;
+  group.add(diagBase);
+  for (let r = 0; r < 3; r++) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.05), r === 1 ? glowGold : glowCyan);
+    bar.position.set(0, 0.1 + r * 0.3, -0.22);
+    diagBase.add(bar);
+  }
+
+  // Right articulated servicing sensor arm (head parented directly to boom = zero floating!)
+  const armPost = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 2.4, 10), steelMat);
+  armPost.position.set(4.86, 1.18, 0.55);
+  group.add(armPost);
+
+  const armBoom = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.14, 0.16), bezelMat);
+  armBoom.position.set(4.24, 2.28, 0.42);
+  armBoom.rotation.z = 0.18;
+  armBoom.rotation.y = -0.24;
+  group.add(armBoom);
+
+  const armHeadBody = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.24, 0.28), steelMat);
+  armHeadBody.position.set(-0.78, -0.02, 0);
+  armBoom.add(armHeadBody);
+  const armLens = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.2), glowCyan);
+  armLens.position.set(-0.92, -0.02, 0);
+  armBoom.add(armLens);
+
+  // Soft balanced Hangar studio lights (skipped completely when hangarPad.group.visible = false!)
+  const overheadKey = new THREE.PointLight('#fff4de', 9.5, 22, 1.6);
+  overheadKey.position.set(-2.6, 5.8, -3.2);
+  group.add(overheadKey);
+
+  const bellyBounce = new THREE.PointLight('#38e8f5', 4.8, 12, 1.8);
+  bellyBounce.position.set(0, 0.3, 0);
+  group.add(bellyBounce);
+
+  const rimKick = new THREE.PointLight('#ff9a62', 7.2, 18, 1.6);
+  rimKick.position.set(3.4, 3.8, 3.6);
+  group.add(rimKick);
 
   return {
     group,
     ringA,
     ringB,
+    scanBand,
     dispose: () => {
       group.traverse((obj) => {
         if (obj instanceof THREE.Mesh) obj.geometry.dispose();
       });
-      baseMat.dispose();
-      topMat.dispose();
-      glowCyan.dispose();
-      glowGold.dispose();
+      for (const m of ownedMats) m.dispose();
     },
   };
 }
