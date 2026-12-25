@@ -54,6 +54,7 @@ import {
   buildRoadsideTree,
   buildRockArch,
   buildShardMesh,
+  buildSkyRingMesh,
   buildSolarArray,
   buildTrackSegmentMesh,
   buildWindTurbine,
@@ -119,6 +120,14 @@ export interface ActiveRamp {
   height: number;
 }
 
+export interface ActiveSkyRing {
+  mesh: THREE.Group;
+  worldX: number;
+  worldY: number;
+  worldZ: number;
+  passed: boolean;
+}
+
 export interface TrackChunk {
   index: number;
   group: THREE.Group;
@@ -132,6 +141,7 @@ export interface TrackChunk {
   powerUps: ActivePowerUp[];
   boostPads: ActiveBoostPad[];
   ramps: ActiveRamp[];
+  skyRings: ActiveSkyRing[];
 }
 
 export class TrackManager {
@@ -223,6 +233,11 @@ export class TrackManager {
         p.mesh.position.y = p.baseY + Math.sin(elapsed * 2.6 + p.phase) * 0.34;
       }
 
+      for (const ring of chunk.skyRings) {
+        if (ring.passed) continue;
+        ring.mesh.rotation.z = elapsed * 2.2;
+      }
+
       // Animate obstacle details (strobes, beacons, rotors, drones, plasma lasers)
       for (const o of chunk.obstacles) {
         if (o.destroyed) continue;
@@ -286,6 +301,7 @@ export class TrackManager {
       powerUps: [],
       boostPads: [],
       ramps: [],
+      skyRings: [],
     };
   }
 
@@ -314,6 +330,7 @@ export class TrackManager {
     chunk.powerUps = [];
     chunk.boostPads = [];
     chunk.ramps = [];
+    chunk.skyRings = [];
   }
 
   private populateChunk(chunk: TrackChunk, isTitleAutopilot: boolean): void {
@@ -422,6 +439,23 @@ export class TrackManager {
       const chosen = types[Math.floor(Math.random() * types.length)];
       this.addPowerUp(chunk, chunkBaseZ, safeLane, 0, chosen, 1.85);
       this.lastPowerUpChunk = idx;
+    }
+
+    // Glowing Sky Ring bonus gate every 2 chunks on open lines!
+    if (idx >= 2 && idx % 2 === 0) {
+      const safeLane = this.findSafeLaneAtZ(chunk, chunkBaseZ, -18);
+      const mesh = buildSkyRingMesh(this.mats);
+      const rx = CONFIG.LANE_OFFSETS[safeLane];
+      const ry = 2.05;
+      mesh.position.set(rx, ry, -18);
+      chunk.content.add(mesh);
+      chunk.skyRings.push({
+        mesh,
+        worldX: rx,
+        worldY: ry,
+        worldZ: chunkBaseZ - 18,
+        passed: false,
+      });
     }
   }
 

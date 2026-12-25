@@ -1068,7 +1068,7 @@ export function buildPlayerGlider(
       thrusterCore.position.set(0, 0.06, 1.92);
       wingtipLeftLocal.set(-1.98, 0.14, -0.15);
       wingtipRightLocal.set(1.98, 0.14, -0.15);
-    } else {
+    } else if (craftId === 'titan') {
       // === TITAN HORIZON: Armored Twin-Boom Solar Sky Cruiser ===
       // Beveled central command fuselage
       const coreShape = new THREE.Shape();
@@ -1210,6 +1210,133 @@ export function buildPlayerGlider(
       thrusterCore.position.set(0, 0.1, 1.54);
       wingtipLeftLocal.set(-2.32, 0.04, 0.72);
       wingtipRightLocal.set(2.32, 0.04, 0.72);
+    } else if (craftId === 'solaris') {
+      // === SOLARIS RING: Annular Ring-Wing High-Efficiency Glider ===
+      const fusePts = [
+        new THREE.Vector2(0.0, 0.0),
+        new THREE.Vector2(0.46, 0.0),
+        new THREE.Vector2(0.56, 1.15),
+        new THREE.Vector2(0.58, 2.3),
+        new THREE.Vector2(0.38, 3.6),
+        new THREE.Vector2(0.08, 4.45),
+        new THREE.Vector2(0.0, 4.65),
+      ];
+      const fuseGeo = new THREE.LatheGeometry(fusePts, 20);
+      fuseGeo.rotateX(-Math.PI / 2);
+      fuseGeo.scale(1.05, 0.62, 1.0);
+      const fuse = new THREE.Mesh(fuseGeo, hullPrimary);
+      fuse.position.set(0, 0.08, 1.55);
+      fuse.castShadow = true;
+      craftHolder.add(fuse);
+
+      // Sweeping circular annular solar wing ring enclosing the fuselage!
+      const ringGeo = new THREE.TorusGeometry(1.75, 0.16, 12, 48);
+      ringGeo.scale(1.18, 0.42, 1.0);
+      const ringWing = new THREE.Mesh(ringGeo, hullSecondary);
+      ringWing.position.set(0, 0.14, 0.42);
+      ringWing.castShadow = true;
+      craftHolder.add(ringWing);
+
+      const accentArcGeo = new THREE.TorusGeometry(1.75, 0.06, 8, 48);
+      accentArcGeo.scale(1.19, 0.42, 1.0);
+      const accentArc = new THREE.Mesh(accentArcGeo, hullAccent);
+      accentArc.position.set(0, 0.14, 0.28);
+      craftHolder.add(accentArc);
+
+      // Horizontal solar vane struts anchoring fuselage to ring-wing
+      for (const side of [-1, 1]) {
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.09, 0.95), hullPrimary);
+        strut.position.set(side * 1.1, 0.08, 0.35);
+        strut.castShadow = true;
+        craftHolder.add(strut);
+
+        const solarStrip = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.04, 0.56), craftSolarMat);
+        solarStrip.position.set(side * 1.12, 0.14, 0.35);
+        craftHolder.add(solarStrip);
+
+        addNavPod(side * 2.12, 0.14, 0.38, side > 0);
+        addRepulsor(side * 1.12, -0.02, 0.32, 0.24);
+        addNozzle(side * 0.44, 0.08, 1.56, 0.21, 0.44);
+
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.85, 0.72), hullAccent);
+        fin.position.set(side * 0.65, 0.54, 0.98);
+        fin.rotation.z = side * -0.35;
+        fin.castShadow = true;
+        craftHolder.add(fin);
+      }
+      addNozzle(0, 0.1, 1.62, 0.26, 0.42);
+      addCockpit(0.32, -0.58, 0.52, 0.34, 1.48, false);
+
+      thrusterLeft.position.set(-0.44, 0.08, 1.88);
+      thrusterRight.position.set(0.44, 0.08, 1.88);
+      thrusterCore.position.set(0, 0.1, 1.9);
+      wingtipLeftLocal.set(-2.14, 0.14, 0.42);
+      wingtipRightLocal.set(2.14, 0.14, 0.42);
+    } else {
+      // === APEX TRI-JET: Stealth Diamond Interceptor with Triple Vector Nozzles ===
+      const bodyShape = new THREE.Shape();
+      bodyShape.moveTo(0, 2.38);
+      bodyShape.lineTo(0.62, 0.85);
+      bodyShape.lineTo(2.15, -0.35);
+      bodyShape.lineTo(1.88, -1.08);
+      bodyShape.lineTo(0.95, -1.26);
+      bodyShape.lineTo(0.55, -1.1);
+      bodyShape.lineTo(0, -1.35);
+      bodyShape.lineTo(-0.55, -1.1);
+      bodyShape.lineTo(-0.95, -1.26);
+      bodyShape.lineTo(-1.88, -1.08);
+      bodyShape.lineTo(-2.15, -0.35);
+      bodyShape.lineTo(-0.62, 0.85);
+      bodyShape.closePath();
+      const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, {
+        depth: 0.24,
+        bevelEnabled: true,
+        bevelSize: 0.045,
+        bevelThickness: 0.045,
+        bevelSegments: 2,
+      });
+      bodyGeo.rotateX(-Math.PI / 2);
+      const hull = new THREE.Mesh(bodyGeo, hullPrimary);
+      hull.position.set(0, -0.06, 0.22);
+      hull.castShadow = true;
+      craftHolder.add(hull);
+
+      // Raised stealth spine & nose probe
+      const spine = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.22, 2.55), hullSecondary);
+      spine.position.set(0, 0.2, 0.15);
+      craftHolder.add(spine);
+      const pitotGeo = new THREE.CylinderGeometry(0.012, 0.024, 0.56, 8);
+      pitotGeo.rotateX(Math.PI / 2);
+      const pitot = new THREE.Mesh(pitotGeo, titaniumMat);
+      pitot.position.set(0, 0.06, -2.42);
+      craftHolder.add(pitot);
+
+      for (const side of [-1, 1]) {
+        const edge = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.06, 0.22), hullAccent);
+        edge.position.set(side * 1.25, 0.2, -0.14);
+        edge.rotation.y = side * -0.68;
+        craftHolder.add(edge);
+
+        addIntake(side * 0.68, -0.02, -0.18, 0.38, 0.26, 1.35, side * 0.28);
+        addNozzle(side * 0.72, 0.06, 1.48, 0.24, 0.52);
+        addNavPod(side * 2.1, 0.06, 0.72, side > 0);
+        addRepulsor(side * 1.15, -0.14, 0.35, 0.24);
+
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.88, 0.96), hullSecondary);
+        fin.position.set(side * 0.88, 0.52, 1.12);
+        fin.rotation.z = side * -0.52;
+        fin.castShadow = true;
+        craftHolder.add(fin);
+      }
+
+      addNozzle(0, 0.08, 1.56, 0.28, 0.56);
+      addCockpit(0.32, -0.45, 0.54, 0.32, 1.55, false);
+
+      thrusterLeft.position.set(-0.72, 0.06, 1.82);
+      thrusterRight.position.set(0.72, 0.06, 1.82);
+      thrusterCore.position.set(0, 0.08, 1.9);
+      wingtipLeftLocal.set(-2.14, 0.08, 0.78);
+      wingtipRightLocal.set(2.14, 0.08, 0.78);
     }
   };
 
@@ -1570,6 +1697,8 @@ function displaceRockGeo<T extends THREE.BufferGeometry>(geo: T, amp: number, fl
 const SHARED_GEO = {
   shardCrystal: markShared(new THREE.OctahedronGeometry(0.54, 0).scale(0.76, 1.24, 0.56)),
   shardHalo: markShared(new THREE.RingGeometry(0.62, 0.74, 12)),
+  skyRingOuter: markShared(new THREE.TorusGeometry(2.15, 0.14, 10, 32)),
+  skyRingInner: markShared(new THREE.TorusGeometry(1.78, 0.055, 8, 28)),
   boostPad: markShared(new THREE.PlaneGeometry(3.05, 8.8)),
   crateMain: markShared(new THREE.BoxGeometry(2.1, 1.92, 2.1)),
   crateCollar: markShared(new THREE.BoxGeometry(2.22, 0.22, 2.22)),
@@ -1630,6 +1759,57 @@ export function buildShardMesh(mats: SharedMaterials): THREE.Group {
   const halo = new THREE.Mesh(SHARED_GEO.shardHalo, mats.shardRing);
   g.add(halo);
   return g;
+}
+
+/** Glowing golden-cyan rotating Sky Ring bonus gate for combo & boost chains! */
+export function buildSkyRingMesh(mats: SharedMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const outer = new THREE.Mesh(SHARED_GEO.skyRingOuter, mats.strobeAmber);
+  g.add(outer);
+  const inner = new THREE.Mesh(SHARED_GEO.skyRingInner, mats.archBeam);
+  g.add(inner);
+  return g;
+}
+
+/** Translucent cyan holographic Ghost Rival ship representing personal best run! */
+export function buildGhostShip(): { mesh: THREE.Group; dispose: () => void } {
+  const mesh = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({
+    color: '#3cf2ff',
+    transparent: true,
+    opacity: 0.34,
+    wireframe: false,
+    depthWrite: false,
+  });
+  const wireMat = new THREE.MeshBasicMaterial({
+    color: '#e0faff',
+    transparent: true,
+    opacity: 0.48,
+    wireframe: true,
+    depthWrite: false,
+  });
+  const bodyGeo = new THREE.ConeGeometry(0.68, 3.6, 4);
+  bodyGeo.rotateX(-Math.PI / 2);
+  bodyGeo.rotateZ(Math.PI / 4);
+  bodyGeo.scale(1.1, 0.46, 1);
+  mesh.add(new THREE.Mesh(bodyGeo, mat));
+  mesh.add(new THREE.Mesh(bodyGeo, wireMat));
+
+  const wingGeo = new THREE.BoxGeometry(3.4, 0.08, 1.15);
+  const wing = new THREE.Mesh(wingGeo, mat);
+  wing.position.set(0, -0.04, 0.55);
+  mesh.add(wing);
+
+  mesh.visible = false;
+  return {
+    mesh,
+    dispose: () => {
+      bodyGeo.dispose();
+      wingGeo.dispose();
+      mat.dispose();
+      wireMat.dispose();
+    },
+  };
 }
 
 export function buildPowerUpMesh(type: PowerUpType, mats: SharedMaterials): THREE.Group {

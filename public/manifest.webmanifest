@@ -1,0 +1,24 @@
+{
+  "name": "SUNDRIFT — Solar Skyway Racer",
+  "short_name": "SUNDRIFT",
+  "description": "3D endless hover-racer across New York, London, India, Tokyo, Dubai, and Paris.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d1526",
+  "theme_color": "#ff5a43",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./og-preview.png",
+      "sizes": "1200x630",
+      "type": "image/png"
+    }
+  ]
+}

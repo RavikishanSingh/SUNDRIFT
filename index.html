@@ -37,6 +37,7 @@
     <meta name="twitter:image" content="https://sundrift-game.netlify.app/og-preview.png" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./favicon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <title>SUNDRIFT — Solar Skyway Racer</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -205,6 +206,10 @@
                 <strong id="global-plays-home">—</strong>
               </span>
             </div>
+            <div id="challenge-banner" class="challenge-banner hidden" role="status">
+              <strong id="challenge-banner-title">BEAT PILOT'S SCORE</strong>
+              <span id="challenge-banner-sub">Target · +150 bonus shards</span>
+            </div>
             <h1 class="title">SUNDRIFT</h1>
             <p class="subtitle">Solar Skyway Endless Racer</p>
             <div class="hero-cta-row">
@@ -216,6 +221,9 @@
               </button>
               <button class="glass-cta-btn" type="button" data-page="hangar">
                 <span>HANGAR</span>
+              </button>
+              <button id="btn-install-pwa" class="install-pwa-btn hidden" type="button">
+                <span>INSTALL APP</span>
               </button>
             </div>
           </div>
@@ -270,6 +278,13 @@
                 <span id="hangar-livery-name" class="livery-active-label">Solar Coral</span>
               </div>
               <div id="hangar-liveries-list" class="livery-row"></div>
+            </div>
+            <div class="dock-section">
+              <div class="dock-head-row">
+                <h3>THRUSTER TRAIL</h3>
+                <span id="hangar-trail-name" class="livery-active-label">Cyan Plasma</span>
+              </div>
+              <div id="hangar-trails-list" class="trail-row"></div>
             </div>
             <div class="dock-section">
               <h3>TECH UPGRADES</h3>
@@ -626,6 +641,23 @@
                   <span>Dynamic Speed FOV</span>
                   <input type="checkbox" id="set-fov" checked />
                 </label>
+                <label class="setting-row">
+                  <span>Time of Day</span>
+                  <select id="set-tod">
+                    <option value="auto">Auto (City Native)</option>
+                    <option value="day">Bright Day</option>
+                    <option value="sunset">Golden Sunset</option>
+                    <option value="night">Starlight Night</option>
+                  </select>
+                </label>
+                <label class="setting-row">
+                  <span>City Weather FX</span>
+                  <input type="checkbox" id="set-weather" checked />
+                </label>
+                <label class="setting-row">
+                  <span>Ghost Rival Replay</span>
+                  <input type="checkbox" id="set-ghost" checked />
+                </label>
 
                 <h3 class="sub-h3">MOBILE TOUCH CONTROLS</h3>
                 <div class="tc-preview-stage" aria-label="Live touch button preview">
@@ -681,8 +713,12 @@
                   <strong id="global-plays-settings">—</strong>
                 </div>
                 <div class="stats-grid career-grid" id="career-stats-grid"></div>
+                <h3 class="sub-h3">DAILY CHALLENGE</h3>
+                <div id="daily-challenge-box" class="daily-card"></div>
                 <h3 class="sub-h3">PERSONAL TOP 5</h3>
                 <div id="top-runs-list" class="top-runs-list"></div>
+                <h3 class="sub-h3">ACHIEVEMENTS <em id="ach-count">0/8</em></h3>
+                <div id="achievements-list" class="ach-grid"></div>
                 <p class="panel-credit">
                   Built by
                   <a href="https://portfolio-ravik.netlify.app/" target="_blank" rel="noopener noreferrer">Ravikishan Singh</a>
@@ -697,6 +733,19 @@
       <section id="overlay-pause" class="overlay modal-overlay hidden">
         <div class="modal-card glass-panel-dark">
           <h2>PAUSED</h2>
+          <div class="share-card-row">
+            <input
+              id="over-callsign"
+              class="callsign-input"
+              type="text"
+              maxlength="12"
+              placeholder="PILOT"
+              aria-label="Pilot callsign for score card"
+            />
+            <button id="btn-share-card" class="share-card-btn" type="button">
+              SHARE SCORE CARD
+            </button>
+          </div>
           <div class="modal-actions">
             <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
             <button id="btn-pause-restart" class="secondary-btn" type="button">RESTART</button>
@@ -743,6 +792,19 @@
               <span class="stat-label">SMASHED</span>
               <span class="stat-val" id="over-smashed">0</span>
             </div>
+          </div>
+          <div class="share-card-row">
+            <input
+              id="over-callsign"
+              class="callsign-input"
+              type="text"
+              maxlength="12"
+              placeholder="PILOT"
+              aria-label="Pilot callsign for score card"
+            />
+            <button id="btn-share-card" class="share-card-btn" type="button">
+              SHARE SCORE CARD
+            </button>
           </div>
           <div class="modal-actions">
             <button id="btn-restart" class="primary-btn" type="button"><span>RACE AGAIN</span></button>

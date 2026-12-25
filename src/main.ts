@@ -1,4 +1,5 @@
 import './style.css';
+import { ACHIEVEMENTS, getDailyChallenge } from './game/achievements';
 import { SoundEngine } from './game/audio';
 import { GameEngine } from './game/gameEngine';
 import { InputController } from './game/input';
@@ -7,16 +8,23 @@ import {
   getInitialCachedPlays,
   incrementGlobalTotalPlays,
 } from './game/playCounter';
-import { createDefaultSave, getCraftDef, getModeDef, loadSave } from './game/storage';
+import {
+  generateAndShareScoreCard,
+  IncomingChallenge,
+  parseIncomingChallenge,
+} from './game/shareCard';
+import { createDefaultSave, getCraftDef, getModeDef, getTrailDef, loadSave } from './game/storage';
 import {
   AppPage,
   CRAFTS,
   HudSnapshot,
   LIVERIES,
   PlayerSave,
+  TimeOfDayMode,
   ToastEvent,
   TouchLayoutMode,
   TRACK_MODES,
+  TRAILS,
   UPGRADE_COSTS,
   WorldPopupEvent,
 } from './game/types';
@@ -52,14 +60,23 @@ const specRoleEl = byId<HTMLElement>('spec-role');
 const specSpanEl = byId<HTMLElement>('spec-span');
 const specDriveEl = byId<HTMLElement>('spec-drive');
 const hangarLiveryNameEl = byId<HTMLSpanElement>('hangar-livery-name');
+const hangarTrailNameEl = byId<HTMLSpanElement>('hangar-trail-name');
 const hangarPlayBtn = byId<HTMLButtonElement>('btn-hangar-play');
 const hangarCraftsList = byId<HTMLDivElement>('hangar-crafts-list');
 const hangarLiveriesList = byId<HTMLDivElement>('hangar-liveries-list');
+const hangarTrailsList = byId<HTMLDivElement>('hangar-trails-list');
 const hangarUpgradesList = byId<HTMLDivElement>('hangar-upgrades-list');
 const tracksGrid = byId<HTMLDivElement>('tracks-grid');
 const challengesList = byId<HTMLDivElement>('challenges-list');
 const careerStatsGrid = byId<HTMLDivElement>('career-stats-grid');
+const dailyChallengeBox = byId<HTMLDivElement>('daily-challenge-box');
 const topRunsList = byId<HTMLDivElement>('top-runs-list');
+const achievementsList = byId<HTMLDivElement>('achievements-list');
+const achCountEl = byId<HTMLElement>('ach-count');
+const challengeBannerEl = byId<HTMLDivElement>('challenge-banner');
+const challengeBannerTitleEl = byId<HTMLElement>('challenge-banner-title');
+const challengeBannerSubEl = byId<HTMLElement>('challenge-banner-sub');
+const installPwaBtn = byId<HTMLButtonElement>('btn-install-pwa');
 
 const setAudioChk = byId<HTMLInputElement>('set-audio');
 const setMusicChk = byId<HTMLInputElement>('set-music');
@@ -67,6 +84,9 @@ const setVolumeRange = byId<HTMLInputElement>('set-volume');
 const setGraphicsSel = byId<HTMLSelectElement>('set-graphics');
 const setCurveChk = byId<HTMLInputElement>('set-curve');
 const setFovChk = byId<HTMLInputElement>('set-fov');
+const setTodSel = byId<HTMLSelectElement>('set-tod');
+const setWeatherChk = byId<HTMLInputElement>('set-weather');
+const setGhostChk = byId<HTMLInputElement>('set-ghost');
 const setTcLayoutSel = byId<HTMLSelectElement>('set-tc-layout');
 const setTcSizeRange = byId<HTMLInputElement>('set-tc-size');
 const setTcGapRange = byId<HTMLInputElement>('set-tc-gap');
@@ -141,6 +161,8 @@ const overShardsEl = byId<HTMLSpanElement>('over-shards');
 const overComboEl = byId<HTMLSpanElement>('over-combo');
 const overNearMissEl = byId<HTMLSpanElement>('over-nearmiss');
 const overSmashedEl = byId<HTMLSpanElement>('over-smashed');
+const overCallsignInput = byId<HTMLInputElement>('over-callsign');
+const shareCardBtn = byId<HTMLButtonElement>('btn-share-card');
 
 const soundOnHud = byId<HTMLElement>('icon-sound-on');
 const soundOffHud = byId<HTMLElement>('icon-sound-off');
@@ -153,6 +175,9 @@ let lastComboValue = 1;
 let lastPowerKey = '';
 let lastPageRendered: AppPage | null = null;
 let engineRef: GameEngine | null = null;
+let lastOverSnap: HudSnapshot | null = null;
+let deferredInstallPrompt: { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } | null = null;
+const incomingChallenge: IncomingChallenge | null = parseIncomingChallenge();
 
 const initialSave = loadSave();
 const audio = new SoundEngine(
@@ -279,6 +304,25 @@ function renderSaveUI(save: PlayerSave): void {
     hangarLiveriesList.appendChild(btn);
   }
 
+  const activeTrail = getTrailDef(save.selectedTrail);
+  hangarTrailNameEl.textContent = activeTrail.name;
+  hangarTrailsList.innerHTML = '';
+  for (const t of TRAILS) {
+    const unlocked = save.unlockedTrails.includes(t.id);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `trail-swatch${save.selectedTrail === t.id ? ' selected' : ''}${unlocked ? '' : ' locked'}`;
+    btn.title = unlocked ? t.name : `${t.name} (◆ ${t.cost})`;
+    btn.style.background = t.swatch;
+    if (!unlocked) {
+      btn.innerHTML = `<span>◆${t.cost}</span>`;
+    }
+    btn.addEventListener('click', () => {
+      engine.selectOrUnlockTrail(t.id);
+    });
+    hangarTrailsList.appendChild(btn);
+  }
+
   const upgradeMeta: { key: 'shield' | 'magnet' | 'boost'; label: string }[] = [
     { key: 'shield', label: 'Aegis Shield Duration' },
     { key: 'magnet', label: 'Flux Magnet Range' },
@@ -344,6 +388,12 @@ function renderSaveUI(save: PlayerSave): void {
   setGraphicsSel.value = save.settings.graphics;
   setCurveChk.checked = save.settings.curvedHorizon;
   setFovChk.checked = save.settings.dynamicFov;
+  setTodSel.value = save.settings.timeOfDay;
+  setWeatherChk.checked = save.settings.weatherEnabled;
+  setGhostChk.checked = save.settings.showGhost;
+  if (document.activeElement !== overCallsignInput) {
+    overCallsignInput.value = save.callsign;
+  }
   setTcLayoutSel.value = save.settings.touchLayout;
   setTcSizeRange.value = String(Math.round(save.settings.touchSize * 100));
   setTcGapRange.value = String(save.settings.touchGap);
@@ -375,6 +425,47 @@ function renderSaveUI(save: PlayerSave): void {
       `,
       )
       .join('');
+  }
+
+  // Daily Challenge (deterministic date seed)
+  const daily = getDailyChallenge();
+  const dailyDone = save.dailyClaimedDate === daily.dateKey;
+  dailyChallengeBox.className = `daily-card${dailyDone ? ' cleared' : ''}`;
+  dailyChallengeBox.innerHTML = `
+    <div class="daily-info">
+      <strong>${daily.cityName} · ${daily.targetDist}m</strong>
+      <span>${dailyDone ? 'Completed today — come back tomorrow!' : `Fly ${daily.targetDist}m in ${daily.cityName} in one run`}</span>
+    </div>
+    <span class="ch-reward">${dailyDone ? 'DONE' : `+◆${daily.reward}`}</span>
+  `;
+
+  // Achievements grid
+  achCountEl.textContent = `${save.unlockedAchievements.length}/${ACHIEVEMENTS.length}`;
+  achievementsList.innerHTML = ACHIEVEMENTS.map((ach) => {
+    const unlocked = save.unlockedAchievements.includes(ach.id);
+    return `
+      <div class="ach-chip${unlocked ? ' unlocked' : ''}">
+        <div class="ach-head">
+          <strong>${ach.title}</strong>
+          <span>${unlocked ? '✓' : `+◆${ach.reward}`}</span>
+        </div>
+        <small>${ach.desc}</small>
+      </div>
+    `;
+  }).join('');
+
+  if (incomingChallenge) {
+    const targetMode = getModeDef(incomingChallenge.track);
+    challengeBannerEl.classList.remove('hidden');
+    challengeBannerEl.classList.toggle('beaten', incomingChallenge.beaten);
+    challengeBannerTitleEl.textContent = incomingChallenge.beaten
+      ? `YOU BEAT ${incomingChallenge.pilot}!`
+      : `BEAT ${incomingChallenge.pilot}: ${incomingChallenge.score.toLocaleString()}`;
+    challengeBannerSubEl.textContent = incomingChallenge.beaten
+      ? '+150 bonus shards claimed!'
+      : `${targetMode.name} · +150 bonus shards`;
+  } else {
+    challengeBannerEl.classList.add('hidden');
   }
 }
 
@@ -491,6 +582,7 @@ function renderHud(snap: HudSnapshot): void {
   }
 
   if (inOver) {
+    lastOverSnap = snap;
     newBestBanner.classList.toggle('hidden', !snap.isNewBest);
     const hasMedal = snap.medal !== 'none';
     medalBanner.classList.toggle('hidden', !hasMedal);
@@ -567,8 +659,11 @@ const engine = new GameEngine(canvas, audio, initialSave, {
   },
 });
 engineRef = engine;
+if (incomingChallenge) {
+  engine.setIncomingChallenge(incomingChallenge);
+}
 
-renderSaveUI(initialSave);
+renderSaveUI(engine.save);
 renderGlobalPlays();
 syncGlobalPlays();
 
@@ -683,6 +778,47 @@ setCurveChk.addEventListener('change', () => {
 setFovChk.addEventListener('change', () => {
   engine.updateSettings({ dynamicFov: setFovChk.checked });
 });
+setTodSel.addEventListener('change', () => {
+  engine.updateSettings({ timeOfDay: setTodSel.value as TimeOfDayMode });
+});
+setWeatherChk.addEventListener('change', () => {
+  engine.updateSettings({ weatherEnabled: setWeatherChk.checked });
+});
+setGhostChk.addEventListener('change', () => {
+  engine.updateSettings({ showGhost: setGhostChk.checked });
+});
+overCallsignInput.addEventListener('change', () => {
+  engine.setCallsign(overCallsignInput.value);
+});
+shareCardBtn.addEventListener('click', () => {
+  if (!lastOverSnap) return;
+  engine.setCallsign(overCallsignInput.value);
+  shareCardBtn.disabled = true;
+  shareCardBtn.textContent = 'GENERATING...';
+  const modeDef = getModeDef(engine.save.selectedMode);
+  const craftDef = getCraftDef(engine.save.selectedCraft);
+  void generateAndShareScoreCard({
+    pilot: engine.save.callsign,
+    score: lastOverSnap.score,
+    distance: lastOverSnap.distance,
+    maxCombo: lastOverSnap.maxCombo,
+    craftName: craftDef.name,
+    medal: lastOverSnap.medal,
+    mode: modeDef,
+  })
+    .then((outcome) => {
+      renderToast({
+        id: Date.now(),
+        text: outcome === 'shared' ? 'SCORE CARD SHARED!' : 'CARD DOWNLOADED!',
+        sub: 'Challenge link copied to clipboard',
+        kind: 'medal',
+      });
+    })
+    .finally(() => {
+      shareCardBtn.disabled = false;
+      shareCardBtn.textContent = 'SHARE SCORE CARD';
+    });
+});
 setTcLayoutSel.addEventListener('change', () => {
   engine.updateSettings({ touchLayout: setTcLayoutSel.value as TouchLayoutMode });
 });
@@ -718,6 +854,32 @@ byId('btn-reset-save').addEventListener('click', () => {
     renderToast({ id: Date.now(), text: 'SAVE RESET', kind: 'biome' });
   }
 });
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e as unknown as { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+  installPwaBtn.classList.remove('hidden');
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  installPwaBtn.classList.add('hidden');
+  renderToast({ id: Date.now(), text: 'APP INSTALLED!', kind: 'powerup' });
+});
+installPwaBtn.addEventListener('click', () => {
+  if (!deferredInstallPrompt) return;
+  void deferredInstallPrompt.prompt().then(() => deferredInstallPrompt!.userChoice).finally(() => {
+    deferredInstallPrompt = null;
+    installPwaBtn.classList.add('hidden');
+  });
+});
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('./sw.js').catch(() => {
+      // ignore service worker registration errors
+    });
+  });
+}
 
 window.addEventListener('beforeunload', () => {
   window.clearInterval(playsPollId);

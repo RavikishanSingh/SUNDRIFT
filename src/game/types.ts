@@ -6,9 +6,29 @@ export type TrackModeId = 'classic' | 'sunset' | 'zen' | 'newyork' | 'london' | 
 
 export type TrackTheme = 'nature' | 'newyork' | 'london' | 'india' | 'tokyo' | 'dubai' | 'paris';
 
-export type CraftId = 'valkyrie' | 'zephyr' | 'titan';
+export type CraftId = 'valkyrie' | 'zephyr' | 'titan' | 'solaris' | 'apex';
 
 export type LiveryId = 'coral' | 'cerulean' | 'gold' | 'obsidian';
+
+export type TrailId = 'cyan' | 'gold' | 'sakura' | 'emerald' | 'prism';
+
+export type TimeOfDayMode = 'auto' | 'day' | 'sunset' | 'night';
+
+export interface TrailDef {
+  id: TrailId;
+  name: string;
+  color: string;
+  cost: number;
+  swatch: string;
+}
+
+export const TRAILS: readonly TrailDef[] = [
+  { id: 'cyan', name: 'Cyan Plasma', color: '#6cf4ff', cost: 0, swatch: 'linear-gradient(135deg, #06b6d4, #a5f3fc)' },
+  { id: 'gold', name: 'Solar Gold', color: '#ffcb42', cost: 60, swatch: 'linear-gradient(135deg, #d97706, #fef08a)' },
+  { id: 'sakura', name: 'Sakura Pink', color: '#ff7ec4', cost: 90, swatch: 'linear-gradient(135deg, #ec4899, #fbcfe8)' },
+  { id: 'emerald', name: 'Emerald Pulse', color: '#2be69a', cost: 110, swatch: 'linear-gradient(135deg, #059669, #6ee7b7)' },
+  { id: 'prism', name: 'Prism Hyper', color: '#7efcff', cost: 180, swatch: 'linear-gradient(135deg, #38e8f5 0%, #f472b6 50%, #fbbf24 100%)' },
+];
 
 export type GraphicsQuality = 'ultra' | 'high' | 'balanced';
 
@@ -111,11 +131,14 @@ export interface TrackModeDef {
 }
 
 export interface PlayerSave {
+  callsign: string;
   bestScores: Record<TrackModeId, number>;
   shardBank: number;
   unlockedCrafts: CraftId[];
   selectedCraft: CraftId;
   selectedLivery: LiveryId;
+  unlockedTrails: TrailId[];
+  selectedTrail: TrailId;
   selectedMode: TrackModeId;
   upgrades: {
     shield: number;
@@ -129,6 +152,9 @@ export interface PlayerSave {
     graphics: GraphicsQuality;
     dynamicFov: boolean;
     curvedHorizon: boolean;
+    timeOfDay: TimeOfDayMode;
+    showGhost: boolean;
+    weatherEnabled: boolean;
     touchSize: number;
     touchGap: number;
     touchBottom: number;
@@ -146,6 +172,9 @@ export interface PlayerSave {
   };
   topRuns: RunRecord[];
   challenges: ActiveChallenge[];
+  unlockedAchievements: string[];
+  citiesPlayed: TrackModeId[];
+  dailyClaimedDate: string;
   tutorialCompleted: boolean;
 }
 
@@ -239,6 +268,38 @@ export const CRAFTS: readonly CraftDef[] = [
     speedBonus: 1.2,
     shieldBonusSec: 5.5,
     boostRateMul: 1.28,
+  },
+  {
+    id: 'solaris',
+    name: 'SOLARIS RING',
+    tagline: 'Annular ring-wing high-efficiency glider',
+    role: 'RING-WING GLIDER',
+    wingspan: '4.2m',
+    powerplant: 'ION FLUX TURBINE',
+    cost: 260,
+    speedRating: 4,
+    handlingRating: 5,
+    shieldRating: 4,
+    laneSpringMul: 1.16,
+    speedBonus: 2.2,
+    shieldBonusSec: 2.0,
+    boostRateMul: 1.34,
+  },
+  {
+    id: 'apex',
+    name: 'APEX TRI-JET',
+    tagline: 'Stealth diamond interceptor with triple nozzles',
+    role: 'STEALTH TRI-JET',
+    wingspan: '4.3m',
+    powerplant: 'TRIPLE VECTOR JET',
+    cost: 420,
+    speedRating: 5,
+    handlingRating: 4,
+    shieldRating: 4,
+    laneSpringMul: 1.18,
+    speedBonus: 4.8,
+    shieldBonusSec: 1.5,
+    boostRateMul: 1.3,
   },
 ];
 

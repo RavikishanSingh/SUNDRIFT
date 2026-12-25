@@ -6,9 +6,21 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { SoundEngine } from './audio';
+import { ACHIEVEMENTS, getDailyChallenge } from './achievements';
 import { BIOMES, CITY_BIOMES, cloneBiome, copyBiome, sampleBiomePalette } from './biomes';
 import { ParticlePool } from './particles';
-import { createNextChallenge, getCraftDef, getLiveryDef, getModeDef, persistSave } from './storage';
+import { IncomingChallenge } from './shareCard';
+import {
+  createNextChallenge,
+  getCraftDef,
+  getLiveryDef,
+  getModeDef,
+  getTrailDef,
+  GhostSample,
+  loadGhostPath,
+  persistSave,
+  saveGhostPath,
+} from './storage';
 import { createGameTextures, GameTextures } from './textures';
 import {
   AppPage,
@@ -24,6 +36,7 @@ import {
   ToastEvent,
   ToastKind,
   TrackModeId,
+  TrailId,
   TutorialStep,
   UPGRADE_COSTS,
   WorldPopupEvent,
@@ -32,6 +45,7 @@ import { CityMaterials, createCityMaterials } from './world/cityProps';
 import { GliderEffects } from './world/contrails';
 import { worldCurveUniforms } from './world/curveShader';
 import {
+  buildGhostShip,
   buildHangarPad,
   buildPlayerGlider,
   createSharedMaterials,
@@ -74,9 +88,25 @@ export class GameEngine {
   private readonly skyAndWater: SkyAndWater;
   private readonly track: TrackManager;
   private readonly glider: PlayerGliderRig;
+  private readonly ghostRig: ReturnType<typeof buildGhostShip>;
   private readonly effects: GliderEffects;
   private readonly hangarPad: ReturnType<typeof buildHangarPad>;
   private readonly particles: ParticlePool;
+
+  private ghostPlayback: GhostSample[] = [];
+  private ghostRecord: GhostSample[] = [];
+  private ghostCursor = 0;
+  private nextGhostDist = 12;
+  private sonicBoomPlayed = false;
+  private incomingChallenge: IncomingChallenge | null = null;
+  private prismHue = 0;
+  private readonly tmpTrailColor = new THREE.Color();
+  private readonly todTargetTop = new THREE.Color();
+  private readonly todTargetMid = new THREE.Color();
+  private readonly todTargetHor = new THREE.Color();
+  private readonly todTargetFog = new THREE.Color();
+  private readonly todTargetSun = new THREE.Color();
+  private readonly todTargetHemi = new THREE.Color();
 
   private readonly currentBiome = cloneBiome(BIOMES[0]);
   private lastBiomeName = BIOMES[0].name;
@@ -320,6 +350,7 @@ export class GameEngine {
     this.cityMats = createCityMaterials(this.textures);
     this.skyAndWater = new SkyAndWater(this.currentBiome);
     this.skyAndWater.setGodRaysEnabled(save.settings.graphics === 'ultra');
+    this.skyAndWater.setWeatherEnabled(save.settings.weatherEnabled);
     this.scene.add(this.skyAndWater.group);
 
     this.track = new TrackManager(this.mats, this.cityMats);
@@ -333,6 +364,11 @@ export class GameEngine {
     );
     this.scene.add(this.glider.root);
     this.scene.add(this.glider.shadowBlob);
+
+    this.ghostRig = buildGhostShip();
+    this.scene.add(this.ghostRig.mesh);
+
+    this.audio.setCityScale(getModeDef(save.selectedMode).theme);
 
     this.effects = new GliderEffects();
     this.scene.add(this.effects.group);
@@ -498,10 +534,50 @@ export class GameEngine {
     this.callbacks.onSaveChanged(this.save);
   }
 
+  public selectOrUnlockTrail(trailId: TrailId): boolean {
+    const def = getTrailDef(trailId);
+    if (this.save.unlockedTrails.includes(trailId)) {
+      this.save.selectedTrail = trailId;
+      this.effects.spawnShockwave(this.glider.root.position, def.color, 4.6, 0.4);
+      persistSave(this.save);
+      this.callbacks.onSaveChanged(this.save);
+      return true;
+    }
+    if (this.save.shardBank < def.cost) {
+      this.pushToast(`NEED ${def.cost - this.save.shardBank} MORE SHARDS`, def.name.toUpperCase(), 'smash');
+      return false;
+    }
+    this.save.shardBank -= def.cost;
+    this.save.unlockedTrails = [...this.save.unlockedTrails, trailId];
+    this.save.selectedTrail = trailId;
+    this.audio.unlock();
+    this.audio.playPowerUp();
+    this.pushToast(`${def.name.toUpperCase()}`, 'TRAIL UNLOCKED!', 'powerup');
+    this.effects.spawnShockwave(this.glider.root.position, def.color, 5.4, 0.5);
+    persistSave(this.save);
+    this.callbacks.onSaveChanged(this.save);
+    return true;
+  }
+
+  public setCallsign(name: string): void {
+    const cleaned = name.trim().toUpperCase().replace(/[^A-Z0-9 _-]/g, '').slice(0, 12);
+    this.save.callsign = cleaned || 'PILOT';
+    persistSave(this.save);
+    this.callbacks.onSaveChanged(this.save);
+  }
+
+  public setIncomingChallenge(challenge: IncomingChallenge | null): void {
+    this.incomingChallenge = challenge;
+    if (challenge && this.save.selectedMode !== challenge.track) {
+      this.selectTrackMode(challenge.track);
+    }
+  }
+
   public selectTrackMode(modeId: TrackModeId): void {
     this.save.selectedMode = modeId;
     persistSave(this.save);
     const modeDef = getModeDef(modeId);
+    this.audio.setCityScale(modeDef.theme);
     if (modeDef.theme !== 'nature') {
       copyBiome(CITY_BIOMES[modeDef.theme], this.currentBiome);
     } else {
@@ -546,6 +622,9 @@ export class GameEngine {
     if (patch.graphics !== undefined) {
       this.applyGraphicsQuality(patch.graphics);
     }
+    if (patch.weatherEnabled !== undefined) {
+      this.skyAndWater.setWeatherEnabled(patch.weatherEnabled);
+    }
     persistSave(this.save);
     this.callbacks.onSaveChanged(this.save);
     this.emitHud();
@@ -553,12 +632,15 @@ export class GameEngine {
 
   public resetProgress(freshSave: PlayerSave): void {
     this.save = freshSave;
+    this.previewCraft = this.save.selectedCraft;
     this.glider.setCraftAndLivery(this.save.selectedCraft, getLiveryDef(this.save.selectedLivery));
+    this.audio.setCityScale(getModeDef(this.save.selectedMode).theme);
     this.audio.setSettings(
       this.save.settings.muted,
       this.save.settings.musicEnabled,
       this.save.settings.sfxVolume,
     );
+    this.skyAndWater.setWeatherEnabled(this.save.settings.weatherEnabled);
     this.applyGraphicsQuality(this.save.settings.graphics);
     persistSave(this.save);
     this.callbacks.onSaveChanged(this.save);
@@ -743,6 +825,13 @@ export class GameEngine {
     this.smashed = 0;
 
     const modeDef = getModeDef(this.save.selectedMode);
+    this.audio.setCityScale(modeDef.theme);
+    this.ghostPlayback = targetMode === 'playing' ? loadGhostPath(modeDef.id) : [];
+    this.ghostRecord = [];
+    this.ghostCursor = 0;
+    this.nextGhostDist = 12;
+    this.sonicBoomPlayed = false;
+    this.ghostRig.mesh.visible = false;
     this.lane = 1;
     this.playerX = 0;
     this.groundY = 0;
@@ -1007,11 +1096,73 @@ export class GameEngine {
     this.track.update(this.playerZ, this.elapsed, false);
     this.checkCollisions(dt, boostMul);
 
-    // Thruster exhaust puffs (zero-GC reused velocity vector)
+    // Sonic Boom barrier break at 200+ km/h
+    const speedKmh = this.currentSpeed * 3.6;
+    if (speedKmh >= 200 && !this.sonicBoomPlayed) {
+      this.sonicBoomPlayed = true;
+      this.audio.playSonicBoom();
+      this.camShake = Math.max(this.camShake, 0.28);
+      this.triggerFlash('#d8f8ff', 0.18);
+      this.effects.spawnShockwave(this.glider.root.position, '#d8f8ff', 10.5, 0.52);
+      this.pushToast('SONIC BOOM!', '200+ KM/H', 'boost');
+    } else if (speedKmh < 175 && this.sonicBoomPlayed) {
+      this.sonicBoomPlayed = false;
+    }
+
+    // Record personal Ghost Rival path every 12m (zero backend / localStorage only)
+    if (!this.tutorialActive && this.distance >= this.nextGhostDist && this.ghostRecord.length < 260) {
+      this.ghostRecord.push({
+        d: Math.round(this.distance),
+        x: Number(this.playerX.toFixed(2)),
+        y: Number(this.playerY.toFixed(2)),
+      });
+      this.nextGhostDist += 12;
+    }
+
+    // Replay holographic Ghost Rival racing ahead on your personal-best line
+    if (this.save.settings.showGhost && !this.tutorialActive && this.ghostPlayback.length > 1) {
+      const targetDist = this.distance + 3.2;
+      while (this.ghostCursor < this.ghostPlayback.length - 2 && this.ghostPlayback[this.ghostCursor + 1].d < targetDist) {
+        this.ghostCursor++;
+      }
+      const s0 = this.ghostPlayback[this.ghostCursor];
+      const s1 = this.ghostPlayback[this.ghostCursor + 1];
+      if (targetDist <= s1.d + 4) {
+        const span = Math.max(1, s1.d - s0.d);
+        const alpha = THREE.MathUtils.clamp((targetDist - s0.d) / span, 0, 1);
+        const gx = THREE.MathUtils.lerp(s0.x, s1.x, alpha);
+        const gy = THREE.MathUtils.lerp(s0.y, s1.y, alpha);
+        this.ghostRig.mesh.visible = true;
+        this.ghostRig.mesh.position.set(gx, gy + Math.sin(this.elapsed * 5) * 0.08, this.playerZ - 3.2);
+        this.ghostRig.mesh.rotation.z = THREE.MathUtils.clamp((s0.x - s1.x) * 0.12, -0.4, 0.4);
+      } else {
+        this.ghostRig.mesh.visible = false;
+      }
+    } else {
+      this.ghostRig.mesh.visible = false;
+    }
+
+    // Live beat check for incoming ?beat= challenge links
+    if (
+      this.incomingChallenge &&
+      !this.incomingChallenge.beaten &&
+      this.save.selectedMode === this.incomingChallenge.track &&
+      Math.round(this.score) >= this.incomingChallenge.score
+    ) {
+      this.incomingChallenge.beaten = true;
+      this.save.shardBank += 150;
+      persistSave(this.save);
+      this.callbacks.onSaveChanged(this.save);
+      this.audio.playPowerUp();
+      this.triggerFlash('#ffbe3b', 0.25);
+      this.pushToast('CHALLENGE BEATEN!', '+150 SHARDS', 'medal');
+    }
+
+    // Thruster exhaust puffs (zero-GC reused velocity vector + equipped trail color)
     this.trailAccum += dt;
     if (this.trailAccum >= (this.overdriveTimer > 0 ? 0.022 : 0.036)) {
       this.trailAccum = 0;
-      const trailCol = this.overdriveTimer > 0 ? '#ff6ec7' : this.padBoostTimer > 0 ? '#fff08a' : '#7efcff';
+      const trailCol = this.resolveTrailHex(0);
       for (const ox of [-0.62, 0.62]) {
         this.tmpVec.set(this.playerX + ox, this.playerY - 0.02, this.playerZ + 1.85);
         this.tmpVel.set((Math.random() - 0.5) * 1.4, (Math.random() - 0.3) * 0.9, 6 + Math.random() * 4);
@@ -1227,8 +1378,18 @@ export class GameEngine {
             Math.min(0.6, Math.abs(latVel) * 0.025) +
             (!this.isGrounded ? 0.35 : 0.16),
         );
-    const trailHex = this.overdriveTimer > 0 ? '#ff6ec7' : this.padBoostTimer > 0 ? '#ffe066' : '#6cf4ff';
+    const trailHex = this.resolveTrailHex(dt);
     this.effects.update(dt, this.tmpLeftTip, this.tmpRightTip, trailInt, trailHex);
+  }
+
+  private resolveTrailHex(dt: number): string {
+    if (this.overdriveTimer > 0) return '#ff6ec7';
+    if (this.padBoostTimer > 0) return '#ffe066';
+    if (this.save.selectedTrail === 'prism') {
+      if (dt > 0) this.prismHue = (this.prismHue + dt * 0.65) % 1;
+      return `#${this.tmpTrailColor.setHSL(this.prismHue, 0.92, 0.66).getHexString()}`;
+    }
+    return getTrailDef(this.save.selectedTrail).color;
   }
 
   private sampleGroundHeight(x: number, z: number): number {
@@ -1319,6 +1480,30 @@ export class GameEngine {
           this.audio.playShard(this.shards % 9);
           this.tmpVec.set(s.worldX, s.worldY, s.worldZ);
           this.particles.burst(this.tmpVec, 7, '#ffe052', 7.5, 5, 0.62, 0.3);
+        }
+      }
+
+      for (const ring of chunk.skyRings) {
+        if (ring.passed) continue;
+        if (
+          Math.abs(pz - ring.worldZ) < 2.25 &&
+          Math.abs(px - ring.worldX) < 2.2 &&
+          Math.abs(this.playerY - ring.worldY) < 2.35
+        ) {
+          ring.passed = true;
+          ring.mesh.visible = false;
+          this.bumpCombo();
+          const pts = Math.round(180 * this.combo * modeDef.scoreMul);
+          this.score += pts;
+          this.perfMomentum = Math.min(1, this.perfMomentum + 0.015);
+          if (this.overdriveTimer <= 0) {
+            this.boostEnergy = Math.min(1, this.boostEnergy + 0.15 * boostMul);
+          }
+          this.audio.playSkyRing();
+          this.tmpVec.set(ring.worldX, ring.worldY, ring.worldZ);
+          this.particles.burst(this.tmpVec, 16, '#ffe066', 12, 3, 0.95, 0.45);
+          this.effects.spawnShockwave(this.tmpVec, '#ffe066', 7.4, 0.46);
+          this.spawnWorldPopup(this.tmpVec, `SKY RING +${pts}`, '#ffe066');
         }
       }
 
@@ -1508,6 +1693,16 @@ export class GameEngine {
       this.isNewBest = true;
     }
 
+    // Save local Ghost Rival replay when setting a new best or creating first run ghost
+    if (this.ghostRecord.length >= 2 && (this.isNewBest || this.ghostPlayback.length === 0)) {
+      saveGhostPath(modeId, this.ghostRecord);
+    }
+
+    // Track visited world cities
+    if (!this.save.citiesPlayed.includes(modeId)) {
+      this.save.citiesPlayed = [...this.save.citiesPlayed, modeId];
+    }
+
     // Save into personal Top-5 Runs leaderboard
     const updatedRuns = [
       ...this.save.topRuns,
@@ -1550,6 +1745,31 @@ export class GameEngine {
     this.save.stats.maxCombo = Math.max(this.save.stats.maxCombo, this.maxCombo);
     this.save.stats.totalSmashed += this.smashed;
     this.save.stats.totalNearMisses += this.nearMisses;
+
+    // Deterministic date-seeded Daily Challenge reward
+    const daily = getDailyChallenge();
+    if (daily.dateKey !== this.save.dailyClaimedDate && modeId === daily.track && dist >= daily.targetDist) {
+      this.save.dailyClaimedDate = daily.dateKey;
+      this.save.shardBank += daily.reward;
+      this.save.stats.totalShards += daily.reward;
+      this.pushToast('DAILY CLEAR!', `+${daily.reward} SHARDS`, 'medal');
+    }
+
+    // Evaluate newly unlocked Badges & Achievements
+    let achBonus = 0;
+    for (const ach of ACHIEVEMENTS) {
+      if (this.save.unlockedAchievements.includes(ach.id)) continue;
+      if (ach.check(this.save, dist)) {
+        this.save.unlockedAchievements = [...this.save.unlockedAchievements, ach.id];
+        achBonus += ach.reward;
+        this.pushToast('ACHIEVEMENT!', `${ach.title} +◆${ach.reward}`, 'medal');
+      }
+    }
+    if (achBonus > 0) {
+      this.save.shardBank += achBonus;
+      this.save.stats.totalShards += achBonus;
+    }
+
     persistSave(this.save);
     this.callbacks.onSaveChanged(this.save);
 
@@ -1591,6 +1811,40 @@ export class GameEngine {
       }
     }
 
+    // Optional Time-of-Day lighting override (auto | day | sunset | night)
+    const tod = this.save.settings.timeOfDay;
+    if (tod === 'day') {
+      this.currentBiome.id = 'canyon';
+      this.currentBiome.skyTop.lerp(this.todTargetTop.set('#1f7fe8'), 0.65);
+      this.currentBiome.skyMid.lerp(this.todTargetMid.set('#7ecbff'), 0.65);
+      this.currentBiome.skyHorizon.lerp(this.todTargetHor.set('#ffeac8'), 0.55);
+      this.currentBiome.fogColor.lerp(this.todTargetFog.set('#dceeff'), 0.5);
+      this.currentBiome.sunColor.lerp(this.todTargetSun.set('#fff6de'), 0.65);
+      this.currentBiome.sunElevation = 0.45;
+      this.currentBiome.sunIntensity = Math.max(this.currentBiome.sunIntensity, 2.45);
+      this.currentBiome.hemiSky.lerp(this.todTargetHemi.set('#a8daff'), 0.6);
+    } else if (tod === 'sunset') {
+      this.currentBiome.id = 'sunset';
+      this.currentBiome.skyTop.lerp(this.todTargetTop.set('#3d2f6e'), 0.62);
+      this.currentBiome.skyMid.lerp(this.todTargetMid.set('#d97662'), 0.62);
+      this.currentBiome.skyHorizon.lerp(this.todTargetHor.set('#ffc773'), 0.7);
+      this.currentBiome.fogColor.lerp(this.todTargetFog.set('#f5ab78'), 0.55);
+      this.currentBiome.sunColor.lerp(this.todTargetSun.set('#ffcf87'), 0.75);
+      this.currentBiome.sunElevation = 0.19;
+      this.currentBiome.sunIntensity = 2.25;
+      this.currentBiome.hemiSky.lerp(this.todTargetHemi.set('#ffbe98'), 0.55);
+    } else if (tod === 'night') {
+      this.currentBiome.id = 'dusk';
+      this.currentBiome.skyTop.lerp(this.todTargetTop.set('#081028'), 0.8);
+      this.currentBiome.skyMid.lerp(this.todTargetMid.set('#142854'), 0.78);
+      this.currentBiome.skyHorizon.lerp(this.todTargetHor.set('#27477a'), 0.72);
+      this.currentBiome.fogColor.lerp(this.todTargetFog.set('#14254a'), 0.68);
+      this.currentBiome.sunColor.lerp(this.todTargetSun.set('#9ec5ff'), 0.65);
+      this.currentBiome.sunElevation = 0.09;
+      this.currentBiome.sunIntensity = 1.15;
+      this.currentBiome.hemiSky.lerp(this.todTargetHemi.set('#3b5b9e'), 0.7);
+    }
+
     // Drive curved-world shader uniforms smoothly
     const curveOn = this.save.settings.curvedHorizon && this.save.settings.graphics !== 'balanced';
     const curveTarget = this.mode === 'menu' && this.page === 'hangar' ? 0 : curveOn ? 0.00054 : 0;
@@ -1602,7 +1856,7 @@ export class GameEngine {
     worldCurveUniforms.uCurveOriginZ.value = this.playerZ;
 
     this.applyBiomeMaterials();
-    this.skyAndWater.update(dt, this.elapsed, this.playerZ, this.currentBiome);
+    this.skyAndWater.update(dt, this.elapsed, this.playerZ, this.currentBiome, modeDef.theme);
 
     const sunDir = this.skyAndWater.sunDirection;
     this.sunLight.position.set(
@@ -1930,6 +2184,7 @@ export class GameEngine {
     this.canvas.removeEventListener('wheel', this.onCanvasWheel);
     this.skyAndWater.dispose();
     this.glider.dispose();
+    this.ghostRig.dispose();
     this.effects.dispose();
     this.hangarPad.dispose();
     this.particles.dispose();

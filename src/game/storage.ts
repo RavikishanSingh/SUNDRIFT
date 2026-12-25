@@ -9,7 +9,39 @@ import {
   TRACK_MODES,
   TrackModeDef,
   TrackModeId,
+  TRAILS,
+  TrailDef,
 } from './types';
+
+export interface GhostSample {
+  d: number;
+  x: number;
+  y: number;
+}
+
+const GHOST_STORAGE_KEY = 'sundrift_ghosts_v1';
+
+export function loadGhostPath(track: TrackModeId): GhostSample[] {
+  try {
+    const raw = localStorage.getItem(GHOST_STORAGE_KEY);
+    if (!raw) return [];
+    const map = JSON.parse(raw) as Partial<Record<TrackModeId, GhostSample[]>>;
+    return Array.isArray(map[track]) ? map[track]! : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveGhostPath(track: TrackModeId, samples: GhostSample[]): void {
+  try {
+    const raw = localStorage.getItem(GHOST_STORAGE_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, GhostSample[]>) : {};
+    map[track] = samples.slice(0, 260);
+    localStorage.setItem(GHOST_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function createStarterChallenges(): ActiveChallenge[] {
   return [
@@ -76,6 +108,7 @@ export function createDefaultSave(): PlayerSave {
   }
 
   return {
+    callsign: 'PILOT',
     bestScores: {
       classic: legacyBest,
       sunset: 0,
@@ -88,6 +121,8 @@ export function createDefaultSave(): PlayerSave {
     unlockedCrafts: ['valkyrie'],
     selectedCraft: 'valkyrie',
     selectedLivery: 'coral',
+    unlockedTrails: ['cyan'],
+    selectedTrail: 'cyan',
     selectedMode: 'classic',
     upgrades: {
       shield: 0,
@@ -101,6 +136,9 @@ export function createDefaultSave(): PlayerSave {
       graphics: 'ultra',
       dynamicFov: true,
       curvedHorizon: true,
+      timeOfDay: 'auto',
+      showGhost: true,
+      weatherEnabled: true,
       touchSize: 1.0,
       touchGap: 10,
       touchBottom: 16,
@@ -118,6 +156,9 @@ export function createDefaultSave(): PlayerSave {
     },
     topRuns: [],
     challenges: createStarterChallenges(),
+    unlockedAchievements: [],
+    citiesPlayed: [],
+    dailyClaimedDate: '',
     tutorialCompleted: false,
   };
 }
@@ -136,6 +177,14 @@ export function loadSave(): PlayerSave {
         Array.isArray(parsed.unlockedCrafts) && parsed.unlockedCrafts.length > 0
           ? Array.from(new Set(['valkyrie', ...parsed.unlockedCrafts]))
           : def.unlockedCrafts,
+      unlockedTrails:
+        Array.isArray(parsed.unlockedTrails) && parsed.unlockedTrails.length > 0
+          ? Array.from(new Set(['cyan', ...parsed.unlockedTrails]))
+          : def.unlockedTrails,
+      unlockedAchievements: Array.isArray(parsed.unlockedAchievements) ? parsed.unlockedAchievements : [],
+      citiesPlayed: Array.isArray(parsed.citiesPlayed) ? parsed.citiesPlayed : [],
+      dailyClaimedDate: typeof parsed.dailyClaimedDate === 'string' ? parsed.dailyClaimedDate : '',
+      callsign: typeof parsed.callsign === 'string' && parsed.callsign.trim() ? parsed.callsign.trim().slice(0, 12) : 'PILOT',
       upgrades: { ...def.upgrades, ...(parsed.upgrades ?? {}) },
       settings: { ...def.settings, ...(parsed.settings ?? {}) },
       stats: { ...def.stats, ...(parsed.stats ?? {}) },
@@ -165,6 +214,10 @@ export function getCraftDef(id: PlayerSave['selectedCraft']): CraftDef {
 
 export function getLiveryDef(id: PlayerSave['selectedLivery']): LiveryDef {
   return LIVERIES.find((l) => l.id === id) ?? LIVERIES[0];
+}
+
+export function getTrailDef(id: PlayerSave['selectedTrail']): TrailDef {
+  return TRAILS.find((t) => t.id === id) ?? TRAILS[0];
 }
 
 export function getModeDef(id: TrackModeId): TrackModeDef {

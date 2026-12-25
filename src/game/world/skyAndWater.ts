@@ -386,21 +386,21 @@ export class SkyAndWater {
       });
     }
 
-    // --- Atmospheric sunlit dust/pollen motes drifting past the camera ---
-    const moteCount = 110;
+    // --- Atmospheric city weather & dust particles (sakura / rain / marigold / mist / pollen) ---
+    const moteCount = 170;
     this.dustPositions = new Float32Array(moteCount * 3);
     for (let i = 0; i < moteCount; i++) {
-      this.dustPositions[i * 3] = (Math.random() - 0.5) * 38;
-      this.dustPositions[i * 3 + 1] = 0.8 + Math.random() * 14;
+      this.dustPositions[i * 3] = (Math.random() - 0.5) * 40;
+      this.dustPositions[i * 3 + 1] = 0.6 + Math.random() * 18;
       this.dustPositions[i * 3 + 2] = -Math.random() * 95;
     }
     const dustGeo = new THREE.BufferGeometry();
     dustGeo.setAttribute('position', new THREE.BufferAttribute(this.dustPositions, 3));
     const dustMat = new THREE.PointsMaterial({
       color: '#fff6d6',
-      size: 0.16,
+      size: 0.22,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.58,
       depthWrite: false,
     });
     this.dustPoints = new THREE.Points(dustGeo, dustMat);
@@ -516,7 +516,11 @@ export class SkyAndWater {
     this.godRaysGroup.visible = enabled;
   }
 
-  public update(dt: number, elapsed: number, playerZ: number, biome: BiomePalette): void {
+  public setWeatherEnabled(enabled: boolean): void {
+    this.dustPoints.visible = enabled;
+  }
+
+  public update(dt: number, elapsed: number, playerZ: number, biome: BiomePalette, theme = 'nature'): void {
     const cosEl = Math.cos(biome.sunElevation);
     this.sunDirection.set(
       Math.sin(biome.sunAzimuth) * cosEl,
@@ -602,13 +606,63 @@ export class SkyAndWater {
       b.group.position.z = playerZ + b.localZ;
     }
 
-    // Recycle floating dust motes smoothly around the glider
+    // City-specific weather particle tint, size & physics (zero extra draw calls!)
+    const dustMat = this.dustPoints.material as THREE.PointsMaterial;
+    let driftX = 0.6;
+    let fallY = 0.4;
+    let speedZ = 14;
+    if (theme === 'tokyo') {
+      dustMat.color.set('#ff9ec4');
+      dustMat.size = 0.34;
+      dustMat.opacity = 0.78;
+      driftX = 2.6;
+      fallY = 2.2;
+      speedZ = 16;
+    } else if (theme === 'london') {
+      dustMat.color.set('#cde4ff');
+      dustMat.size = 0.2;
+      dustMat.opacity = 0.62;
+      driftX = -3.8;
+      fallY = 18.0;
+      speedZ = 22;
+    } else if (theme === 'india') {
+      dustMat.color.set('#ffbe42');
+      dustMat.size = 0.3;
+      dustMat.opacity = 0.72;
+      driftX = 1.4;
+      fallY = 1.4;
+      speedZ = 14;
+    } else if (theme === 'dubai') {
+      dustMat.color.set('#ffe4a3');
+      dustMat.size = 0.24;
+      dustMat.opacity = 0.5;
+      driftX = 5.0;
+      fallY = 1.2;
+      speedZ = 20;
+    } else if (theme === 'paris') {
+      dustMat.color.set('#fff5d6');
+      dustMat.size = 0.22;
+      dustMat.opacity = 0.56;
+      driftX = 1.0;
+      fallY = 0.6;
+      speedZ = 13;
+    } else {
+      dustMat.color.set('#c7dfff');
+      dustMat.size = 0.2;
+      dustMat.opacity = 0.48;
+      driftX = 1.2;
+      fallY = 1.5;
+      speedZ = 15;
+    }
+
     const attr = this.dustPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
     for (let i = 0; i < this.dustPositions.length; i += 3) {
-      this.dustPositions[i + 2] += 14 * dt;
-      if (this.dustPositions[i + 2] > playerZ + 18) {
-        this.dustPositions[i] = (Math.random() - 0.5) * 38;
-        this.dustPositions[i + 1] = 0.8 + Math.random() * 14;
+      this.dustPositions[i] += (driftX + Math.sin(elapsed * 1.4 + i) * 0.8) * dt;
+      this.dustPositions[i + 1] -= fallY * dt;
+      this.dustPositions[i + 2] += speedZ * dt;
+      if (this.dustPositions[i + 2] > playerZ + 18 || this.dustPositions[i + 1] < 0.2) {
+        this.dustPositions[i] = (Math.random() - 0.5) * 40;
+        this.dustPositions[i + 1] = theme === 'london' ? 14 + Math.random() * 10 : 1.0 + Math.random() * 16;
         this.dustPositions[i + 2] = playerZ - 65 - Math.random() * 45;
       } else if (this.dustPositions[i + 2] < playerZ - 115) {
         this.dustPositions[i + 2] = playerZ - 10 - Math.random() * 80;

@@ -17,8 +17,36 @@ export class SoundEngine {
   private unlocked = false;
   private beatTimer = 0;
   private beatIndex = 0;
-  private readonly pentatonic = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99];
-  private readonly arpNotes = [196.0, 261.63, 329.63, 392.0, 329.63, 440.0, 392.0, 293.66];
+  private pentatonic = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99];
+  private arpNotes = [196.0, 261.63, 329.63, 392.0, 329.63, 440.0, 392.0, 293.66];
+
+  public setCityScale(theme: string): void {
+    if (theme === 'tokyo') {
+      // Japanese Hirajoshi pentatonic
+      this.pentatonic = [261.63, 293.66, 311.13, 392.0, 415.3, 523.25, 587.33, 622.25, 783.99];
+      this.arpNotes = [196.0, 207.65, 261.63, 311.13, 392.0, 311.13, 293.66, 207.65];
+    } else if (theme === 'india') {
+      // Warm Bhairav / Raga-inspired motif
+      this.pentatonic = [261.63, 277.18, 329.63, 349.23, 392.0, 415.3, 523.25, 554.37, 659.25];
+      this.arpNotes = [196.0, 261.63, 277.18, 329.63, 392.0, 349.23, 329.63, 277.18];
+    } else if (theme === 'dubai') {
+      // Golden Phrygian Dominant
+      this.pentatonic = [261.63, 277.18, 329.63, 349.23, 392.0, 466.16, 523.25, 554.37, 659.25];
+      this.arpNotes = [196.0, 261.63, 329.63, 392.0, 466.16, 392.0, 329.63, 277.18];
+    } else if (theme === 'paris') {
+      // Dreamy Lydian floating chord progression
+      this.pentatonic = [261.63, 293.66, 329.63, 369.99, 392.0, 440.0, 493.88, 523.25, 659.25];
+      this.arpNotes = [220.0, 261.63, 329.63, 369.99, 493.88, 392.0, 329.63, 293.66];
+    } else if (theme === 'london') {
+      // Crisp atmospheric Dorian
+      this.pentatonic = [261.63, 293.66, 311.13, 349.23, 392.0, 440.0, 466.16, 523.25, 622.25];
+      this.arpNotes = [196.0, 233.08, 261.63, 311.13, 392.0, 349.23, 311.13, 261.63];
+    } else {
+      // Electric NYC Minor Pentatonic
+      this.pentatonic = [261.63, 311.13, 349.23, 392.0, 466.16, 523.25, 622.25, 698.46, 783.99];
+      this.arpNotes = [196.0, 233.08, 261.63, 311.13, 392.0, 311.13, 261.63, 233.08];
+    }
+  }
 
   constructor(initialMuted = false, initialMusic = true, initialVolume = 0.85) {
     this.muted = initialMuted;
@@ -340,6 +368,42 @@ export class SoundEngine {
       osc.start(now + i * 0.055);
       osc.stop(now + i * 0.055 + 0.28);
     });
+  }
+
+  public playSkyRing(): void {
+    if (!this.unlocked || !this.ctx || !this.masterGain || this.muted) return;
+    const now = this.ctx.currentTime;
+    const notes = [this.pentatonic[0] * 2, this.pentatonic[2] * 2, this.pentatonic[4] * 2, this.pentatonic[5] * 2];
+    notes.forEach((f, i) => {
+      if (!this.ctx || !this.masterGain) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, now + i * 0.04);
+      gain.gain.setValueAtTime(0.001, now + i * 0.04);
+      gain.gain.linearRampToValueAtTime(0.13, now + i * 0.04 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.04 + 0.28);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now + i * 0.04);
+      osc.stop(now + i * 0.04 + 0.3);
+    });
+  }
+
+  public playSonicBoom(): void {
+    if (!this.unlocked || !this.ctx || !this.masterGain || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(160, now);
+    osc.frequency.exponentialRampToValueAtTime(38, now + 0.28);
+    gain.gain.setValueAtTime(0.28, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.34);
   }
 
   public playNearMiss(): void {
