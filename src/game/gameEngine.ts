@@ -56,6 +56,7 @@ import {
   PlayerGliderRig,
   SharedMaterials,
 } from './world/props';
+import { buildCockpitRig, CockpitRig } from './world/cockpit';
 import { SkyAndWater } from './world/skyAndWater';
 import { TrackManager } from './world/trackManager';
 
@@ -107,6 +108,7 @@ export class GameEngine {
   private readonly skyAndWater: SkyAndWater;
   private readonly track: TrackManager;
   private readonly glider: PlayerGliderRig;
+  private readonly cockpit: CockpitRig;
   private readonly ghostRig: ReturnType<typeof buildGhostShip>;
   private readonly effects: GliderEffects;
   private readonly hangarPad: ReturnType<typeof buildHangarPad>;
@@ -311,7 +313,8 @@ export class GameEngine {
     );
     this.scene.environmentIntensity = 0.58;
 
-    this.camera = new THREE.PerspectiveCamera(60, this.vpW / this.vpH, 0.25, 760);
+    this.camera = new THREE.PerspectiveCamera(60, this.vpW / this.vpH, 0.08, 760);
+    this.scene.add(this.camera);
 
     // WebGL2 MSAA render target eliminates jagged/shimmering bridge & tower edges under Bloom!
     if (this.renderer.capabilities.isWebGL2) {
@@ -436,6 +439,9 @@ export class GameEngine {
     );
     this.scene.add(this.glider.root);
     this.scene.add(this.glider.shadowBlob);
+
+    this.cockpit = buildCockpitRig(save.selectedCraft, getLiveryDef(save.selectedLivery));
+    this.camera.add(this.cockpit.group);
 
     this.ghostRig = buildGhostShip();
     this.scene.add(this.ghostRig.mesh);
@@ -569,6 +575,7 @@ export class GameEngine {
   public selectOrBuyCraft(craftId: CraftId): boolean {
     this.previewCraft = craftId;
     this.glider.setCraftAndLivery(craftId, getLiveryDef(this.save.selectedLivery));
+    this.cockpit.setCraftAndLivery(craftId, getLiveryDef(this.save.selectedLivery));
     this.effects.spawnShockwave(this.glider.root.position, '#3cf2ff', 5.2, 0.46);
 
     const unlocked = this.save.unlockedCrafts.includes(craftId);
@@ -601,6 +608,7 @@ export class GameEngine {
     this.save.selectedLivery = liveryId;
     const liv = getLiveryDef(liveryId);
     this.glider.setCraftAndLivery(this.previewCraft, liv);
+    this.cockpit.setCraftAndLivery(this.previewCraft, liv);
     this.effects.spawnShockwave(this.glider.root.position, liv.accent, 4.8, 0.42);
     persistSave(this.save);
     this.callbacks.onSaveChanged(this.save);
@@ -706,6 +714,7 @@ export class GameEngine {
     this.save = freshSave;
     this.previewCraft = this.save.selectedCraft;
     this.glider.setCraftAndLivery(this.save.selectedCraft, getLiveryDef(this.save.selectedLivery));
+    this.cockpit.setCraftAndLivery(this.save.selectedCraft, getLiveryDef(this.save.selectedLivery));
     this.audio.setCityScale(getModeDef(this.save.selectedMode).theme);
     this.audio.setSettings(
       this.save.settings.muted,
@@ -1037,6 +1046,7 @@ export class GameEngine {
 
     this.previewCraft = this.save.selectedCraft;
     this.glider.setCraftAndLivery(this.save.selectedCraft, getLiveryDef(this.save.selectedLivery));
+    this.cockpit.setCraftAndLivery(this.save.selectedCraft, getLiveryDef(this.save.selectedLivery));
     this.glider.root.visible = true;
     this.glider.body.rotation.set(0, 0, 0);
     this.glider.body.scale.set(1, 1, 1);
@@ -2532,6 +2542,33 @@ export class GameEngine {
 
     this.camera.position.set(this.camPos.x + sx, this.camPos.y + sy, this.camPos.z);
     this.camera.lookAt(this.camLook);
+
+    // Drive bespoke 3D jet cockpit interior, steering yoke/stick, throttle & live dash gauges
+    const cockpitVisible = this.mode === 'playing' && this.viewMode === 'cockpit';
+    const spdSpan = Math.max(1, modeDef.maxSpeed - modeDef.baseSpeed);
+    const speedRatio01 = THREE.MathUtils.clamp((this.currentSpeed - modeDef.baseSpeed) / spdSpan, 0, 1);
+    const steerNorm = THREE.MathUtils.clamp(this.latVelSmooth / 16.5, -1, 1);
+    const pitchNorm = this.duckTimer > 0 ? -0.9 : THREE.MathUtils.clamp(this.velY / 14, -1, 1);
+    this.cockpit.update({
+      dt,
+      elapsed: this.elapsed,
+      visible: cockpitVisible,
+      aspect: this.vpW / Math.max(1, this.vpH),
+      steerNorm,
+      pitchNorm,
+      speedKmh: Math.round(this.currentSpeed * 3.6),
+      speedRatio01,
+      distance: Math.floor(this.distance),
+      combo: this.combo,
+      boostEnergy01: this.boostEnergy,
+      overdrive: this.overdriveTimer > 0,
+      sonicZone: this.sonicZoneActive,
+      shieldActive: this.shieldTimer > 0,
+      ejectReady: this.ejectReady,
+      jumping: !this.isGrounded,
+      ducking: this.duckTimer > 0,
+      hazardAlert: this.hazardAlert,
+    });
   }
 
   private applyBiomeMaterials(): void {
@@ -2715,6 +2752,7 @@ export class GameEngine {
     this.canvas.removeEventListener('wheel', this.onCanvasWheel);
     this.skyAndWater.dispose();
     this.glider.dispose();
+    this.cockpit.dispose();
     this.ghostRig.dispose();
     this.effects.dispose();
     this.hangarPad.dispose();
