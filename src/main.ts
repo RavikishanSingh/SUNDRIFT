@@ -166,8 +166,6 @@ const replayHighlightBtn = byId<HTMLButtonElement>('btn-replay-highlight');
 const watchReplayBtn = byId<HTMLButtonElement>('btn-watch-replay');
 const shardsEl = byId<HTMLSpanElement>('hud-shards');
 const comboEl = byId<HTMLDivElement>('hud-combo');
-const comboArcEl = document.getElementById('hud-combo-arc') as unknown as SVGCircleElement;
-const comboTextEl = byId<HTMLSpanElement>('hud-combo-text');
 const powerupsEl = byId<HTMLDivElement>('hud-powerups');
 
 const popupsLayer = byId<HTMLDivElement>('world-popups-layer');
@@ -194,9 +192,7 @@ const soundOffHud = byId<HTMLElement>('icon-sound-off');
 const soundOnMenu = document.querySelector('#btn-menu-mute .icon-sound-on') as SVGElement;
 const soundOffMenu = document.querySelector('#btn-menu-mute .icon-sound-off') as SVGElement;
 
-const ARC_CIRCUMFERENCE = 2 * Math.PI * 15;
 const SPEED_ARC_MAX = 84;
-let lastComboValue = 1;
 let lastCountdownText = '';
 let lastPowerKey = '';
 let lastPageRendered: AppPage | null = null;
@@ -683,34 +679,10 @@ function renderHud(snap: HudSnapshot): void {
 
     shardsEl.textContent = String(snap.shards);
 
-    if (snap.combo > 1) {
-      comboEl.classList.remove('hidden');
-      comboTextEl.textContent = `×${snap.combo}`;
-      comboArcEl.style.strokeDashoffset = String(ARC_CIRCUMFERENCE * (1 - snap.comboTimer01));
-      if (snap.combo !== lastComboValue) {
-        comboEl.style.animation = 'none';
-        void comboEl.offsetWidth;
-        comboEl.style.animation = '';
-        lastComboValue = snap.combo;
-      }
-    } else {
-      comboEl.classList.add('hidden');
-      lastComboValue = 1;
-    }
+    // Keep the HUD uncluttered during play: hide combo ring, chain, perfect, eject-ready, and sonic zone chips.
+    comboEl.classList.add('hidden');
 
     const chips: string[] = [];
-    if (snap.sonicZoneActive) {
-      chips.push(`<div class="power-chip sonic">SONIC ZONE 2×</div>`);
-    }
-    if (snap.energyChain >= 2) {
-      chips.push(`<div class="power-chip chain">CHAIN ×${snap.energyChain}</div>`);
-    }
-    if (snap.perfectTier >= 1) {
-      chips.push(`<div class="power-chip perfect">PERFECT ×${snap.perfectTier}</div>`);
-    }
-    if (snap.ejectReady && !snap.tutorialActive) {
-      chips.push(`<div class="power-chip eject">EJECT READY</div>`);
-    }
     if (snap.shieldActive) {
       const label = snap.shieldTimeLeft >= 90 ? 'AEGIS READY' : `SHIELD ${snap.shieldTimeLeft.toFixed(0)}s`;
       chips.push(`<div class="power-chip shield">${label}</div>`);
