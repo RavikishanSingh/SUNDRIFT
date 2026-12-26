@@ -252,6 +252,7 @@ export interface HudSnapshot {
   driftDir: -1 | 0 | 1;
   bossActive: boolean;
   bossWave: number;
+  bossStatusText: string;
   countdownText: string;
 }
 

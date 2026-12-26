@@ -254,8 +254,9 @@ export class GameEngine {
 
   private bossActive = false;
   private bossWave = 0;
-  private bossPhase: 'telegraph' | 'fire' | 'recover' = 'telegraph';
+  private bossPhase: 'enter' | 'telegraph' | 'fire' | 'recover' = 'enter';
   private bossPhaseTimer = 0;
+  private bossPhaseDuration = 1.35;
   private bossTargetLane = 1;
   private nextBossDist = 480;
 
@@ -1095,8 +1096,9 @@ export class GameEngine {
     worldCurveUniforms.uCurveBendX.value = 0;
     this.bossActive = false;
     this.bossWave = 0;
-    this.bossPhase = 'telegraph';
+    this.bossPhase = 'enter';
     this.bossPhaseTimer = 0;
+    this.bossPhaseDuration = 1.35;
     this.nextBossDist = 480;
     this.bossRig.group.visible = false;
     this.bossRig.beamGroup.visible = false;
@@ -1353,15 +1355,13 @@ export class GameEngine {
       if (this.weatherEvent === 'clear') {
         this.nextWeatherCooldown -= dt;
         if (this.nextWeatherCooldown <= 0) {
-          const order: WeatherEventId[] = ['crosswind', 'storm', 'sandstorm', 'meteors'];
+          const order: WeatherEventId[] = ['storm', 'sandstorm', 'meteors'];
           this.weatherEvent = order[this.weatherCycleIdx % order.length];
           this.weatherCycleIdx++;
           this.weatherTimer = 11.5;
-          this.weatherDir = Math.random() > 0.5 ? 1 : -1;
+          this.weatherDir = 0;
           this.lightningCooldown = 1.6;
-          if (this.weatherEvent === 'crosswind') {
-            this.pushToast('CROSSWIND GUST', this.weatherDir > 0 ? 'DRIFTING RIGHT →' : '← DRIFTING LEFT', 'biome');
-          } else if (this.weatherEvent === 'storm') {
+          if (this.weatherEvent === 'storm') {
             this.pushToast('ELECTRICAL STORM', 'WATCH FOR LIGHTNING', 'powerup');
           } else if (this.weatherEvent === 'sandstorm') {
             this.pushToast('SANDSTORM', 'LOW VIS · 1.25× SCORE', 'smash');
@@ -1393,8 +1393,8 @@ export class GameEngine {
     const weatherMul =
       this.weatherEvent === 'sandstorm' ? 1.25 : this.weatherEvent === 'meteors' ? 1.2 : 1.0;
 
-    // Phase 3: Curved Skyway Aero Drift turns (zero extra geometry via shader uCurveBendX!)
-    if (!this.tutorialActive) {
+    // Phase 3: Curved Skyway Aero Drift turns (paused during Boss fights so beams stay lane-aligned!)
+    if (!this.tutorialActive && !this.bossActive) {
       if (!this.driftActive && this.distance >= this.nextDriftDist) {
         this.driftActive = true;
         this.driftDir = Math.random() > 0.5 ? 1 : -1;
@@ -1427,20 +1427,32 @@ export class GameEngine {
       }
     }
 
-    // Phase 3: Giant Rival Boss Drone Encounter (every ~480m, 3 waves OR Overdrive KO!)
+    // Phase 3: Giant Rival Boss Drone Encounter (62m ahead, 3 telegraphed lane beams OR Overdrive KO!)
     if (!this.tutorialActive) {
+      const BOSS_Z_DIST = 62;
+      const BOSS_BASE_Y = 6.2;
       if (!this.bossActive && this.distance >= this.nextBossDist) {
         this.bossActive = true;
+        this.driftActive = false;
+        this.driftDir = 0;
+        this.driftCharge = 0;
         this.bossWave = 1;
-        this.bossPhase = 'telegraph';
-        this.bossPhaseTimer = 1.35;
-        this.bossTargetLane = Math.floor(Math.random() * 3);
+        this.bossPhase = 'enter';
+        this.bossPhaseDuration = 1.35;
+        this.bossPhaseTimer = this.bossPhaseDuration;
+        this.bossTargetLane = this.lane;
         this.bossRig.group.visible = true;
+        this.bossRig.beamGroup.visible = false;
+        this.bossRig.group.position.set(CONFIG.LANE_OFFSETS[this.bossTargetLane], 15, this.playerZ - 115);
+        this.bossRig.group.rotation.set(0.14, 0, 0);
+        this.bossRig.setWavesRemaining(3);
+        this.bossRig.setChargeVisual('enter', 0, this.elapsed);
         this.audio.playSonicBoom();
-        this.pushToast('RIVAL INTERCEPTOR!', 'DODGE BEAMS OR USE OVERDRIVE', 'smash');
+        this.pushToast('BOSS AHEAD!', 'AVOID RED LANE · BOOST = KO', 'smash');
       } else if (this.bossActive) {
         // Check instant Overdrive KO!
         if (this.overdriveTimer > 0) {
+          this.tmpVec.copy(this.bossRig.group.position);
           this.bossActive = false;
           this.bossRig.group.visible = false;
           this.bossRig.beamGroup.visible = false;
@@ -1453,74 +1465,93 @@ export class GameEngine {
           this.audio.playOverdriveStart();
           this.camShake = 0.72;
           this.triggerFlash('#ff2e63', 0.36);
-          this.tmpVec.set(this.playerX, 2.4, this.playerZ - 24);
           this.particles.burst(this.tmpVec, 38, '#ff2e63', 20, 18, 1.4, 0.75);
-          this.effects.spawnShockwave(this.tmpVec, '#ff2e63', 14, 0.65);
+          this.effects.spawnShockwave(this.tmpVec, '#ff2e63', 16, 0.68);
           this.pushToast('BOSS KO! +25 ◆', `+${koPts} SCORE`, 'medal');
         } else {
-          const bx = CONFIG.LANE_OFFSETS[this.bossTargetLane];
-          this.bossRig.group.position.set(
-            THREE.MathUtils.lerp(this.bossRig.group.position.x, bx, Math.min(1, dt * 4.5)),
-            2.7 + Math.sin(this.elapsed * 2.8) * 0.45,
-            this.playerZ - 36,
+          const laneX = CONFIG.LANE_OFFSETS[this.bossTargetLane];
+          const bossZ = this.playerZ - BOSS_Z_DIST;
+          const phaseProgress = THREE.MathUtils.clamp(
+            1 - this.bossPhaseTimer / Math.max(0.01, this.bossPhaseDuration),
+            0,
+            1,
           );
           for (const r of this.bossRig.rotors) r.rotation.y = this.elapsed * 26;
-          this.bossRig.beamGroup.position.set(this.bossRig.group.position.x, 0, this.playerZ - 36);
           this.bossPhaseTimer -= dt;
 
-          if (this.bossPhase === 'telegraph') {
-            this.bossRig.beamGroup.visible = true;
-            this.bossRig.telegraphMat.opacity = 0.25 + Math.sin(this.elapsed * 20) * 0.16;
-            this.bossRig.laserMat.opacity = 0;
+          if (this.bossPhase === 'enter') {
+            const ease = 1 - Math.pow(1 - phaseProgress, 3);
+            this.bossRig.group.position.set(
+              THREE.MathUtils.lerp(this.bossRig.group.position.x, laneX, Math.min(1, dt * 4)),
+              THREE.MathUtils.lerp(15, BOSS_BASE_Y, ease),
+              THREE.MathUtils.lerp(this.playerZ - 115, bossZ, ease),
+            );
+            this.bossRig.group.rotation.x = 0.14 + (1 - ease) * 0.22;
+            this.bossRig.setChargeVisual('enter', phaseProgress, this.elapsed);
             if (this.bossPhaseTimer <= 0) {
-              this.bossPhase = 'fire';
-              this.bossPhaseTimer = 0.8;
-              this.audio.playSonicBoom();
-            }
-          } else if (this.bossPhase === 'fire') {
-            this.bossRig.beamGroup.visible = true;
-            this.bossRig.telegraphMat.opacity = 0.45;
-            this.bossRig.laserMat.opacity = 0.92;
-            // Hit check if pilot stays inside firing lane!
-            if (
-              Math.abs(this.playerX - this.bossRig.group.position.x) < 1.35 &&
-              this.invulnTimer <= 0 &&
-              this.playerY < 2.6
-            ) {
-              if (this.shieldTimer > 0) {
-                this.shieldTimer = 0;
-                this.shieldHitsThisRun++;
-                this.invulnTimer = 1.65;
-                this.audio.playShieldBreak();
-                this.triggerFlash('#4ef2ff', 0.35);
-                this.pushToast('SHIELD BLOCKED BEAM!', undefined, 'powerup');
-              } else if (this.ejectReady) {
-                this.ejectReady = false;
-                this.ejectUsed = true;
-                this.invulnTimer = 2.4;
-                this.velY = 17.5;
-                this.isGrounded = false;
-                this.audio.playEject();
-                this.triggerFlash('#ffbe3b', 0.45);
-                this.pushToast('EMERGENCY EJECT!', 'BEAM EVADED', 'boost');
-              } else {
-                this.bossActive = false;
-                this.bossRig.group.visible = false;
-                this.bossRig.beamGroup.visible = false;
-                this.triggerCrash();
-                return;
-              }
-            }
-            if (this.bossPhaseTimer <= 0) {
-              this.bossPhase = 'recover';
-              this.bossPhaseTimer = 1.15;
+              this.bossPhase = 'telegraph';
+              this.bossTargetLane = this.lane;
+              this.bossPhaseDuration = 1.8;
+              this.bossPhaseTimer = this.bossPhaseDuration;
+              this.bossRig.setWavesRemaining(4 - this.bossWave);
             }
           } else {
-            this.bossRig.beamGroup.visible = false;
-            if (this.bossPhaseTimer <= 0) {
+            this.bossRig.group.position.set(
+              THREE.MathUtils.lerp(this.bossRig.group.position.x, laneX, Math.min(1, dt * 7.5)),
+              BOSS_BASE_Y + Math.sin(this.elapsed * 2.4) * 0.35,
+              bossZ,
+            );
+            this.bossRig.group.rotation.x = 0.14;
+            // Lock telegraph & laser beam strictly onto target lane X (never slides across lanes!)
+            this.bossRig.beamGroup.position.set(laneX, 0, bossZ);
+            this.bossRig.setWavesRemaining(4 - this.bossWave);
+            this.bossRig.setChargeVisual(this.bossPhase, phaseProgress, this.elapsed);
+
+            if (this.bossPhase === 'telegraph') {
+              if (this.bossPhaseTimer <= 0) {
+                this.bossPhase = 'fire';
+                this.bossPhaseDuration = 0.78;
+                this.bossPhaseTimer = this.bossPhaseDuration;
+                this.audio.playSonicBoom();
+              }
+            } else if (this.bossPhase === 'fire') {
+              // Hit check strictly inside the locked firing lane!
+              if (Math.abs(this.playerX - laneX) < 1.35 && this.invulnTimer <= 0 && this.playerY < 2.6) {
+                if (this.shieldTimer > 0) {
+                  this.shieldTimer = 0;
+                  this.shieldHitsThisRun++;
+                  this.invulnTimer = 1.65;
+                  this.audio.playShieldBreak();
+                  this.triggerFlash('#4ef2ff', 0.35);
+                  this.pushToast('SHIELD BLOCKED BEAM!', undefined, 'powerup');
+                } else if (this.ejectReady) {
+                  this.ejectReady = false;
+                  this.ejectUsed = true;
+                  this.invulnTimer = 2.4;
+                  this.velY = 17.5;
+                  this.isGrounded = false;
+                  this.audio.playEject();
+                  this.triggerFlash('#ffbe3b', 0.45);
+                  this.pushToast('EMERGENCY EJECT!', 'BEAM EVADED', 'boost');
+                } else {
+                  this.bossActive = false;
+                  this.bossRig.group.visible = false;
+                  this.bossRig.beamGroup.visible = false;
+                  this.triggerCrash();
+                  return;
+                }
+              }
+              if (this.bossPhaseTimer <= 0) {
+                this.bossPhase = 'recover';
+                this.bossPhaseDuration = 1.25;
+                this.bossPhaseTimer = this.bossPhaseDuration;
+                this.bossRig.setWavesRemaining(3 - this.bossWave);
+              }
+            } else if (this.bossPhaseTimer <= 0) {
               if (this.bossWave >= 3) {
                 this.bossActive = false;
                 this.bossRig.group.visible = false;
+                this.bossRig.beamGroup.visible = false;
                 this.nextBossDist = this.distance + 520;
                 const evPts = Math.round(450 * this.combo * modeDef.scoreMul);
                 this.score += evPts;
@@ -1531,7 +1562,8 @@ export class GameEngine {
               } else {
                 this.bossWave++;
                 this.bossPhase = 'telegraph';
-                this.bossPhaseTimer = 1.25;
+                this.bossPhaseDuration = this.bossWave === 2 ? 1.6 : 1.45;
+                this.bossPhaseTimer = this.bossPhaseDuration;
                 this.bossTargetLane = (this.bossTargetLane + 1 + Math.floor(Math.random() * 2)) % 3;
               }
             }
@@ -1799,11 +1831,7 @@ export class GameEngine {
 
   private stepLateralAndHover(dt: number, isMenu: boolean): void {
     const craftDef = getCraftDef(this.save.selectedCraft);
-    const windOffset =
-      !isMenu && this.weatherEvent === 'crosswind'
-        ? this.weatherDir * (0.48 + Math.sin(this.elapsed * 2.1) * 0.16)
-        : 0;
-    const targetX = THREE.MathUtils.clamp(CONFIG.LANE_OFFSETS[this.lane] + windOffset, -4.15, 4.15);
+    const targetX = THREE.MathUtils.clamp(CONFIG.LANE_OFFSETS[this.lane], -4.15, 4.15);
     const prevX = this.playerX;
     this.playerX = THREE.MathUtils.lerp(
       this.playerX,
@@ -2864,7 +2892,7 @@ export class GameEngine {
 
     // Subtle cinematic Dutch horizon bank when carving lanes at high speed
     // Smooth curved skyway bending in horizon shader during Aero Drift curves!
-    const targetBendX = this.mode === 'playing' && this.driftActive ? this.driftDir * 0.00145 : 0;
+    const targetBendX = this.mode === 'playing' && this.driftActive && !this.bossActive ? this.driftDir * 0.00145 : 0;
     this.curveBendSmooth = THREE.MathUtils.lerp(this.curveBendSmooth, targetBendX, Math.min(1, dt * 1.4));
     worldCurveUniforms.uCurveBendX.value = this.curveBendSmooth;
 
@@ -3110,6 +3138,15 @@ export class GameEngine {
       driftDir: this.driftDir,
       bossActive: this.bossActive,
       bossWave: this.bossWave,
+      bossStatusText: !this.bossActive
+        ? ''
+        : this.bossPhase === 'enter'
+          ? 'BOSS INCOMING · 3 WAVES'
+          : this.bossPhase === 'telegraph'
+            ? `BOSS ${this.bossWave}/3 · AVOID ${this.bossTargetLane === 0 ? 'LEFT' : this.bossTargetLane === 1 ? 'MID' : 'RIGHT'}`
+            : this.bossPhase === 'fire'
+              ? `BOSS ${this.bossWave}/3 · FIRING!`
+              : `BOSS ${this.bossWave}/3 · RELOADING`,
       countdownText: this.countdownText,
     });
   }

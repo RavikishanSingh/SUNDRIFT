@@ -143,7 +143,6 @@ const biomeChipEl = byId<HTMLSpanElement>('hud-biome-chip');
 const biomeNextEl = byId<HTMLSpanElement>('hud-biome-next');
 const biomeFillEl = byId<HTMLDivElement>('hud-biome-fill');
 const mobileTrackPillEl = byId<HTMLDivElement>('mobile-track-pill');
-const weatherPillEl = byId<HTMLDivElement>('weather-pill');
 const bossPillEl = byId<HTMLDivElement>('boss-pill');
 const camViewBtn = byId<HTMLButtonElement>('btn-cam-view');
 const cockpitHudEl = byId<HTMLDivElement>('cockpit-hud');
@@ -621,27 +620,9 @@ function renderHud(snap: HudSnapshot): void {
     biomeFillEl.style.width = `${Math.round(snap.biomeProgress01 * 100)}%`;
     mobileTrackPillEl.textContent = snap.biomeName;
 
-    if (snap.weatherEvent !== 'clear') {
-      weatherPillEl.classList.remove('hidden');
-      weatherPillEl.className = `weather-pill ${snap.weatherEvent}`;
-      const label =
-        snap.weatherEvent === 'crosswind'
-          ? snap.weatherDir > 0
-            ? 'CROSSWIND →'
-            : '← CROSSWIND'
-          : snap.weatherEvent === 'storm'
-            ? 'STORM ⚡'
-            : snap.weatherEvent === 'sandstorm'
-              ? 'SANDSTORM 1.25×'
-              : 'METEORS 1.2×';
-      weatherPillEl.textContent = `${label} · ${Math.ceil(snap.weatherTimeLeft)}s`;
-    } else {
-      weatherPillEl.classList.add('hidden');
-    }
-
     if (snap.bossActive) {
       bossPillEl.classList.remove('hidden');
-      bossPillEl.textContent = `BOSS · WAVE ${snap.bossWave}/3`;
+      bossPillEl.textContent = snap.bossStatusText;
     } else {
       bossPillEl.classList.add('hidden');
     }
