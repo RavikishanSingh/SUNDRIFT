@@ -148,6 +148,8 @@ const driftPillEl = byId<HTMLDivElement>('drift-pill');
 const bossPillEl = byId<HTMLDivElement>('boss-pill');
 const camViewBtn = byId<HTMLButtonElement>('btn-cam-view');
 const cockpitHudEl = byId<HTMLDivElement>('cockpit-hud');
+const countdownOverlayEl = byId<HTMLDivElement>('countdown-overlay');
+const countdownTextEl = byId<HTMLSpanElement>('countdown-text');
 const cockpitReticleEl = byId<HTMLDivElement>('cockpit-reticle');
 const cockpitAlertEl = byId<HTMLDivElement>('cockpit-alert');
 const cpSpeedEl = byId<HTMLElement>('cp-speed');
@@ -195,6 +197,7 @@ const soundOffMenu = document.querySelector('#btn-menu-mute .icon-sound-off') as
 const ARC_CIRCUMFERENCE = 2 * Math.PI * 15;
 const SPEED_ARC_MAX = 84;
 let lastComboValue = 1;
+let lastCountdownText = '';
 let lastPowerKey = '';
 let lastPageRendered: AppPage | null = null;
 let engineRef: GameEngine | null = null;
@@ -217,6 +220,8 @@ function updateMuteIcons(muted: boolean): void {
 }
 
 function renderToast(toast: ToastEvent): void {
+  const isMobile = window.matchMedia('(hover: none) and (pointer: coarse), (max-width: 860px)').matches;
+  const maxToasts = isMobile ? 1 : 2;
   const node = document.createElement('div');
   node.className = `toast ${toast.kind}`;
   const main = document.createElement('span');
@@ -224,7 +229,7 @@ function renderToast(toast: ToastEvent): void {
   main.textContent = toast.text;
   node.appendChild(main);
 
-  if (toast.sub) {
+  if (toast.sub && !isMobile) {
     const sub = document.createElement('span');
     sub.className = 'toast-sub';
     sub.textContent = toast.sub;
@@ -232,13 +237,15 @@ function renderToast(toast: ToastEvent): void {
   }
 
   toastLayer.appendChild(node);
-  while (toastLayer.children.length > 3) {
+  while (toastLayer.children.length > maxToasts) {
     toastLayer.removeChild(toastLayer.firstChild!);
   }
-  window.setTimeout(() => node.remove(), 1320);
+  window.setTimeout(() => node.remove(), isMobile ? 960 : 1180);
 }
 
 function renderWorldPopup(p: WorldPopupEvent): void {
+  const isMobile = window.matchMedia('(hover: none) and (pointer: coarse), (max-width: 860px)').matches;
+  const maxPopups = isMobile ? 2 : 3;
   const el = document.createElement('div');
   el.className = 'world-popup';
   el.style.left = `${p.xPct}%`;
@@ -246,10 +253,10 @@ function renderWorldPopup(p: WorldPopupEvent): void {
   el.style.color = p.color;
   el.textContent = p.text;
   popupsLayer.appendChild(el);
-  while (popupsLayer.children.length > 8) {
+  while (popupsLayer.children.length > maxPopups) {
     popupsLayer.removeChild(popupsLayer.firstChild!);
   }
-  window.setTimeout(() => el.remove(), 960);
+  window.setTimeout(() => el.remove(), 620);
 }
 
 function renderSaveUI(save: PlayerSave): void {
@@ -559,6 +566,18 @@ function renderHud(snap: HudSnapshot): void {
   touchControlsEl.classList.toggle('hidden', !inPlaying);
   tutBannerEl.classList.toggle('hidden', !(inPlaying && snap.tutorialActive));
   cockpitHudEl.classList.toggle('hidden', !(inPlaying && snap.viewMode === 'cockpit'));
+  const showCd = inPlaying && snap.countdownText !== '';
+  countdownOverlayEl.classList.toggle('hidden', !showCd);
+  if (showCd && snap.countdownText !== lastCountdownText) {
+    lastCountdownText = snap.countdownText;
+    countdownTextEl.textContent = snap.countdownText;
+    countdownTextEl.classList.toggle('go', snap.countdownText === 'GO!');
+    countdownTextEl.style.animation = 'none';
+    void countdownTextEl.offsetWidth;
+    countdownTextEl.style.animation = '';
+  } else if (!showCd) {
+    lastCountdownText = '';
+  }
   replayBarEl.classList.toggle('hidden', !inReplay);
   camViewBtn.classList.toggle('cam-active', snap.viewMode === 'cockpit');
 

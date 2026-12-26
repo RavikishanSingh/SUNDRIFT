@@ -103,17 +103,48 @@ body,
   transform: translate(-50%, -50%);
   font-family: var(--font-display);
   font-weight: 900;
-  font-size: clamp(0.95rem, 2.2vw, 1.32rem);
-  letter-spacing: 0.06em;
-  text-shadow: 0 2px 12px rgba(4, 9, 20, 0.8), 0 0 18px currentColor;
+  font-size: clamp(0.76rem, 1.8vw, 1.05rem);
+  letter-spacing: 0.05em;
+  text-shadow: 0 2px 8px rgba(4, 9, 20, 0.9);
   white-space: nowrap;
-  animation: worldFloat 0.95s cubic-bezier(0.18, 0.88, 0.3, 1) forwards;
+  animation: worldFloat 0.6s cubic-bezier(0.18, 0.88, 0.3, 1) forwards;
 }
 
 @keyframes worldFloat {
-  0% { opacity: 0; transform: translate(-50%, -30%) scale(0.7); }
-  18% { opacity: 1; transform: translate(-50%, -60%) scale(1.12); }
-  100% { opacity: 0; transform: translate(-50%, -145%) scale(0.92); }
+  0% { opacity: 0; transform: translate(-50%, -25%) scale(0.78); }
+  20% { opacity: 1; transform: translate(-50%, -52%) scale(1.06); }
+  100% { opacity: 0; transform: translate(-50%, -120%) scale(0.92); }
+}
+
+/* Crisp Launch Countdown Overlay (3.. 2.. 1.. GO!) */
+.countdown-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 18vh;
+  pointer-events: none;
+  z-index: 32;
+}
+#countdown-text {
+  font-family: var(--font-display);
+  font-size: clamp(4.2rem, 15vw, 7.6rem);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #fff;
+  text-shadow: 0 6px 28px rgba(4, 9, 20, 0.85), 0 0 36px rgba(56, 232, 245, 0.85);
+  animation: cdPop 0.68s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+#countdown-text.go {
+  color: #fde047;
+  text-shadow: 0 6px 28px rgba(4, 9, 20, 0.85), 0 0 42px rgba(255, 190, 59, 0.95);
+}
+@keyframes cdPop {
+  0% { opacity: 0; transform: scale(1.55); }
+  22% { opacity: 1; transform: scale(0.96); }
+  75% { opacity: 1; transform: scale(1.02); }
+  100% { opacity: 0; transform: scale(0.84); }
 }
 
 /* First-Time Interactive Tutorial Banner */
@@ -199,44 +230,67 @@ body,
   flex-wrap: wrap;
 }
 
-/* Toasts */
+/* Toasts — pinned cleanly in upper sky band so they NEVER block oncoming road or obstacles! */
 #toast-layer {
   position: fixed;
-  top: 25%;
+  top: calc(74px + env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   pointer-events: none;
-  z-index: 30;
+  z-index: 25;
+  max-width: 90vw;
 }
 
 .toast {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 7px 18px;
+  padding: 5px 14px;
   border-radius: 999px;
-  background: rgba(12, 20, 36, 0.86);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(12px);
-  box-shadow: 0 10px 28px rgba(4, 8, 20, 0.38);
-  animation: toastPop 1.3s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+  background: rgba(8, 14, 26, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 6px 18px rgba(4, 8, 20, 0.42);
+  animation: toastPop 1.05s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
 }
 .toast-text {
   font-family: var(--font-display);
   font-weight: 900;
-  font-size: 0.98rem;
-  letter-spacing: 0.1em;
+  font-size: clamp(0.7rem, 1.8vw, 0.82rem);
+  letter-spacing: 0.08em;
   line-height: 1.1;
+  white-space: nowrap;
 }
 .toast-sub {
-  font-size: 0.66rem;
+  font-size: 0.58rem;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   color: var(--text-soft);
+}
+@media (max-width: 860px) {
+  #toast-layer {
+    top: calc(64px + env(safe-area-inset-top, 0px));
+  }
+  .toast {
+    padding: 4px 11px;
+    animation-duration: 0.94s;
+  }
+  .world-popup {
+    font-size: 0.72rem;
+  }
+  /* Skip heavy per-frame GPU backdrop-filter blurs on mobile phones for silky 60 FPS! */
+  .glass-dark,
+  .weather-pill,
+  .drift-pill,
+  .boss-pill,
+  .mobile-track-pill,
+  .touch-btn {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
 }
 .toast.nearmiss .toast-text { color: var(--cyan); }
 .toast.smash .toast-text { color: var(--gold); }

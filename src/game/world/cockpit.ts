@@ -1746,9 +1746,11 @@ export function buildCockpitRig(initialCraft: CraftId, initialLivery: LiveryDef)
 
     h.hudGlassMat.opacity = overdrive ? 0.13 : sonicZone ? 0.1 : 0.045;
 
-    // Dispatch to each jet's UNIQUE live cockpit OS renderer + floating 3D holographic HUD (~15 Hz)!
+    // Dispatch to each jet's UNIQUE live cockpit OS renderer + floating 3D holographic HUD
+    // Throttle VRAM canvas uploads slightly on mobile to eliminate stutter (~7.5 Hz mobile / ~15 Hz desktop)
+    const pfdInterval = isPortrait || aspect < 1.1 ? 0.13 : 0.066;
     pfdAccum += dt;
-    if (pfdAccum >= 0.066) {
+    if (pfdAccum >= pfdInterval) {
       pfdAccum = 0;
       if (h.themeStyle === 'valkyrie') drawValkyrieCrt(h, state);
       else if (h.themeStyle === 'zephyr') drawZephyrF1(h, state);

@@ -259,6 +259,12 @@ export class GameEngine {
   private bossTargetLane = 1;
   private nextBossDist = 480;
 
+  // Launch countdown (3..2..1..GO!) & mobile popup throttle
+  private countdownTimer = 0;
+  private lastCountdownStep = 4;
+  private countdownText = '';
+  private lastPopupAt = 0;
+
   // Interactive 360° 2-axis Hangar orbit controls (front-3/4 HERO facing camera!)
   private hangarYaw = 2.42;
   private hangarYawTarget: number | null = null;
@@ -310,7 +316,7 @@ export class GameEngine {
       antialias: true,
       powerPreference: 'high-performance',
     });
-    const initDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const initDpr = Math.min(window.devicePixelRatio || 1, this.isTouchUI ? 1.0 : 1.5);
     this.renderer.setPixelRatio(initDpr);
     this.renderer.setSize(this.vpW, this.vpH, false);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -336,10 +342,10 @@ export class GameEngine {
     this.camera = new THREE.PerspectiveCamera(60, this.vpW / this.vpH, 0.08, 760);
     this.scene.add(this.camera);
 
-    // WebGL2 MSAA render target eliminates jagged/shimmering bridge & tower edges under Bloom!
+    // WebGL2 MSAA render target on desktop only; mobile uses fast direct hardware rendering!
     if (this.renderer.capabilities.isWebGL2) {
       const maxSamples = this.renderer.capabilities.maxSamples || 0;
-      const samples = Math.min(maxSamples, this.isTouchUI ? 2 : 4);
+      const samples = this.isTouchUI ? 0 : Math.min(maxSamples, 4);
       this.composerTarget = new THREE.WebGLRenderTarget(
         Math.max(1, Math.floor(this.vpW * initDpr)),
         Math.max(1, Math.floor(this.vpH * initDpr)),
@@ -768,13 +774,22 @@ export class GameEngine {
   private applyGraphicsQuality(q: GraphicsQuality): void {
     this.autoPerfFallback = false;
     this.lowFpsTimer = 0;
-    const size = q === 'ultra' ? 1536 : 1024;
+    const size = this.isTouchUI
+      ? q === 'balanced'
+        ? 512
+        : 1024
+      : q === 'ultra'
+        ? 1536
+        : q === 'balanced'
+          ? 512
+          : 1024;
     if (this.sunLight.shadow.mapSize.x !== size) {
       this.sunLight.shadow.mapSize.set(size, size);
       this.sunLight.shadow.map?.dispose();
       this.sunLight.shadow.map = null;
     }
-    this.skyAndWater.setGodRaysEnabled(q === 'ultra');
+    this.bloomPass.enabled = !this.isTouchUI && q !== 'balanced';
+    this.skyAndWater.setGodRaysEnabled(q === 'ultra' && !this.isTouchUI);
     this.handleResize();
   }
 
@@ -784,11 +799,12 @@ export class GameEngine {
     this.audio.unlock();
     const shouldTeach = forceTutorial || !this.save.tutorialCompleted;
     this.resetSimulation('playing', shouldTeach);
-    this.launchSwoopTimer = 0.78;
+    this.countdownTimer = 2.6;
+    this.lastCountdownStep = 3;
+    this.countdownText = '3';
+    this.launchSwoopTimer = 0.72;
     this.callbacks.onRunStarted?.();
-    const modeDef = getModeDef(this.save.selectedMode);
-    this.audio.playBoostPad();
-    this.pushToast(shouldTeach ? 'FLIGHT TRAINING' : modeDef.name, shouldTeach ? 'LEARN THE CONTROLS' : 'GO!', 'boost');
+    this.audio.playCountdownTick(3);
     this.emitHud();
   }
 
@@ -893,7 +909,7 @@ export class GameEngine {
   }
 
   public shiftLane(dir: -1 | 1): void {
-    if (this.mode !== 'playing') return;
+    if (this.mode !== 'playing' || this.countdownTimer > 0.5) return;
     this.audio.unlock();
     const target = Math.max(0, Math.min(2, this.lane + dir));
     if (target !== this.lane) {
@@ -916,13 +932,13 @@ export class GameEngine {
       if (this.gameOverLockTimer <= 0) this.startRun();
       return;
     }
-    if (this.mode !== 'playing') return;
+    if (this.mode !== 'playing' || this.countdownTimer > 0.5) return;
     this.audio.unlock();
     this.jumpBufferTimer = CONFIG.JUMP_BUFFER;
   }
 
   public duck(): void {
-    if (this.mode !== 'playing') return;
+    if (this.mode !== 'playing' || this.countdownTimer > 0.5) return;
     if (this.duckTimer > 0.1 || this.duckCooldown > 0) return; // prevent permanent infinite ducking loophole
     this.audio.unlock();
     if (this.tutorialActive && this.tutorialStep === 'duck' && this.distance > 140 && !this.tutorialDuckDone) {
@@ -945,7 +961,7 @@ export class GameEngine {
   }
 
   public activateBoost(): void {
-    if (this.mode !== 'playing') return;
+    if (this.mode !== 'playing' || this.countdownTimer > 0.5) return;
     this.audio.unlock();
     // Strict guards: no double-stacking, no dumping 100% bar at once, enforce cooldown
     if (this.overdriveTimer > 0 || this.boostCooldown > 0) return;
@@ -1084,6 +1100,9 @@ export class GameEngine {
     this.nextBossDist = 480;
     this.bossRig.group.visible = false;
     this.bossRig.beamGroup.visible = false;
+    this.countdownTimer = 0;
+    this.lastCountdownStep = 4;
+    this.countdownText = '';
 
     if (modeDef.theme !== 'nature') {
       copyBiome(CITY_BIOMES[modeDef.theme], this.currentBiome);
@@ -1133,14 +1152,19 @@ export class GameEngine {
       return;
     }
 
-    // Auto FPS governor: if sustained < 40 FPS during gameplay, silently drop bloom & DPR for lag-free play
+    // Auto FPS governor: if sustained < 46 FPS during gameplay, drop shadows & DPR fast for lag-free play
     if (this.mode === 'playing' && !this.autoPerfFallback && this.save.settings.graphics !== 'balanced') {
       this.emaFrameMs = this.emaFrameMs * 0.92 + rawDt * 1000 * 0.08;
-      if (this.emaFrameMs > 26) {
+      if (this.emaFrameMs > 21.5) {
         this.lowFpsTimer += rawDt;
-        if (this.lowFpsTimer > 2.6) {
+        if (this.lowFpsTimer > 1.1) {
           this.autoPerfFallback = true;
           this.skyAndWater.setGodRaysEnabled(false);
+          if (this.sunLight.shadow.mapSize.x > 512) {
+            this.sunLight.shadow.mapSize.set(512, 512);
+            this.sunLight.shadow.map?.dispose();
+            this.sunLight.shadow.map = null;
+          }
           this.renderer.setPixelRatio(1.0);
           this.renderer.setSize(this.vpW, this.vpH, false);
         }
@@ -1172,7 +1196,8 @@ export class GameEngine {
   };
 
   private renderFrame(): void {
-    if (this.save.settings.graphics === 'balanced' || this.autoPerfFallback) {
+    // Phones render directly via hardware WebGL2 (zero offscreen HalfFloat/Bloom resolves = rock-solid 60 FPS!)
+    if (this.isTouchUI || this.save.settings.graphics === 'balanced' || this.autoPerfFallback) {
       this.renderer.render(this.scene, this.camera);
     } else {
       this.composer.render();
@@ -1230,6 +1255,41 @@ export class GameEngine {
   private stepPlaying(dt: number): void {
     const modeDef = getModeDef(this.save.selectedMode);
     const craftDef = getCraftDef(this.save.selectedCraft);
+
+    // Crisp 3..2..1..GO! pre-run launch countdown (zero blind crashes on frame 1!)
+    if (this.countdownTimer > 0) {
+      this.countdownTimer = Math.max(0, this.countdownTimer - dt);
+      const nextStep: 3 | 2 | 1 | 0 =
+        this.countdownTimer > 1.9 ? 3 : this.countdownTimer > 1.2 ? 2 : this.countdownTimer > 0.5 ? 1 : 0;
+      if (nextStep !== this.lastCountdownStep) {
+        this.lastCountdownStep = nextStep;
+        this.countdownText = nextStep === 0 ? 'GO!' : String(nextStep);
+        this.audio.playCountdownTick(nextStep);
+        if (nextStep === 0) {
+          this.triggerFlash('#6cf4ff', 0.16);
+        }
+        this.emitHud();
+      }
+      if (this.countdownTimer <= 0) {
+        this.countdownText = '';
+        this.emitHud();
+      } else if (nextStep > 0) {
+        // Hold craft hovering cleanly at launch gate while showing track ahead
+        this.stepLateralAndHover(dt, true);
+        this.track.update(this.playerZ, this.elapsed, false);
+        this.audio.updateAmbient(dt, {
+          context: 'menu',
+          speedRatio: 0.15,
+          overdrive: false,
+          sonicZone: false,
+          combo: 1,
+          cockpit: this.viewMode === 'cockpit',
+          weather: 'clear',
+          craftId: this.save.selectedCraft,
+        });
+        return;
+      }
+    }
 
     // Gentle, gradual speed buildup so players enjoy every tier before hitting high speed
     const safeCap = this.tutorialActive ? 0.08 : 1.0;
@@ -2885,10 +2945,19 @@ export class GameEngine {
 
   private spawnWorldPopup(worldPos: THREE.Vector3, text: string, color: string): void {
     if (!this.callbacks.onWorldPopup) return;
+    const now = performance.now();
+    // Rate-limit popups tightly on phones so high combos never flood the road!
+    if (now - this.lastPopupAt < (this.isTouchUI ? 280 : 120)) return;
+    this.lastPopupAt = now;
     this.tmpProj.copy(worldPos).project(this.camera);
     if (this.tmpProj.z > 1) return;
-    const xPct = THREE.MathUtils.clamp((this.tmpProj.x * 0.5 + 0.5) * 100, 14, 86);
-    const yPct = THREE.MathUtils.clamp((-this.tmpProj.y * 0.5 + 0.5) * 100, 14, 72);
+    const xPct = THREE.MathUtils.clamp((this.tmpProj.x * 0.5 + 0.5) * 100, 18, 82);
+    // Keep popups strictly in upper sky band so oncoming hazards remain 100% visible!
+    const yPct = THREE.MathUtils.clamp(
+      (-this.tmpProj.y * 0.5 + 0.5) * 100,
+      14,
+      this.isTouchUI ? 32 : 46,
+    );
     this.callbacks.onWorldPopup({
       id: this.nextPopupId++,
       xPct,
@@ -3041,6 +3110,7 @@ export class GameEngine {
       driftDir: this.driftDir,
       bossActive: this.bossActive,
       bossWave: this.bossWave,
+      countdownText: this.countdownText,
     });
   }
 

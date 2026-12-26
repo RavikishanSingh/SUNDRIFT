@@ -268,9 +268,12 @@ export class SoundEngine {
     comp.connect(this.masterGain);
     this.masterGain.connect(this.ctx.destination);
 
-    // Stereo Lush Hall Reverb Bus
+    // Stereo Lush Hall Reverb Bus (lighter 0.9s IR on mobile CPUs, 1.65s on desktop!)
+    const isMobile =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(hover: none) and (pointer: coarse), (max-width: 860px)').matches;
     const convolver = this.ctx.createConvolver();
-    convolver.buffer = this.buildImpulseResponse(this.ctx, 2.0, 2.9);
+    convolver.buffer = this.buildImpulseResponse(this.ctx, isMobile ? 0.9 : 1.65, isMobile ? 3.2 : 2.9);
     const reverbReturn = this.ctx.createGain();
     reverbReturn.gain.value = 0.36;
     const reverbTone = this.ctx.createBiquadFilter();
@@ -795,6 +798,43 @@ export class SoundEngine {
     g.connect(this.sfxBus);
     osc.start(now);
     osc.stop(now + 0.052);
+  }
+
+  /** Crisp musical countdown ticks (3, 2, 1) and soaring launch chord on GO (0)! */
+  public playCountdownTick(step: 3 | 2 | 1 | 0): void {
+    if (!this.unlocked || !this.ctx || !this.sfxBus || this.muted) return;
+    const now = this.ctx.currentTime;
+    if (step === 0) {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        if (!this.ctx || !this.sfxBus) return;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, now + i * 0.025);
+        g.gain.setValueAtTime(0.001, now + i * 0.025);
+        g.gain.linearRampToValueAtTime(0.14, now + i * 0.025 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        osc.connect(g);
+        g.connect(this.sfxBus);
+        if (this.reverbSend) g.connect(this.reverbSend);
+        osc.start(now + i * 0.025);
+        osc.stop(now + 0.52);
+      });
+      return;
+    }
+    const freq = step === 3 ? 440 : step === 2 ? 523.25 : 659.25;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.14, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.connect(g);
+    g.connect(this.sfxBus);
+    if (this.reverbSend) g.connect(this.reverbSend);
+    osc.start(now);
+    osc.stop(now + 0.24);
   }
 
   public playCockpitToggle(entering: boolean): void {
