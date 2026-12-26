@@ -53,20 +53,20 @@ function buildHazardStripeTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1, 10);
+  tex.repeat.set(1, 8);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
 /**
- * Giant Rival Sky-Interceptor Boss Drone that stalks 62m ahead on the skyway,
+ * Giant Rival Sky-Interceptor Boss Drone that stalks 48m ahead on the skyway,
  * clearly telegraphs one locked lane with scrolling chevrons + shrinking reticle + sightline,
  * displays 3 wave pips on its hull, and bursts into shards when survived or rammed in Overdrive!
  */
 export function buildBossDrone(): BossDroneRig {
   const group = new THREE.Group();
   group.visible = false;
-  group.scale.setScalar(1.22);
+  group.scale.setScalar(1.15);
 
   const ownedGeo: THREE.BufferGeometry[] = [];
   const ownedMat: THREE.Material[] = [];
@@ -167,9 +167,9 @@ export function buildBossDrone(): BossDroneRig {
       blending: THREE.AdditiveBlending,
     }),
   );
-  const floorWarn = new THREE.Mesh(geo(new THREE.PlaneGeometry(2.92, 72)), telegraphMat);
+  const floorWarn = new THREE.Mesh(geo(new THREE.PlaneGeometry(2.92, 56)), telegraphMat);
   floorWarn.rotation.x = -Math.PI / 2;
-  floorWarn.position.set(0, 0.13, 36);
+  floorWarn.position.set(0, 0.13, 28);
   beamGroup.add(floorWarn);
 
   // Crisp glowing left/right rails boxing in the exact danger lane
@@ -182,12 +182,12 @@ export function buildBossDrone(): BossDroneRig {
     }),
   );
   for (const side of [-1, 1]) {
-    const rail = new THREE.Mesh(geo(new THREE.BoxGeometry(0.15, 0.09, 72)), railMat);
-    rail.position.set(side * 1.48, 0.17, 36);
+    const rail = new THREE.Mesh(geo(new THREE.BoxGeometry(0.15, 0.09, 56)), railMat);
+    rail.position.set(side * 1.48, 0.17, 28);
     beamGroup.add(rail);
   }
 
-  // Target countdown reticle right ahead of the pilot (z = 49 → 13m ahead when boss is at -62m!)
+  // Target countdown reticle right ahead of the pilot (z = 36 → 12m ahead when boss is at -48m!)
   const reticleMat = mat(
     new THREE.MeshBasicMaterial({
       color: '#ffbe3b',
@@ -198,12 +198,12 @@ export function buildBossDrone(): BossDroneRig {
   );
   const reticleMesh = new THREE.Mesh(geo(new THREE.TorusGeometry(1.18, 0.1, 8, 28)), reticleMat);
   reticleMesh.rotation.x = -Math.PI / 2;
-  reticleMesh.position.set(0, 0.24, 49);
+  reticleMesh.position.set(0, 0.24, 36);
   beamGroup.add(reticleMesh);
 
-  // Diagonal beam geometry from boss optic eye (0, 5.8, 1.6) down to road center (0, 1.05, 70)
-  const muzzlePos = new THREE.Vector3(0, 5.8, 1.6);
-  const targetPos = new THREE.Vector3(0, 1.05, 70);
+  // Diagonal beam geometry from boss optic eye (0, 5.08, 1.65) down to road center (0, 1.0, 56)
+  const muzzlePos = new THREE.Vector3(0, 5.08, 1.65);
+  const targetPos = new THREE.Vector3(0, 1.0, 56);
   const beamDelta = new THREE.Vector3().subVectors(targetPos, muzzlePos);
   const beamLen = beamDelta.length();
   const beamMid = new THREE.Vector3().addVectors(muzzlePos, targetPos).multiplyScalar(0.5);

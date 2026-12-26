@@ -1427,10 +1427,10 @@ export class GameEngine {
       }
     }
 
-    // Phase 3: Giant Rival Boss Drone Encounter (62m ahead, 3 telegraphed lane beams OR Overdrive KO!)
+    // Phase 3: Giant Rival Boss Drone Encounter (48m ahead, 3 telegraphed lane beams OR Overdrive KO!)
     if (!this.tutorialActive) {
-      const BOSS_Z_DIST = 62;
-      const BOSS_BASE_Y = 6.2;
+      const BOSS_Z_DIST = 48;
+      const BOSS_BASE_Y = 5.4;
       if (!this.bossActive && this.distance >= this.nextBossDist) {
         this.bossActive = true;
         this.driftActive = false;
@@ -1443,7 +1443,7 @@ export class GameEngine {
         this.bossTargetLane = this.lane;
         this.bossRig.group.visible = true;
         this.bossRig.beamGroup.visible = false;
-        this.bossRig.group.position.set(CONFIG.LANE_OFFSETS[this.bossTargetLane], 15, this.playerZ - 115);
+        this.bossRig.group.position.set(CONFIG.LANE_OFFSETS[this.bossTargetLane], 13, this.playerZ - 88);
         this.bossRig.group.rotation.set(0.14, 0, 0);
         this.bossRig.setWavesRemaining(3);
         this.bossRig.setChargeVisual('enter', 0, this.elapsed);
@@ -1483,8 +1483,8 @@ export class GameEngine {
             const ease = 1 - Math.pow(1 - phaseProgress, 3);
             this.bossRig.group.position.set(
               THREE.MathUtils.lerp(this.bossRig.group.position.x, laneX, Math.min(1, dt * 4)),
-              THREE.MathUtils.lerp(15, BOSS_BASE_Y, ease),
-              THREE.MathUtils.lerp(this.playerZ - 115, bossZ, ease),
+              THREE.MathUtils.lerp(13, BOSS_BASE_Y, ease),
+              THREE.MathUtils.lerp(this.playerZ - 88, bossZ, ease),
             );
             this.bossRig.group.rotation.x = 0.14 + (1 - ease) * 0.22;
             this.bossRig.setChargeVisual('enter', phaseProgress, this.elapsed);
