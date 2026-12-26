@@ -144,7 +144,6 @@ const biomeNextEl = byId<HTMLSpanElement>('hud-biome-next');
 const biomeFillEl = byId<HTMLDivElement>('hud-biome-fill');
 const mobileTrackPillEl = byId<HTMLDivElement>('mobile-track-pill');
 const weatherPillEl = byId<HTMLDivElement>('weather-pill');
-const driftPillEl = byId<HTMLDivElement>('drift-pill');
 const bossPillEl = byId<HTMLDivElement>('boss-pill');
 const camViewBtn = byId<HTMLButtonElement>('btn-cam-view');
 const cockpitHudEl = byId<HTMLDivElement>('cockpit-hud');
@@ -638,14 +637,6 @@ function renderHud(snap: HudSnapshot): void {
       weatherPillEl.textContent = `${label} · ${Math.ceil(snap.weatherTimeLeft)}s`;
     } else {
       weatherPillEl.classList.add('hidden');
-    }
-
-    if (snap.driftActive) {
-      driftPillEl.classList.remove('hidden');
-      const arrow = snap.driftDir > 0 ? '→' : '←';
-      driftPillEl.textContent = `${arrow} DRIFT ${Math.round(snap.driftCharge01 * 100)}%`;
-    } else {
-      driftPillEl.classList.add('hidden');
     }
 
     if (snap.bossActive) {
