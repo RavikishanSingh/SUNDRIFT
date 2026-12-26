@@ -102,18 +102,19 @@ body,
   position: absolute;
   transform: translate(-50%, -50%);
   font-family: var(--font-display);
-  font-weight: 900;
-  font-size: clamp(0.76rem, 1.8vw, 1.05rem);
-  letter-spacing: 0.05em;
-  text-shadow: 0 2px 8px rgba(4, 9, 20, 0.9);
+  font-weight: 800;
+  font-size: clamp(0.62rem, 1.3vw, 0.78rem);
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 6px rgba(4, 9, 20, 0.85);
   white-space: nowrap;
-  animation: worldFloat 0.6s cubic-bezier(0.18, 0.88, 0.3, 1) forwards;
+  animation: worldFade 0.55s linear forwards;
 }
 
-@keyframes worldFloat {
-  0% { opacity: 0; transform: translate(-50%, -25%) scale(0.78); }
-  20% { opacity: 1; transform: translate(-50%, -52%) scale(1.06); }
-  100% { opacity: 0; transform: translate(-50%, -120%) scale(0.92); }
+@keyframes worldFade {
+  0% { opacity: 0; }
+  15% { opacity: 1; }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 /* Crisp Launch Countdown Overlay (3.. 2.. 1.. GO!) */
@@ -249,25 +250,25 @@ body,
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 5px 14px;
+  padding: 3px 10px;
   border-radius: 999px;
-  background: rgba(8, 14, 26, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 6px 18px rgba(4, 8, 20, 0.42);
-  animation: toastPop 1.05s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+  background: rgba(8, 14, 26, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 3px 10px rgba(4, 8, 20, 0.34);
+  animation: toastFade 0.9s linear forwards;
 }
 .toast-text {
   font-family: var(--font-display);
-  font-weight: 900;
-  font-size: clamp(0.7rem, 1.8vw, 0.82rem);
-  letter-spacing: 0.08em;
+  font-weight: 800;
+  font-size: clamp(0.62rem, 1.35vw, 0.72rem);
+  letter-spacing: 0.07em;
   line-height: 1.1;
   white-space: nowrap;
 }
 .toast-sub {
-  font-size: 0.58rem;
+  font-size: 0.52rem;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   color: var(--text-soft);
 }
 @media (max-width: 860px) {
@@ -275,11 +276,11 @@ body,
     top: calc(64px + env(safe-area-inset-top, 0px));
   }
   .toast {
-    padding: 4px 11px;
-    animation-duration: 0.94s;
+    padding: 3px 9px;
+    animation-duration: 0.82s;
   }
   .world-popup {
-    font-size: 0.72rem;
+    font-size: 0.62rem;
   }
   /* Skip heavy per-frame GPU backdrop-filter blurs on mobile phones for silky 60 FPS! */
   .glass-dark,
@@ -299,11 +300,11 @@ body,
 .toast.medal .toast-text { color: var(--gold); }
 .toast.biome .toast-text { color: #fff; }
 
-@keyframes toastPop {
-  0% { opacity: 0; transform: translateY(14px) scale(0.84); }
-  16% { opacity: 1; transform: translateY(0) scale(1.04); }
-  75% { opacity: 1; transform: translateY(-4px) scale(1); }
-  100% { opacity: 0; transform: translateY(-20px) scale(0.94); }
+@keyframes toastFade {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  78% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 /* Top Navigation Bar */
