@@ -258,7 +258,7 @@ export class GameEngine {
   private bossPhaseTimer = 0;
   private bossPhaseDuration = 1.35;
   private bossTargetLane = 1;
-  private nextBossDist = 480;
+  private nextBossScore = 150000;
 
   // Launch countdown (3..2..1..GO!) & mobile popup throttle
   private countdownTimer = 0;
@@ -1099,7 +1099,7 @@ export class GameEngine {
     this.bossPhase = 'enter';
     this.bossPhaseTimer = 0;
     this.bossPhaseDuration = 1.35;
-    this.nextBossDist = 480;
+    this.nextBossScore = 150000;
     this.bossRig.group.visible = false;
     this.bossRig.beamGroup.visible = false;
     this.countdownTimer = 0;
@@ -1431,7 +1431,7 @@ export class GameEngine {
     if (!this.tutorialActive) {
       const BOSS_Z_DIST = 48;
       const BOSS_BASE_Y = 5.4;
-      if (!this.bossActive && this.distance >= this.nextBossDist) {
+      if (!this.bossActive && this.score >= this.nextBossScore) {
         this.bossActive = true;
         this.driftActive = false;
         this.driftDir = 0;
@@ -1456,7 +1456,7 @@ export class GameEngine {
           this.bossActive = false;
           this.bossRig.group.visible = false;
           this.bossRig.beamGroup.visible = false;
-          this.nextBossDist = this.distance + 520;
+          this.nextBossScore = this.score + 150000;
           const koPts = Math.round(650 * this.combo * modeDef.scoreMul);
           this.score += koPts;
           this.shards += 25;
@@ -1552,7 +1552,7 @@ export class GameEngine {
                 this.bossActive = false;
                 this.bossRig.group.visible = false;
                 this.bossRig.beamGroup.visible = false;
-                this.nextBossDist = this.distance + 520;
+                this.nextBossScore = this.score + 150000;
                 const evPts = Math.round(450 * this.combo * modeDef.scoreMul);
                 this.score += evPts;
                 this.shards += 15;
