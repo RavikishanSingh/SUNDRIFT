@@ -23,7 +23,7 @@ export class InputController {
   private readonly handlers: InputHandlers;
   private touchStartX = 0;
   private touchStartY = 0;
-  private touchBlocked = false;
+  private activeTouchId: number | null = null;
   private touchSwiped = false;
   private lastTapAt = 0;
   private heldDir: -1 | 0 | 1 = 0;
@@ -44,6 +44,7 @@ export class InputController {
     element.addEventListener('touchstart', this.handleTouchStart, { passive: true });
     element.addEventListener('touchmove', this.handleTouchMove, { passive: false });
     element.addEventListener('touchend', this.handleTouchEnd, { passive: true });
+    element.addEventListener('touchcancel', this.handleTouchCancel, { passive: true });
 
     // Start polling immediately if a controller is already connected
     if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {
@@ -66,6 +67,7 @@ export class InputController {
       element.removeEventListener('touchstart', this.handleTouchStart);
       element.removeEventListener('touchmove', this.handleTouchMove);
       element.removeEventListener('touchend', this.handleTouchEnd);
+      element.removeEventListener('touchcancel', this.handleTouchCancel);
     };
   }
 
@@ -156,32 +158,34 @@ export class InputController {
   };
 
   private readonly handleTouchStart = (e: TouchEvent): void => {
-    if (e.touches.length === 0) return;
+    if (e.changedTouches.length === 0 || this.activeTouchId !== null) return;
     const target = e.target as HTMLElement | null;
     if (target?.closest('button, a, input, select, .hangar-dock, .page-card')) {
-      this.touchBlocked = true;
       return;
     }
-    this.touchBlocked = false;
+    const touch = e.changedTouches[0];
+    this.activeTouchId = touch.identifier;
     this.touchSwiped = false;
-    this.touchStartX = e.touches[0].clientX;
-    this.touchStartY = e.touches[0].clientY;
+    this.touchStartX = touch.clientX;
+    this.touchStartY = touch.clientY;
   };
 
   private readonly handleTouchMove = (e: TouchEvent): void => {
-    if (e.touches.length === 0 || this.touchBlocked) return;
-    const curX = e.touches[0].clientX;
-    const curY = e.touches[0].clientY;
-    const dx = curX - this.touchStartX;
-    const dy = curY - this.touchStartY;
+    if (this.activeTouchId === null) return;
+    const touch = Array.from(e.changedTouches).find((t) => t.identifier === this.activeTouchId);
+    if (!touch) return;
+    // Strictly one swipe action (one lane) per drag gesture — lift and swipe again to cross another lane.
+    if (this.touchSwiped) {
+      e.preventDefault();
+      return;
+    }
+    const dx = touch.clientX - this.touchStartX;
+    const dy = touch.clientY - this.touchStartY;
     const threshold = 22;
 
     if (Math.abs(dx) > threshold || Math.abs(dy) > threshold) {
       e.preventDefault();
       this.touchSwiped = true;
-      // Chainable swipes: reset anchor so rapid S-curves / jump-to-duck work in ONE thumb glide!
-      this.touchStartX = curX;
-      this.touchStartY = curY;
       if (Math.abs(dx) > Math.abs(dy)) {
         haptic(8);
         this.handlers.onLane(dx > 0 ? 1 : -1);
@@ -195,9 +199,12 @@ export class InputController {
     }
   };
 
-  private readonly handleTouchEnd = (): void => {
+  private readonly handleTouchEnd = (e: TouchEvent): void => {
+    if (this.activeTouchId === null) return;
+    const ended = Array.from(e.changedTouches).some((t) => t.identifier === this.activeTouchId);
+    if (!ended) return;
     // Double-tap open canvas area to fire Overdrive Boost effortlessly on phones!
-    if (!this.touchBlocked && !this.touchSwiped) {
+    if (!this.touchSwiped) {
       const now = performance.now();
       if (now - this.lastTapAt < 280) {
         this.lastTapAt = 0;
@@ -207,8 +214,16 @@ export class InputController {
         this.lastTapAt = now;
       }
     }
-    this.touchBlocked = false;
+    this.activeTouchId = null;
     this.touchSwiped = false;
+  };
+
+  private readonly handleTouchCancel = (e: TouchEvent): void => {
+    if (this.activeTouchId === null) return;
+    if (Array.from(e.changedTouches).some((t) => t.identifier === this.activeTouchId)) {
+      this.activeTouchId = null;
+      this.touchSwiped = false;
+    }
   };
 
   private readonly startGamepadLoop = (): void => {
